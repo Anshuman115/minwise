@@ -17,11 +17,11 @@ import app.minwise.data.countToday
 import app.minwise.data.reason
 import app.minwise.data.verdictFor
 import app.minwise.data.withHold
-import app.minwise.data.withNote
 import app.minwise.data.withPass
 import app.minwise.engine.Action
 import app.minwise.engine.Ask
 import app.minwise.engine.Turn
+import app.minwise.engine.withNote
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -76,7 +76,7 @@ class GateModel(private val app: Application) : AndroidViewModel(app) {
             val reply = AiClient.answer(data.keeper, turns.toList(), ask)
             thinking = false
             turns += Turn(mine = false, text = reply.say)
-            reply.remember?.let { note -> Store.update { it.withNote(note) } }
+            reply.remember?.let { note -> Store.update { it.copy(keeper = it.keeper.withNote(note)) } }
             when (reply.action) {
                 Action.PASS -> {
                     offer = reply.minutes

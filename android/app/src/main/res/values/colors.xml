@@ -1,12 +1,22 @@
 <resources>
-    <!-- DESIGN.md, Tokens: the ones used outside Compose. The rest are in ui/Theme.kt. -->
+    <!-- DESIGN.md, Tokens. kit/Theme.kt hands them to Compose. The metal of the tape is in kit/Tape.kt. -->
     <color name="ground">#EEECE4</color>
     <color name="surface">#F8F6EF</color>
-    <color name="ink">#22231D</color>
+    <color name="sunken">#DBD8CB</color>
+    <color name="control">#E4E0D3</color>
+    <color name="line">#C6C1B3</color>
+    <color name="text">#22231D</color>
     <color name="muted">#5D5C50</color>
-    <color name="engraving">#C6C1B3</color>
+    <color name="stop">#A32C22</color>
+    <color name="stop_ground">#F2DCD4</color>
+
+    <!-- The same in both themes. -->
     <color name="tape">#FFC928</color>
+    <color name="tape_edge">#B78013</color>
     <color name="on_tape">#262016</color>
-    <color name="icon_ground">#262821</color>
+    <color name="case_face">#262821</color>
+    <color name="case_raised">#3D4136</color>
+    <color name="face_ink">#F2F0E5</color>
+    <color name="face_muted">#C8C6B8</color>
     <color name="icon_hook">#E0E1D7</color>
 </resources>

@@ -1,5 +1,6 @@
 import { cp, mkdir, rm } from 'node:fs/promises';
 import pkg from './package.json';
+import { cssVars } from './src/tokens';
 
 const out = `${import.meta.dir}/dist`;
 const art = `${import.meta.dir}/../shared/art`;
@@ -25,7 +26,7 @@ await bundle(['sw.ts'], 'esm');
 await bundle(['ui/app.tsx', 'ui/popup.tsx', 'ui/gate.tsx', 'ui/session.tsx'], 'esm');
 await cp(`${import.meta.dir}/public`, out, { recursive: true });
 await cp(art, `${out}/art`, { recursive: true, filter: path => path === art || path.endsWith('.webp') });
-await cp(`${import.meta.dir}/src/ui/style.css`, `${out}/style.css`);
+await Bun.write(`${out}/style.css`, `:root{${cssVars()}}\n${await Bun.file(`${import.meta.dir}/src/ui/style.css`).text()}`);
 for (const name of ['LICENSE', 'THIRD_PARTY.md']) await cp(`${import.meta.dir}/../${name}`, `${out}/${name}`);
 await cp(`${import.meta.dir}/../shared/font/archivo.woff2`, `${out}/archivo.woff2`);
 

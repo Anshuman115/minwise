@@ -10,17 +10,16 @@ import app.minwise.data.Store
 import app.minwise.data.dayOf
 import app.minwise.data.startMs
 import app.minwise.data.targets
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** One entry of the system's usage log. [app] and [screen] are null for events of the whole phone. */
 class Use(val at: Long, val kind: Kind, val app: String? = null, val screen: String? = null) {
     enum class Kind { SHOWN, GONE, ALL_GONE }
 }
 
-/** Adds the log up to seconds in front, by local day and app. What is open at [until] counts up to there. */
 fun tally(log: Sequence<Use>, until: Long, zone: ZoneId): Map<LocalDate, Map<String, Int>> {
     class Open(val since: Long, val screens: MutableSet<String?>)
 

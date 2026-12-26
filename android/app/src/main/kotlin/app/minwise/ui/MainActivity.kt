@@ -1,8 +1,8 @@
 package app.minwise.ui
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import android.text.format.DateFormat
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.setContent
@@ -15,8 +15,6 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,6 +32,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -59,24 +59,35 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.minwise.data.Store
 import app.minwise.data.runningSession
-import app.minwise.data.use24Hours
 import app.minwise.engine.Rule
+import app.minwise.focus.FocusScreen
+import app.minwise.focus.RunningSession
+import app.minwise.focus.SessionView
 import app.minwise.guard.Usage
-import app.minwise.state.Rules
-import app.minwise.state.SessionView
+import app.minwise.keeper.KeeperScreen
+import app.minwise.kit.Icons
+import app.minwise.kit.MinwiseTheme
+import app.minwise.kit.Mw
+import app.minwise.kit.QuietButton
+import app.minwise.kit.Type
+import app.minwise.rules.RuleEditor
+import app.minwise.rules.Rules
+import app.minwise.rules.RulesScreen
+import app.minwise.settings.SettingsScreen
+import app.minwise.setup.FirstRun
+import app.minwise.today.TodayScreen
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
-    /** Counts up when a notification asks for the Focus place. */
     private val focusAsked = mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -91,17 +102,14 @@ class MainActivity : ComponentActivity() {
         take(intent)
     }
 
-    override fun onResume() {
-        super.onResume()
-        use24Hours = DateFormat.is24HourFormat(this)
-    }
-
     private fun take(intent: Intent?) {
         if (intent?.action == OPEN_FOCUS) focusAsked.intValue++
     }
 
     companion object {
-        const val OPEN_FOCUS = "app.minwise.FOCUS"
+        private const val OPEN_FOCUS = "app.minwise.FOCUS"
+
+        fun atFocus(context: Context): Intent = Intent(context, MainActivity::class.java).setAction(OPEN_FOCUS)
     }
 }
 
@@ -112,7 +120,6 @@ private enum class Place(val title: String, val icon: () -> ImageVector) {
     KEEPER("Keeper", { Icons.Keeper }),
 }
 
-/** Pages over the four places, kept as text so they survive the process. */
 private const val SETTINGS = "settings"
 private const val NEW_RULE = "rule:"
 
@@ -197,7 +204,6 @@ private fun Home(focusAsked: Int) {
     }
 }
 
-/** Takes the rule out and offers to put it back where it was. */
 private fun deleteRule(rule: Rule, scope: CoroutineScope, snacks: SnackbarHostState) {
     val deleted = Rules.delete(rule.id) ?: return
     scope.launch {
@@ -206,7 +212,6 @@ private fun deleteRule(rule: Rule, scope: CoroutineScope, snacks: SnackbarHostSt
     }
 }
 
-/** A page that shrinks under the finger during a back gesture. */
 @Composable
 private fun BackFrame(onBack: () -> Unit, content: @Composable (() -> Unit) -> Unit) {
     val scope = rememberCoroutineScope()
@@ -273,7 +278,7 @@ private fun Destination(place: Place, selected: Boolean, onClick: () -> Unit, mo
     val c = Mw.colors
     val ink = if (selected) c.faceInk else c.faceMuted
     Column(
-        modifier.background(if (selected) androidx.compose.ui.graphics.Color(0xFF3D4136) else c.case)
+        modifier.background(if (selected) c.caseRaised else c.case)
             .drawBehind {
                 if (selected) drawLine(ink, Offset(12.dp.toPx(), .5f), Offset(size.width - 12.dp.toPx(), .5f), 2.dp.toPx())
                 drawLine(c.faceMuted.copy(alpha = .25f), Offset(size.width - .5f, 9.dp.toPx()), Offset(size.width - .5f, size.height - 9.dp.toPx()), 1f)

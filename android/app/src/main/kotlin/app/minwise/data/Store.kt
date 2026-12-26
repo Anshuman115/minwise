@@ -2,6 +2,11 @@ package app.minwise.data
 
 import android.util.AtomicFile
 import android.util.Log
+import java.io.File
+import java.io.FileNotFoundException
+import java.io.IOException
+import java.util.concurrent.CompletableFuture
+import kotlin.concurrent.thread
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -10,13 +15,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
-import java.io.File
-import java.io.FileNotFoundException
-import java.io.IOException
-import java.util.concurrent.CompletableFuture
-import kotlin.concurrent.thread
 
-/** The one source of state: a flow of [AppData] over a single JSON file. */
 object Store {
     private const val TAG = "MinwiseStore"
     private val json = Json {

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { answerOnline, fill, levelOf, levels, personaOf, personas, refusal, type KeeperConfig } from '../keeper';
 import { readKey, writeKey } from '../secret';
-import { change } from '../store';
+import { change, defaults } from '../store';
 import { span } from '../words';
 import { data, Head, Icon, say, Switch } from './kit';
 import { Case } from './tape';
@@ -23,13 +23,13 @@ function Ai() {
     // Asked first: the browser only allows it straight after a click.
     if (!(await chrome.permissions.request({ origins: [origin] }))) return setState({ bad: 'The browser did not give access to that address.' });
     setState({ busy: true });
-    const next: KeeperConfig = { ...keeper, aiOn: true, ai: { url: url.trim(), model: model.trim(), key: key.trim() } };
+    const ai = { url: url.trim(), model: model.trim() };
     try {
-      const reply = await answerOnline(next, [{ from: 'you', text: 'I need 5 minutes to reply to a message from work.' }], {
+      const reply = await answerOnline({ ...keeper, ai }, key.trim(), [{ from: 'you', text: 'I need 5 minutes to reply to a message from work.' }], {
         app: 'YouTube', because: 'YouTube feeds are closed right now.', passesToday: 0, at: new Date(),
-      }, AbortSignal.timeout(20_000));
-      await writeKey(next.ai.key);
-      edit({ aiOn: true, ai: { ...next.ai, key: '' } });
+      });
+      await writeKey(key.trim());
+      edit({ aiOn: true, ai });
       setState({ ok: reply.say });
     } catch (error) {
       setState({ bad: `${error instanceof Error ? error.message : String(error)} The built-in answers stay in use.` });
@@ -84,7 +84,7 @@ export function KeeperPage() {
           ))}
         </div>
       </section>
-      <label class="field"><span>Its name</span><input type="text" maxLength={24} value={keeper.name} onChange={e => edit({ name: e.currentTarget.value.trim() || 'Keeper' })} /></label>
+      <label class="field"><span>Its name</span><input type="text" maxLength={24} value={keeper.name} onChange={e => edit({ name: e.currentTarget.value.trim() || defaults().keeper.name })} /></label>
       <label class="field"><span>What are you trying to do?</span><small>It brings this up when it says no.</small>
         <textarea maxLength={400} value={keeper.goals} placeholder="Finish the thesis draft before March" onChange={e => edit({ goals: e.currentTarget.value.trim() })} /></label>
       {keeper.memory.length > 0 && (

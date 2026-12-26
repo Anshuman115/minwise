@@ -12,7 +12,6 @@ data class Box(val left: Int, val top: Int, val right: Int, val bottom: Int) {
     val isEmpty: Boolean get() = width <= 0 || height <= 0
 }
 
-/** One node of the screen as it was at one moment. */
 class Snap(
     val id: String?,
     val box: Box,
@@ -26,7 +25,6 @@ class Snap(
     val key: Int = 0,
     val children: List<Snap> = emptyList(),
 ) {
-    /** Depth first, this node included. */
     fun find(match: (Snap) -> Boolean): Snap? {
         if (match(this)) return this
         for (child in children) child.find(match)?.let { return it }
@@ -34,24 +32,20 @@ class Snap(
     }
 }
 
-/** The only node whose text a rule looks at: Instagram's title above Following and Favourites. */
-const val TITLE_ID = "com.instagram.android:id/action_bar_title"
+/** The words a rule compares with: descriptions anywhere, and the text of the one node called [titleId]. */
+class Labels(val descriptions: Set<String> = emptySet(), val titleId: String? = null, val titles: Set<String> = emptySet())
 
-/** The words rules compare with. Any other text or description on screen is dropped the moment it is seen. */
-val LABELS = setOf("For you", "Trending", "Following", "Favourites", "Favorites")
-
-/** Reads the tree under a node in one pass, off the main thread. */
+/** Reads the tree under a node in one pass, off the main thread. Words that no rule needs are dropped the moment they are seen. */
 class SnapReader {
     private val rect = Rect()
     private var left = 0
-    private var wantsDesc = false
+    private var labels = Labels()
 
-    /** Nodes in the last read. */
     val count: Int get() = MAX_NODES - left
 
-    fun read(app: String, root: AccessibilityNodeInfo): Snap {
+    fun read(labels: Labels, root: AccessibilityNodeInfo): Snap {
         left = MAX_NODES
-        wantsDesc = app == "com.twitter.android"
+        this.labels = labels
         return visit(root)
     }
 
@@ -74,16 +68,16 @@ class SnapReader {
             visible = node.isVisibleToUser,
             selected = node.isSelected,
             scrollable = node.isScrollable,
-            desc = if (wantsDesc) label(node.contentDescription) else null,
-            text = if (id == TITLE_ID) label(node.text) else null,
+            desc = if (labels.descriptions.isEmpty()) null else label(node.contentDescription, labels.descriptions),
+            text = if (id == null || id != labels.titleId) null else label(node.text, labels.titles),
             className = node.className?.toString(),
             key = node.hashCode(),
             children = children,
         )
     }
 
-    private fun label(text: CharSequence?): String? =
-        if (text == null || text.length > MAX_LABEL) null else text.toString().takeIf { it in LABELS }
+    private fun label(text: CharSequence?, known: Set<String>): String? =
+        if (text == null || text.length > MAX_LABEL) null else text.toString().takeIf { it in known }
 
     private companion object {
         const val MAX_NODES = 2500

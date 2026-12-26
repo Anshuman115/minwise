@@ -1,11 +1,17 @@
-import { dayKey, type Live, type Rule } from './engine';
+import { dayKey, type Live, type Plan, type Rule } from './engine';
 import type { KeeperConfig } from './keeper';
 import { emptySites, type SiteSettings } from './sites';
 
-export type Preset = { id: string; name: string; focusMin: number; breakMin: number; rounds: number; targets: string[] };
-export type Today = { key: string; usage: Record<string, number> };
-export type LogKind = 'pass' | 'hold' | 'leave' | 'emergency' | 'session';
-export type LogEntry = { at: number; kind: LogKind; target: string; minutes: number; why?: string };
+export type Preset = Plan & { id: string; name: string; targets: string[] };
+export type Usage = Record<string, number>;
+type Today = { key: string; usage: Usage };
+export type LogEntry = {
+  at: number;
+  kind: 'pass' | 'hold' | 'leave' | 'emergency' | 'session';
+  target: string;
+  minutes: number;
+  why?: string;
+};
 export type Prefs = { goalMin: number; welcomed: boolean; showLines: boolean; lines: string[] };
 
 export type Data = {
@@ -13,16 +19,13 @@ export type Data = {
   sites: SiteSettings;
   live: Live;
   today: Today;
-  /** Finished days, by day key. */
-  days: Record<string, Record<string, number>>;
+  days: Record<string, Usage>;
   log: LogEntry[];
   /** The API key is kept apart, see secret.ts. */
   keeper: KeeperConfig;
   presets: Preset[];
   prefs: Prefs;
 };
-
-export const KEEP_DAYS = 120;
 
 export const defaults = (): Data => ({
   rules: [],
@@ -31,7 +34,7 @@ export const defaults = (): Data => ({
   today: { key: dayKey(), usage: {} },
   days: {},
   log: [],
-  keeper: { name: 'Keeper', persona: 'calm', level: 3, goals: '', memory: [], aiOn: false, ai: { url: '', model: '', key: '' } },
+  keeper: { name: 'Keeper', persona: 'calm', level: 3, goals: '', memory: [], aiOn: false, ai: { url: '', model: '' } },
   presets: [],
   prefs: {
     goalMin: 90,
@@ -49,35 +52,29 @@ export async function load<K extends keyof Data>(...keys: K[]): Promise<Pick<Dat
 
 export const save = (patch: Partial<Data>): Promise<void> => chrome.storage.local.set(patch);
 
-/** Reads, changes and writes one key without another writer in this context slipping in between. */
-let queue: Promise<unknown> = Promise.resolve();
-export function change<K extends keyof Data>(key: K, edit: (value: Data[K]) => Data[K]): Promise<Data[K]> {
-  const run = queue.then(async () => {
-    const next = edit((await load(key))[key]);
-    await save({ [key]: next } as Partial<Data>);
-    return next;
+export async function follow<K extends keyof Data>(keys: K[], seen: (data: Pick<Data, K>) => void): Promise<void> {
+  let data = await load(...keys);
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'local') return;
+    const fresh = keys.filter(k => k in changes);
+    if (!fresh.length) return;
+    data = { ...data, ...Object.fromEntries(fresh.map(k => [k, changes[k]!.newValue])) };
+    seen(data);
   });
+  seen(data);
+}
+
+let queue: Promise<unknown> = Promise.resolve();
+export function update<K extends keyof Data>(keys: K[], edit: (data: Pick<Data, K>) => Partial<Pick<Data, K>>): Promise<void> {
+  const run = queue.then(async () => save(edit(await load(...keys)) as Partial<Data>));
   queue = run.catch(() => undefined);
   return run;
 }
 
-export const usageNow = (today: Today): Record<string, number> => (today.key === dayKey() ? today.usage : {});
+export const change = <K extends keyof Data>(key: K, edit: (value: Data[K]) => Data[K]): Promise<void> =>
+  update([key], data => ({ [key]: edit(data[key]) }) as unknown as Partial<Pick<Data, K>>);
 
-export function record(entry: Omit<LogEntry, 'at'>): Promise<LogEntry[]> {
-  const at = Date.now();
-  return change('log', log => [...log.filter(e => e.at > at - KEEP_DAYS * 86_400_000), { ...entry, at }]);
-}
-
-export const passesToday = (log: LogEntry[]): number => {
-  const start = new Date().setHours(0, 0, 0, 0);
-  return log.filter(e => e.kind === 'pass' && e.at >= start).length;
-};
+export const usageNow = (today: Today, now = Date.now()): Usage => (today.key === dayKey(new Date(now)) ? today.usage : {});
 
 /** Not randomUUID: the picker also runs on plain http pages, where that does not exist. */
 export const newId = (): string => crypto.getRandomValues(new Uint32Array(1))[0]!.toString(36);
-
-export const myHours: Rule['windows'] = [
-  { days: [0, 1, 2, 3, 4, 5, 6], start: 570, end: 660 },
-  { days: [0, 1, 2, 3, 4, 5, 6], start: 1155, end: 1380 },
-  { days: [0, 1, 2, 3, 4, 5, 6], start: 1425, end: 180 },
-];

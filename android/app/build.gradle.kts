@@ -72,36 +72,48 @@ android {
 
 /** Copies files from ../shared into a generated source directory, so they live in git once. */
 abstract class CopyShared : DefaultTask() {
-    @get:InputFile
+    @get:InputFiles
     @get:PathSensitive(PathSensitivity.NAME_ONLY)
-    abstract val source: RegularFileProperty
+    abstract val source: ConfigurableFileCollection
 
     @get:Input
     abstract val into: Property<String>
+
+    /** Put before each name. Android allows no dash in the name of a resource. */
+    @get:Input
+    abstract val prefix: Property<String>
 
     @get:OutputDirectory
     abstract val output: DirectoryProperty
 
     @TaskAction
     fun copy() {
-        val from = source.get().asFile
         val folder = output.get().asFile.resolve(into.get())
+        folder.deleteRecursively()
         folder.mkdirs()
-        from.copyTo(folder.resolve(from.name), overwrite = true)
+        for (file in source) file.copyTo(folder.resolve(prefix.get() + file.name.replace('-', '_')))
     }
 }
 
 androidComponents.onVariants { variant ->
     val name = variant.name.replaceFirstChar { it.uppercase() }
     val font = tasks.register<CopyShared>("copyFont$name") {
-        source = shared.file("font/archivo.ttf")
+        source.from(shared.file("font/archivo.ttf"))
         into = "font"
+        prefix = ""
+    }
+    val art = tasks.register<CopyShared>("copyArt$name") {
+        source.from(shared.dir("art").asFileTree.matching { include("*.webp") })
+        into = "drawable-nodpi"
+        prefix = "instrument_"
     }
     val keeper = tasks.register<CopyShared>("copyKeeper$name") {
-        source = shared.file("keeper.json")
+        source.from(shared.file("keeper.json"))
         into = ""
+        prefix = ""
     }
     variant.sources.res?.addGeneratedSourceDirectory(font, CopyShared::output)
+    variant.sources.res?.addGeneratedSourceDirectory(art, CopyShared::output)
     variant.sources.assets?.addGeneratedSourceDirectory(keeper, CopyShared::output)
 }
 

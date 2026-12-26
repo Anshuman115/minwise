@@ -15,15 +15,14 @@ import app.minwise.engine.nextCheckMs
 import app.minwise.engine.opensAt
 import app.minwise.engine.phaseAt
 import app.minwise.engine.verdict
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
 const val DEFAULT_GOAL = 90
 const val KEEP_DAYS = 120L
-private const val KEEP_NOTES = 20
 
 @Serializable
 enum class EventKind {
@@ -67,14 +66,6 @@ data class AppData(
     val days: Map<String, Map<String, Int>> = emptyMap(),
 )
 
-/** The apps whose feeds Minwise can close without closing the app. See guard/Surfaces.kt. */
-val FEED_APPS = setOf(
-    "com.instagram.android",
-    "com.google.android.youtube",
-    "com.reddit.frontpage",
-    "com.twitter.android",
-)
-
 fun clockAt(now: Long, zone: ZoneId = ZoneId.systemDefault()): Clock {
     val t = Instant.ofEpochMilli(now).atZone(zone)
     return Clock(now, t.dayOfWeek.value % 7, t.hour * 60 + t.minute)
@@ -90,27 +81,24 @@ fun AppData.usage(day: LocalDate): Map<String, Int> = days[day.toString()].orEmp
 
 /** The rules as they act on [target]: "only feeds" closes an app whole when Minwise cannot tell its feeds apart. */
 private fun AppData.rulesFor(target: String): List<Rule> =
-    if (target in FEED_APPS) rules
+    if (FeedApp.of(target) != null) rules
     else rules.map { if (it.close == Close.FEEDS && target in it.targets) it.copy(close = Close.ALL) else it }
 
 fun AppData.verdictFor(target: String, now: Long, usage: Map<String, Int> = usage(dayOf(now))): Verdict =
     verdict(target, rulesFor(target), usage, live, clockAt(now))
 
 fun AppData.nextCheckFor(target: String, now: Long, usage: Map<String, Int> = usage(dayOf(now))): Long? =
-    nextCheckMs(target, rules, usage, live, clockAt(now))
+    nextCheckMs(target, rulesFor(target), usage, live, clockAt(now))
 
 fun AppData.opensAtFor(target: String, now: Long, usage: Map<String, Int> = usage(dayOf(now))): Long? =
     opensAt(target, rulesFor(target), usage, live, clockAt(now), ::clockAt)
 
-/** The session while it runs, or null. A finished one stays in the data until [settled]. */
 fun AppData.runningSession(now: Long): Session? = live.session?.takeIf { it.phaseAt(now).stage != Stage.DONE }
 
 fun AppData.countToday(kind: EventKind, now: Long): Int {
     val midnight = dayOf(now).startMs()
     return events.count { it.kind == kind && it.at >= midnight }
 }
-
-// Changes. Each is a pure step from one state to the next, used with Store.update.
 
 fun AppData.withPass(target: String, minutes: Int, why: String?, now: Long): AppData = copy(
     live = live.copy(passes = live.passes + (target to now + minutes * MIN), holds = live.holds - target),
@@ -138,7 +126,6 @@ fun AppData.withoutEmergency(): AppData = copy(live = live.copy(emergencyUntil =
 fun AppData.withSession(session: Session, now: Long): AppData =
     withoutSession(now).let { it.copy(live = it.live.copy(session = session)) }
 
-/** Ends the session, now or at the time it finished by itself, and records the focus minutes that were done. */
 fun AppData.withoutSession(now: Long): AppData {
     val session = live.session ?: return this
     val minutes = session.focusedMin(now)
@@ -149,16 +136,13 @@ fun AppData.withoutSession(now: Long): AppData {
     )
 }
 
-/** Closes a session that has run out. Safe to call at any time. */
 fun AppData.settled(now: Long): AppData {
     val session = live.session ?: return this
     return if (session.phaseAt(now).stage == Stage.DONE) withoutSession(now) else this
 }
 
-fun AppData.withNote(note: String): AppData {
-    if (note.isBlank() || keeper.memory.any { it.equals(note, ignoreCase = true) }) return this
-    return copy(keeper = keeper.copy(memory = (keeper.memory + note).takeLast(KEEP_NOTES)))
-}
+fun AppData.withRule(rule: Rule): AppData =
+    copy(rules = if (rules.any { it.id == rule.id }) rules.map { if (it.id == rule.id) rule else it } else rules + rule)
 
 fun AppData.withUsage(day: LocalDate, target: String, seconds: Int): AppData {
     if (seconds <= 0) return this
@@ -167,7 +151,6 @@ fun AppData.withUsage(day: LocalDate, target: String, seconds: Int): AppData {
     return copy(days = days + (key to used + (target to (used[target] ?: 0) + seconds)))
 }
 
-/** Drops what is too old to show and passes and holds that have ended. */
 fun AppData.trimmed(now: Long): AppData {
     val first = dayOf(now).minusDays(KEEP_DAYS)
     val firstKey = first.toString()

@@ -1,12 +1,10 @@
-import { DAY_MIN, flipIn, type Clock, type Rule, type Verdict, type Window } from './engine';
+import { clockAt, DAY_MIN, MIN, type Rule, type Verdict, type Window } from './engine';
 
-/** For time inputs. */
 export const hhmm = (minute: number): string =>
   `${String(Math.floor(minute / 60) % 24).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
 
 const time = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
-/** For reading. 12 or 24 hours, whichever the browser uses. */
-export const timeText = (minute: number): string => time.format((minute % 1440) * 60_000);
+export const timeText = (minute: number): string => time.format((minute % DAY_MIN) * MIN);
 
 export function span(minutes: number): string {
   const m = Math.round(minutes);
@@ -26,14 +24,16 @@ export function list(items: string[]): string {
   return items.length < 2 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
 }
 
-const DAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+export const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+/** Monday first, the way a week is read. */
+export const WEEK = [1, 2, 3, 4, 5, 6, 0];
 
-export function days(d: number[]): string {
+function days(d: number[]): string {
   const key = [...d].sort().join('');
   if (key === '0123456') return 'every day';
   if (key === '12345') return 'on weekdays';
   if (key === '06') return 'on weekends';
-  return `on ${list([...d].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map(n => DAY[n]!))}`;
+  return `on ${list(WEEK.filter(n => d.includes(n)).map(n => DAY_NAMES[n]!))}`;
 }
 
 function hours(windows: Window[]): string {
@@ -53,23 +53,14 @@ export function describe(rule: Rule): string {
   return `${what}${limit}, ${rule.when === 'during' ? '' : 'except '}${hours(rule.windows)}.`;
 }
 
-/** Local time at which a closed target opens on its own, as words. Null when it does not. */
-export function opensAt(v: Verdict, rules: Rule[], at: Clock): string | null {
-  const rule = rules.find(r => r.id === v.by);
-  if (!rule) return null;
-  const waits: number[] = [];
-  if (rule.when !== 'always') {
-    const flip = flipIn(rule.windows, at.day, at.minute);
-    if (flip !== null) waits.push(flip);
-  }
-  if (rule.limitMin !== null) waits.push(DAY_MIN - at.minute);
-  if (!waits.length) return null;
-  const wait = Math.min(...waits);
-  const then = at.minute + wait;
-  if (then === DAY_MIN) return 'at midnight';
-  if (then < DAY_MIN) return `at ${timeText(then)}`;
-  const ahead = Math.floor(then / DAY_MIN);
-  return `${ahead === 1 ? 'tomorrow' : `on ${DAY[(at.day + ahead) % 7]}`} at ${timeText(then)}`;
+/** A moment in the coming days: "at 18:30", "at midnight", "tomorrow at 09:30", "on Monday at 09:30". */
+export function moment(then: number, now: number): string {
+  const { day, minute } = clockAt(then);
+  const midnight = new Date(now).setHours(24, 0, 0, 0);
+  if (then === midnight) return 'at midnight';
+  const at = `at ${timeText(minute)}`;
+  if (then < midnight) return at;
+  return then < new Date(midnight).setHours(24, 0, 0, 0) ? `tomorrow ${at}` : `on ${DAY_NAMES[day]} ${at}`;
 }
 
 export function reason(v: Verdict, rules: Rule[], title: string): string {

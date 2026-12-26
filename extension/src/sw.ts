@@ -1,15 +1,15 @@
-import { dayKey, phaseAt, type Live } from './engine';
-import { originsOf, siteById, type SiteSettings } from './sites';
-import { change, KEEP_DAYS, load, save } from './store';
+import { addUse, settleSession } from './actions';
+import { MIN, phaseAt, type Live } from './engine';
+import type { ToWorker } from './messages';
+import { originsOf, sitesOn } from './sites';
+import { load } from './store';
+import { tokens } from './tokens';
 import { span } from './words';
 
 const SCRIPT = 'sites';
-const PHASE = 'phase';
 
-/** Registers the content script for exactly the sites that are on and permitted. */
-async function syncScripts(sites?: SiteSettings) {
-  const settings = sites ?? (await load('sites')).sites;
-  const origins = settings.on.flatMap(id => originsOf(siteById(settings, id) ?? { id, title: '', hosts: [], regions: [] }));
+async function syncScripts() {
+  const origins = sitesOn((await load('sites')).sites).flatMap(originsOf);
   const allowed = await Promise.all(origins.map(o => chrome.permissions.contains({ origins: [o] })));
   const matches = origins.filter((_, i) => allowed[i]);
   const [existing] = await chrome.scripting.getRegisteredContentScripts({ ids: [SCRIPT] });
@@ -31,53 +31,33 @@ async function syncScripts(sites?: SiteSettings) {
 
 /** Overlapping runs would race on the one registration, so they queue. */
 let syncing = Promise.resolve();
-const sync = (sites?: SiteSettings) => (syncing = syncing.then(() => syncScripts(sites)).catch(console.error));
+const sync = () => (syncing = syncing.then(syncScripts).catch(console.error));
 
-async function addUse(site: string, seconds: number) {
-  const key = dayKey();
-  const { today } = await load('today');
-  if (today.key !== key) {
-    const oldest = dayKey(new Date(Date.now() - KEEP_DAYS * 86_400_000));
-    await change('days', days => Object.fromEntries(Object.entries({ ...days, [today.key]: today.usage }).filter(([day]) => day >= oldest)));
-    await save({ today: { key, usage: {} } });
-  }
-  await change('today', t => ({ key, usage: { ...t.usage, [site]: (t.usage[site] ?? 0) + seconds } }));
-}
-
-/** Two tabs can report at once. One at a time, or the day could roll over twice. */
-let using: Promise<unknown> = Promise.resolve();
-
+/** Shows the minutes left and wakes for the next one, so the badge stays right and the phase change lands on time. */
 async function syncSession() {
-  const { live } = await load('live');
-  await chrome.alarms.clear(PHASE);
-  if (!live.session) return chrome.action.setBadgeText({ text: '' });
+  const { live: { session } } = await load('live');
   const now = Date.now();
-  const at = phaseAt(live.session, now - live.session.startedAt);
-  if (at.phase === 'done') {
-    await chrome.action.setBadgeText({ text: '' });
-    return change('live', l => ({ ...l, session: null }));
-  }
-  await chrome.action.setBadgeBackgroundColor({ color: '#ffc91f' });
-  await chrome.action.setBadgeText({ text: String(Math.ceil(at.leftMs / 60_000)) });
-  // Wakes on the next whole minute left, so the badge stays right and the phase change lands on time.
-  await chrome.alarms.create(PHASE, { when: now + (at.leftMs % 60_000 || 60_000) });
+  const at = session && phaseAt(session, now);
+  await chrome.alarms.clearAll();
+  await chrome.action.setBadgeText({ text: at?.leftMs ? String(Math.ceil(at.leftMs / MIN)) : '' });
+  if (!at) return;
+  if (at.phase === 'done') return settleSession();
+  await chrome.action.setBadgeBackgroundColor({ color: tokens.tape });
+  // Named after the phase it was set in, so the wake can tell whether another one has begun.
+  await chrome.alarms.create(at.phase, { when: now + (at.leftMs % MIN || MIN) });
 }
 
-async function phaseAlarm() {
+async function wake(before: string) {
   const { live: { session } } = await load('live');
   if (session) {
-    const elapsed = Date.now() - session.startedAt;
-    const before = phaseAt(session, Math.max(0, elapsed - 50_000));
-    const after = phaseAt(session, elapsed);
-    if (after.phase !== before.phase) {
-      const [title, message] =
-        after.phase === 'break' ? ['Break', `${span(session.breakMin)}. Your sites are open.`]
-        : after.phase === 'focus' ? ['Focus', `Round ${after.round} of ${session.rounds}. ${span(session.focusMin)}.`]
-        : ['Session finished', `${span(session.focusMin * session.rounds)} of focus.`];
+    const { phase, round } = phaseAt(session, Date.now());
+    if (phase !== before) {
+      const [title, message] = {
+        break: ['Break', `${span(session.breakMin)}. Your sites are open.`],
+        focus: ['Focus', `Round ${round} of ${session.rounds}. ${span(session.focusMin)}.`],
+        done: ['Session finished', `${span(session.focusMin * session.rounds)} of focus.`],
+      }[phase] as [string, string];
       await chrome.notifications.create({ type: 'basic', iconUrl: 'icon128.png', title, message });
-      if (after.phase === 'done') {
-        await change('log', log => [...log, { at: Date.now(), kind: 'session', target: '', minutes: session.focusMin * session.rounds }]);
-      }
     }
   }
   await syncSession();
@@ -91,26 +71,20 @@ chrome.runtime.onInstalled.addListener(({ reason }) => {
 chrome.runtime.onStartup.addListener(() => void syncSession());
 chrome.permissions.onAdded.addListener(() => void sync());
 chrome.permissions.onRemoved.addListener(() => void sync());
-chrome.alarms.onAlarm.addListener(alarm => {
-  if (alarm.name === PHASE) void phaseAlarm();
-});
+chrome.alarms.onAlarm.addListener(alarm => void wake(alarm.name));
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local') return;
-  if (changes.sites) void sync(changes.sites.newValue as SiteSettings | undefined);
+  if (changes.sites) void sync();
   if (changes.live) {
-    // Only this extension writes the key, always as a whole Live.
     const was = changes.live.oldValue as Live | undefined;
     const is = changes.live.newValue as Live | undefined;
     if (was?.session?.startedAt !== is?.session?.startedAt) void syncSession();
   }
 });
 
-type Message = { type: 'use'; site: string; seconds: number } | { type: 'leave' };
-
-chrome.runtime.onMessage.addListener((message: Message, sender) => {
-  if (message.type === 'use') {
-    using = using.then(() => addUse(message.site, message.seconds)).catch(console.error);
-  } else if (message.type === 'leave' && sender.tab?.id !== undefined) {
+chrome.runtime.onMessage.addListener((message: ToWorker, sender) => {
+  if (message.type === 'use') void addUse(message.site, message.seconds);
+  else if (sender.tab?.id !== undefined) {
     // Going back could land on another closed page of the same site.
     void chrome.tabs.update(sender.tab.id, { url: 'chrome://newtab/' });
   }

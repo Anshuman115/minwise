@@ -1,10 +1,5 @@
 {
-  "comment": "Run by extension/test/engine.test.ts and android EngineTest.kt. day: 0 = Sunday. minute: local minute of the day. Times in ms are relative: now = 0.",
-  "myHours": [
-    { "days": [0, 1, 2, 3, 4, 5, 6], "start": 570, "end": 660 },
-    { "days": [0, 1, 2, 3, 4, 5, 6], "start": 1155, "end": 1380 },
-    { "days": [0, 1, 2, 3, 4, 5, 6], "start": 1425, "end": 180 }
-  ],
+  "comment": "Run by extension/test/engine.test.ts and android EngineTest.kt. day: 0 = Sunday. minute: local minute of the day. Times in ms are relative: now = 0 unless given. windows \"myHours\" stands for MY_HOURS, which each engine keeps itself.",
   "windows": [
     { "name": "before the morning window", "windows": "myHours", "day": 1, "minute": 569, "active": false, "flipIn": 1 },
     { "name": "start is included", "windows": "myHours", "day": 1, "minute": 570, "active": true, "flipIn": 90 },
@@ -109,30 +104,52 @@
     }
   ],
   "phases": [
-    { "name": "first focus", "session": { "focusMin": 25, "breakMin": 5, "rounds": 2 }, "elapsedMs": 0, "phase": "focus", "round": 1, "leftMs": 1500000 },
-    { "name": "break", "session": { "focusMin": 25, "breakMin": 5, "rounds": 2 }, "elapsedMs": 1500000, "phase": "break", "round": 1, "leftMs": 300000 },
-    { "name": "second focus", "session": { "focusMin": 25, "breakMin": 5, "rounds": 2 }, "elapsedMs": 1800000, "phase": "focus", "round": 2, "leftMs": 1500000 },
-    { "name": "done with no trailing break", "session": { "focusMin": 25, "breakMin": 5, "rounds": 2 }, "elapsedMs": 3300000, "phase": "done", "round": 2, "leftMs": 0 }
+    { "name": "first focus", "session": { "focusMin": 25, "breakMin": 5, "rounds": 2 }, "elapsedMs": 0, "phase": "focus", "round": 1, "leftMs": 1500000, "focusedMin": 0 },
+    { "name": "only whole minutes of focus count", "session": { "focusMin": 25, "breakMin": 5, "rounds": 2 }, "elapsedMs": 659000, "phase": "focus", "round": 1, "leftMs": 841000, "focusedMin": 10 },
+    { "name": "break", "session": { "focusMin": 25, "breakMin": 5, "rounds": 2 }, "elapsedMs": 1500000, "phase": "break", "round": 1, "leftMs": 300000, "focusedMin": 25 },
+    { "name": "a break adds no focus", "session": { "focusMin": 25, "breakMin": 5, "rounds": 2 }, "elapsedMs": 1620000, "phase": "break", "round": 1, "leftMs": 180000, "focusedMin": 25 },
+    { "name": "second focus", "session": { "focusMin": 25, "breakMin": 5, "rounds": 2 }, "elapsedMs": 1800000, "phase": "focus", "round": 2, "leftMs": 1500000, "focusedMin": 25 },
+    { "name": "the break is left out of the second round", "session": { "focusMin": 25, "breakMin": 5, "rounds": 2 }, "elapsedMs": 1860000, "phase": "focus", "round": 2, "leftMs": 1440000, "focusedMin": 26 },
+    { "name": "done with no trailing break", "session": { "focusMin": 25, "breakMin": 5, "rounds": 2 }, "elapsedMs": 3300000, "phase": "done", "round": 2, "leftMs": 0, "focusedMin": 50 }
   ],
-  "hosts": [
-    { "host": "localhost", "own": true },
-    { "host": "studio", "own": true },
-    { "host": "Studio.local", "own": true },
-    { "host": "127.0.0.1", "own": true },
-    { "host": "10.1.2.3", "own": true },
-    { "host": "192.168.1.20", "own": true },
-    { "host": "172.31.0.4", "own": true },
-    { "host": "100.101.5.6", "own": true },
-    { "host": "[::1]", "own": true },
-    { "host": "[fd12:3456::1]", "own": true },
-    { "host": "api.example.com", "own": false },
-    { "host": "10.example.com", "own": false },
-    { "host": "192.168.1.20.example.com", "own": false },
-    { "host": "172.32.0.4", "own": false },
-    { "host": "8.8.8.8", "own": false },
-    { "host": "134744072", "own": false },
-    { "host": "local.example.com", "own": false },
-    { "host": "[2001:db8::1]", "own": false }
+  "nextChecks": [
+    { "name": "waits for the rest of the limit", "rules": [{ "id": "a", "on": true, "targets": ["x"], "close": "all", "when": "always", "windows": [], "limitMin": 10 }], "target": "x", "now": 30000, "day": 1, "minute": 600, "usage": { "x": 540 }, "state": {}, "waitMs": 60000 },
+    { "name": "a used limit is looked at every full hour, until midnight clears it", "rules": [{ "id": "a", "on": true, "targets": ["x"], "close": "all", "when": "always", "windows": [], "limitMin": 10 }], "target": "x", "now": 30000, "day": 1, "minute": 600, "usage": { "x": 600 }, "state": {}, "waitMs": 3570000 },
+    { "name": "the end of a pass comes first", "rules": [{ "id": "a", "on": true, "targets": ["x"], "close": "all", "when": "always", "windows": [], "limitMin": 10 }], "target": "x", "now": 30000, "day": 1, "minute": 600, "usage": { "x": 600 }, "state": { "passes": { "x": 35000 } }, "waitMs": 5000 },
+    { "name": "hours wait for their next edge", "rules": [{ "id": "a", "on": true, "targets": ["x"], "close": "feeds", "when": "during", "windows": "myHours", "limitMin": null }], "target": "x", "now": 30000, "day": 1, "minute": 600, "usage": {}, "state": {}, "waitMs": 3570000 },
+    { "name": "no rule, nothing to wait for", "rules": [{ "id": "a", "on": true, "targets": ["x"], "close": "all", "when": "always", "windows": [], "limitMin": 10 }], "target": "y", "now": 30000, "day": 1, "minute": 600, "usage": {}, "state": {}, "waitMs": null }
+  ],
+  "openings": [
+    { "name": "when overlapping hours are over", "rules": [{ "id": "a", "on": true, "targets": ["x"], "close": "feeds", "when": "during", "windows": [{ "days": [0, 1, 2, 3, 4, 5, 6], "start": 540, "end": 660 }], "limitMin": null }, { "id": "b", "on": true, "targets": ["x"], "close": "feeds", "when": "during", "windows": [{ "days": [0, 1, 2, 3, 4, 5, 6], "start": 650, "end": 720 }], "limitMin": null }], "target": "x", "day": 1, "minute": 600, "usage": {}, "state": {}, "opensInMs": 7200000 },
+    { "name": "at midnight when the limit is used", "rules": [{ "id": "a", "on": true, "targets": ["x"], "close": "all", "when": "always", "windows": [], "limitMin": 10 }], "target": "x", "day": 1, "minute": 600, "usage": { "x": 600 }, "state": {}, "opensInMs": 50400000 },
+    { "name": "never by itself", "rules": [{ "id": "a", "on": true, "targets": ["x"], "close": "all", "when": "always", "windows": [], "limitMin": null }], "target": "x", "day": 1, "minute": 600, "usage": {}, "state": {}, "opensInMs": null },
+    { "name": "at the break of a session", "rules": [], "target": "x", "day": 1, "minute": 600, "usage": {}, "state": { "session": { "targets": ["x"], "startedAt": -60000, "focusMin": 25, "breakMin": 5, "rounds": 2 } }, "opensInMs": 1440000 },
+    { "name": "already open", "rules": [], "target": "x", "day": 1, "minute": 600, "usage": {}, "state": {}, "opensInMs": null }
+  ],
+  "addresses": [
+    { "address": "http://localhost:1234/v1", "ok": true },
+    { "address": "http://studio:1234/v1", "ok": true },
+    { "address": "http://Studio.local:1234/v1", "ok": true },
+    { "address": "http://127.0.0.1:1234/v1", "ok": true },
+    { "address": "http://10.1.2.3:1234/v1", "ok": true },
+    { "address": "http://192.168.1.20:1234/v1", "ok": true },
+    { "address": "http://172.31.0.4:1234/v1", "ok": true },
+    { "address": "http://100.101.5.6:1234/v1", "ok": true },
+    { "address": "http://[::1]:1234/v1", "ok": true },
+    { "address": "http://[fd12:3456::1]:1234/v1", "ok": true },
+    { "address": "http://api.example.com:1234/v1", "ok": false },
+    { "address": "http://10.example.com:1234/v1", "ok": false },
+    { "address": "http://192.168.1.20.example.com:1234/v1", "ok": false },
+    { "address": "http://172.32.0.4:1234/v1", "ok": false },
+    { "address": "http://8.8.8.8:1234/v1", "ok": false },
+    { "address": "http://134744072:1234/v1", "ok": false },
+    { "address": "http://local.example.com:1234/v1", "ok": false },
+    { "address": "http://[2001:db8::1]:1234/v1", "ok": false },
+    { "address": " https://api.example.com/v1 ", "ok": true },
+    { "address": "", "ok": false },
+    { "address": "api.example.com", "ok": false },
+    { "address": "ftp://localhost", "ok": false },
+    { "address": "javascript:alert(1)", "ok": false }
   ],
   "minutes": [
     { "text": "10 min for a video before dinner", "minutes": 10 },
@@ -161,5 +178,19 @@
     { "name": "firm hears the boredom in a task", "messages": ["bored, find something"], "level": 4, "passesToday": 0, "minute": 900, "action": "hold", "minutes": 10, "line": "hold" },
     { "name": "no passes left", "messages": ["reply to a client, 5 min"], "level": 5, "passesToday": 1, "minute": 900, "action": "hold", "minutes": 15, "line": "spent" },
     { "name": "words match whole", "messages": ["opposite"], "level": 3, "passesToday": 0, "minute": 900, "action": "ask", "minutes": 0, "line": "ask" }
+  ],
+  "replies": [
+    { "name": "a pass is capped by strictness", "content": "{\"say\":\"ok\",\"action\":\"pass\",\"minutes\":600}", "level": 3, "passesToday": 0, "reply": { "action": "pass", "minutes": 15, "say": "ok" } },
+    { "name": "a pass past the daily count becomes a hold", "content": "{\"say\":\"ok\",\"action\":\"pass\",\"minutes\":5}", "level": 3, "passesToday": 4, "reply": { "action": "hold", "minutes": 5, "say": "ok" } },
+    { "name": "a hold lasts as long as the strictness says", "content": "{\"say\":\"no\",\"action\":\"hold\",\"minutes\":90}", "level": 3, "passesToday": 0, "reply": { "action": "hold", "minutes": 5, "say": "no" } },
+    { "name": "text around the JSON is ignored", "content": "```json\n{\"say\":\"what for?\",\"action\":\"ask\"}\n```", "level": 3, "passesToday": 0, "reply": { "action": "ask", "minutes": 0, "say": "what for?" } },
+    { "name": "minutes in quotes fall back to the default", "content": "{\"say\":\"ok\",\"action\":\"pass\",\"minutes\":\"30\"}", "level": 3, "passesToday": 0, "reply": { "action": "pass", "minutes": 10, "say": "ok" } },
+    { "name": "no minutes fall back to the default", "content": "{\"say\":\"ok\",\"action\":\"pass\",\"minutes\":null}", "level": 3, "passesToday": 0, "reply": { "action": "pass", "minutes": 10, "say": "ok" } },
+    { "name": "minutes below one become one", "content": "{\"say\":\"ok\",\"action\":\"pass\",\"minutes\":-4}", "level": 3, "passesToday": 0, "reply": { "action": "pass", "minutes": 1, "say": "ok" } },
+    { "name": "an unknown action is refused", "content": "{\"say\":\"x\",\"action\":\"open\"}", "level": 3, "passesToday": 0, "reply": null },
+    { "name": "prose is refused", "content": "sure, go ahead", "level": 3, "passesToday": 0, "reply": null },
+    { "name": "a reply without words is refused", "content": "{\"action\":\"pass\"}", "level": 3, "passesToday": 0, "reply": null },
+    { "name": "half a reply is refused", "content": "{\"say\":\"x\"", "level": 3, "passesToday": 0, "reply": null },
+    { "name": "nothing is refused", "content": "", "level": 3, "passesToday": 0, "reply": null }
   ]
 }

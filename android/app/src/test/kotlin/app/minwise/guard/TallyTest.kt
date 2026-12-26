@@ -3,10 +3,10 @@ package app.minwise.guard
 import app.minwise.guard.Use.Kind.ALL_GONE
 import app.minwise.guard.Use.Kind.GONE
 import app.minwise.guard.Use.Kind.SHOWN
-import org.junit.Assert.assertEquals
-import org.junit.Test
 import java.time.LocalDate
 import java.time.ZoneOffset
+import org.junit.Assert.assertEquals
+import org.junit.Test
 
 class TallyTest {
     private val day = LocalDate.of(2026, 12, 26)

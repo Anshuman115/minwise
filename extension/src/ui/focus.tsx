@@ -1,11 +1,11 @@
 import { useState } from 'preact/hooks';
-import { MIN, sessionMs } from '../engine';
-import { change, newId, type Preset } from '../store';
+import { startSession } from '../actions';
+import { clockAt, MIN, sessionMs, type Plan } from '../engine';
+import { change, newId } from '../store';
 import { span, timeText } from '../words';
 import { Choice, data, Head, Icon, now, say, SitePick, sitesOn } from './kit';
 import { Case, Pull } from './tape';
 
-type Plan = Pick<Preset, 'focusMin' | 'breakMin' | 'rounds'>;
 const standard: [string, Plan][] = [
   ['25 and 5, four rounds', { focusMin: 25, breakMin: 5, rounds: 4 }],
   ['50 and 10, two rounds', { focusMin: 50, breakMin: 10, rounds: 2 }],
@@ -17,12 +17,11 @@ export function FocusPage() {
   const [plan, setPlan] = useState<Plan>(standard[0]![1]);
   const [targets, setTargets] = useState(() => sitesOn().map(s => s.id));
   const [name, setName] = useState<string | null>(null);
-  const end = new Date(now.value + sessionMs(plan));
   if (live.session) {
     return <><Head title="Focus" /><section class="running graphite"><Case of="hero" /><p>A session is running.</p><a class="btn main" href="session.html">Show session</a></section></>;
   }
   const start = async () => {
-    await change('live', l => ({ ...l, session: { ...plan, targets, startedAt: Date.now() } }));
+    await startSession(plan, targets);
     location.href = 'session.html';
   };
   const keep = async (e: Event) => {
@@ -58,7 +57,7 @@ export function FocusPage() {
         {sitesOn().length ? <SitePick from={sitesOn()} value={targets} set={setTargets} /> : <p class="muted">No sites yet. <a href="#sites">Add one first.</a></p>}</section>
       <div class="bar row wrap">
         <button class="btn main" disabled={!targets.length} onClick={start}>Start {span(plan.focusMin)}</button>
-        <span class="muted grow">{span(sessionMs(plan) / MIN)} in all, done at {timeText(end.getHours() * 60 + end.getMinutes())}.</span>
+        <span class="muted grow">{span(sessionMs(plan) / MIN)} in all, done at {timeText(clockAt(now.value + sessionMs(plan)).minute)}.</span>
         {name === null ? <button class="btn plain" onClick={() => setName('')}>Save as preset</button>
           : <form class="row" onSubmit={keep}><input type="text" autoFocus maxLength={24} aria-label="Preset name" placeholder="Preset name" value={name} onInput={e => setName(e.currentTarget.value)} /><button class="btn" disabled={!name.trim()}>Save</button></form>}
       </div>

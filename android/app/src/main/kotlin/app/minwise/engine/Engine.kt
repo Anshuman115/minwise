@@ -63,12 +63,35 @@ const val MIN = 60_000L
 const val DAY_MIN = 1440
 private const val WEEK_MIN = 7 * DAY_MIN
 
-private val Window.length: Int get() = if (end > start) end - start else end - start + DAY_MIN
+/** Monday first, the way a week is read. 0 is Sunday in the data. */
+val WEEK = listOf(1, 2, 3, 4, 5, 6, 0)
+
+/** 09:30 to 11:00, 19:15 to 23:00 and 23:45 to 03:00, every day. */
+val MY_HOURS = listOf(Window(WEEK, 570, 660), Window(WEEK, 1155, 1380), Window(WEEK, 1425, 180))
+
+val Window.length: Int get() = if (end > start) end - start else end - start + DAY_MIN
 
 fun inWindows(windows: List<Window>, day: Int, minute: Int): Boolean = windows.any { w ->
     val end = w.start + w.length
     (day in w.days && minute >= w.start && minute < end) ||
         ((day + 6) % 7 in w.days && minute + DAY_MIN < end)
+}
+
+/** A stretch of the day, in minutes. [to] is not included. */
+data class Stretch(val from: Int, val to: Int)
+
+inline fun stretches(match: (Int) -> Boolean): List<Stretch> {
+    val found = ArrayList<Stretch>()
+    var from = -1
+    for (m in 0..DAY_MIN) {
+        val on = m < DAY_MIN && match(m)
+        if (on && from < 0) from = m
+        if (!on && from >= 0) {
+            found += Stretch(from, m)
+            from = -1
+        }
+    }
+    return found
 }
 
 /** Minutes until [inWindows] changes, or null when it never does. */
@@ -101,7 +124,6 @@ fun Session.phaseAt(now: Long): Phase {
     return if (into < focus) Phase(Stage.FOCUS, round, focus - into) else Phase(Stage.BREAK, round, cycle - into)
 }
 
-/** Whole minutes of focus done by [now], breaks left out. */
 fun Session.focusedMin(now: Long): Int {
     val phase = phaseAt(now)
     val before = (phase.round - 1L) * focusMin
@@ -137,27 +159,33 @@ fun verdict(target: String, rules: List<Rule>, usage: Map<String, Int>, live: Li
     return found
 }
 
+/** Milliseconds to the next full hour. Nothing that counts in local time looks past it, because summer time moves the clock by one. */
+private fun Clock.toFullHour(): Long = (60 - minute % 60) * MIN - now.mod(MIN)
+
+/** When to look again because of the clock alone: at the end of a phase, and for the hours of the rules. */
+private fun clockWaits(target: String, rules: List<Rule>, live: Live, at: Clock): List<Long> = buildList {
+    live.session?.let { if (target in it.targets) add(it.phaseAt(at.now).leftMs) }
+    for (rule in rules) {
+        if (!rule.on || target !in rule.targets || rule.timing == When.ALWAYS) continue
+        flipIn(rule.windows, at.day, at.minute)?.let { add(minOf(it * MIN - at.now.mod(MIN), at.toFullHour())) }
+    }
+}.filter { it > 0 }
+
 /** Milliseconds until the verdict for [target] can change on its own while the target is in use. */
 fun nextCheckMs(target: String, rules: List<Rule>, usage: Map<String, Int>, live: Live, at: Clock): Long? {
-    var next = Long.MAX_VALUE
-    fun wait(ms: Long) {
-        if (ms > 0) next = minOf(next, ms)
+    val waits = clockWaits(target, rules, live, at).toMutableList()
+    fun until(time: Long?) {
+        if (time != null && time > at.now) waits += time - at.now
     }
-    wait(live.emergencyUntil - at.now)
-    wait((live.passes[target] ?: 0) - at.now)
-    live.session?.let { if (target in it.targets) wait(it.phaseAt(at.now).leftMs) }
-    val intoMinute = at.now.mod(MIN)
+    until(live.emergencyUntil)
+    until(live.passes[target])
     for (rule in rules) {
-        if (!rule.on || target !in rule.targets) continue
-        if (rule.timing != When.ALWAYS) {
-            flipIn(rule.windows, at.day, at.minute)?.let { wait(it * MIN - intoMinute) }
-        }
-        rule.limitMin?.let { limit ->
-            val left = limit * 60 - rule.usedSeconds(usage)
-            wait(if (left > 0) left * 1000L else (DAY_MIN - at.minute) * MIN - intoMinute)
-        }
+        val limit = rule.limitMin
+        if (!rule.on || target !in rule.targets || limit == null) continue
+        val left = limit * 60 - rule.usedSeconds(usage)
+        waits += if (left > 0) left * 1000L else at.toFullHour()
     }
-    return if (next == Long.MAX_VALUE) null else maxOf(250, next)
+    return waits.minOrNull()?.coerceAtLeast(250)
 }
 
 /**
@@ -178,17 +206,7 @@ fun opensAt(
     var used = usage
     val horizon = at.now + 8L * DAY_MIN * MIN
     while (then.now < horizon) {
-        val intoMinute = then.now.mod(MIN)
-        var wait = (DAY_MIN - then.minute) * MIN - intoMinute
-        for (rule in rules) {
-            if (!rule.on || target !in rule.targets || rule.timing == When.ALWAYS) continue
-            flipIn(rule.windows, then.day, then.minute)?.let { wait = minOf(wait, it * MIN - intoMinute) }
-        }
-        live.session?.let { s ->
-            val left = s.phaseAt(then.now).leftMs
-            if (target in s.targets && left > 0) wait = minOf(wait, left)
-        }
-        val next = clockAt(then.now + maxOf(wait, 1))
+        val next = clockAt(then.now + (clockWaits(target, rules, live, then) + then.toFullHour()).min())
         if (next.day != then.day) used = emptyMap()
         then = next
         if (verdict(target, rules, used, live, then).close < now) return then.now

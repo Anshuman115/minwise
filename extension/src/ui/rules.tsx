@@ -1,30 +1,14 @@
 import { useState } from 'preact/hooks';
-import type { Rule, Window } from '../engine';
+import { clockAt, MY_HOURS, scheduled, stretches, type Rule, type Window } from '../engine';
 import { regionsOf } from '../sites';
-import { change, myHours, newId } from '../store';
-import { describe, hhmm, list } from '../words';
+import { change, newId } from '../store';
+import { DAY_NAMES, describe, hhmm, list, WEEK } from '../words';
 import { HoursScale } from './hours-scale';
-import { Choice, data, Fav, Head, Icon, say, shutRanges, site, SitePick, sitesOn, Switch } from './kit';
+import { Choice, data, Fav, Head, Icon, say, site, SitePick, sitesOn, Switch } from './kit';
 import { Pull, Schedule } from './tape';
 
-const WEEK = [['Mo', 1], ['Tu', 2], ['We', 3], ['Th', 4], ['Fr', 5], ['Sa', 6], ['Su', 0]] as const;
-const FULL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const OFFICE: Window = { days: [1, 2, 3, 4, 5], start: 540, end: 1020 };
 const minuteOf = (text: string) => Number(text.slice(0, 2)) * 60 + Number(text.slice(3, 5));
-
-function closedBand(rule: Rule, day: number): [number, number][] {
-  if (!rule.on) return [];
-  if (rule.when === 'always') return [[0, 1440]];
-  const ranges = shutRanges(rule.windows, day);
-  if (rule.when === 'during') return ranges;
-  const closed: [number, number][] = [];
-  let edge = 0;
-  for (const [start, end] of ranges.sort(([a], [b]) => a - b)) {
-    if (start > edge) closed.push([edge, start]);
-    edge = Math.max(edge, end);
-  }
-  if (edge < 1440) closed.push([edge, 1440]);
-  return closed;
-}
 
 function Hours({ value, when, set }: { value: Window[]; when: Rule['when']; set: (w: Window[]) => void }) {
   const edit = (i: number, patch: Partial<Window>) => set(value.map((w, j) => (j === i ? { ...w, ...patch } : w)));
@@ -37,8 +21,8 @@ function Hours({ value, when, set }: { value: Window[]; when: Rule['when']; set:
           <span class="muted">to</span>
           <input type="time" aria-label="To" required value={hhmm(w.end)} onChange={e => e.currentTarget.value && edit(i, { end: minuteOf(e.currentTarget.value) })} />
           <div class="days">
-            {WEEK.map(([text, day]) => (
-              <label key={day}><input type="checkbox" aria-label={FULL[day]} checked={w.days.includes(day)} onChange={e => edit(i, { days: e.currentTarget.checked ? [...w.days, day] : w.days.filter(d => d !== day) })} /><span aria-hidden="true">{text}</span></label>
+            {WEEK.map(day => (
+              <label key={day}><input type="checkbox" aria-label={DAY_NAMES[day]} checked={w.days.includes(day)} onChange={e => edit(i, { days: e.currentTarget.checked ? [...w.days, day] : w.days.filter(d => d !== day) })} /><span aria-hidden="true">{DAY_NAMES[day]!.slice(0, 2)}</span></label>
             ))}
           </div>
           <button type="button" class="btn plain icon" aria-label={`Remove hours ${i + 1}`} onClick={() => set(value.filter((_, j) => j !== i))}><Icon name="bin" /></button>
@@ -46,8 +30,8 @@ function Hours({ value, when, set }: { value: Window[]; when: Rule['when']; set:
         </div>
       ))}
       <div class="row wrap">
-        <button type="button" class="btn" onClick={() => set([...value, { days: [1, 2, 3, 4, 5], start: 540, end: 1020 }])}><Icon name="add" size={18} />Add hours</button>
-        <button type="button" class="btn plain" onClick={() => set(myHours)}>Use mornings and evenings</button>
+        <button type="button" class="btn" onClick={() => set([...value, OFFICE])}><Icon name="add" size={18} />Add hours</button>
+        <button type="button" class="btn plain" onClick={() => set(MY_HOURS)}>Use mornings and evenings</button>
       </div>
     </div>
   );
@@ -90,7 +74,7 @@ function Editor({ start, isNew }: { start: Rule; isNew: boolean }) {
       </section>
       <section class="stack"><h2>When</h2>
         <Choice label="When it closes" value={rule.when} of={[['always', 'All the time'], ['during', 'During these hours'], ['except', 'Except these hours']]}
-          set={when => edit({ when, windows: when !== 'always' && !rule.windows.length ? [{ days: [1, 2, 3, 4, 5], start: 540, end: 1020 }] : rule.windows })} />
+          set={when => edit({ when, windows: when !== 'always' && !rule.windows.length ? [OFFICE] : rule.windows })} />
         {rule.when !== 'always' && <Hours value={rule.windows} when={rule.when} set={windows => edit({ windows })} />}
       </section>
       <section class="stack">
@@ -110,6 +94,7 @@ function Editor({ start, isNew }: { start: Rule; isNew: boolean }) {
 
 export function Rules({ arg }: { arg?: string }) {
   const { rules } = data.value;
+  const { day } = clockAt();
   if (arg === 'new') {
     return <Editor isNew start={{ id: newId(), name: '', on: true, targets: [], close: 'feeds', when: 'always', windows: [], limitMin: null }} />;
   }
@@ -126,7 +111,7 @@ export function Rules({ arg }: { arg?: string }) {
                 <h3>{r.name}</h3><p class="muted">{describe(r)}</p>
                 <span class="icons">{r.targets.map(site).filter(s => s !== undefined).map(s => <Fav key={s.id} of={s} />)}</span>
               </a>
-              <Schedule shut={closedBand(r, new Date().getDay())} />
+              <Schedule shut={r.on ? stretches(m => scheduled(r, day, m)) : []} />
               <Switch label={`${r.name} on`} on={r.on} set={on => void change('rules', all => all.map(x => (x.id === r.id ? { ...x, on } : x)))} />
             </li>
           ))}

@@ -1,7 +1,11 @@
 <resources>
     <color name="ground">#191A18</color>
     <color name="surface">#232421</color>
-    <color name="ink">#F2F0E5</color>
+    <color name="sunken">#111210</color>
+    <color name="control">#2D2F29</color>
+    <color name="line">#44453C</color>
+    <color name="text">#F2F0E5</color>
     <color name="muted">#B6B4A7</color>
-    <color name="engraving">#44453C</color>
+    <color name="stop">#FF8070</color>
+    <color name="stop_ground">#39211D</color>
 </resources>

@@ -2,8 +2,10 @@ package app.minwise.data
 
 import app.minwise.engine.Close
 import app.minwise.engine.DAY_MIN
+import app.minwise.engine.MIN
 import app.minwise.engine.Rule
 import app.minwise.engine.Verdict
+import app.minwise.engine.WEEK
 import app.minwise.engine.When
 import app.minwise.engine.Why
 import app.minwise.engine.Window
@@ -12,14 +14,13 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 
-/** Whether times are written 18:30 or 6:30 PM. Follows the system, set when the app starts and comes back. */
-@Volatile
-var use24Hours: Boolean = true
+/** Whether times are written 18:30 or 6:30 PM. The app points it at the system's setting when it starts. */
+var use24Hours: () -> Boolean = { true }
 
 fun time(minute: Int): String {
     val m = minute.mod(DAY_MIN)
     val mm = (m % 60).toString().padStart(2, '0')
-    if (use24Hours) return "${(m / 60).toString().padStart(2, '0')}:$mm"
+    if (use24Hours()) return "${(m / 60).toString().padStart(2, '0')}:$mm"
     val h = (m / 60) % 12
     return "${if (h == 0) 12 else h}:$mm ${if (m < DAY_MIN / 2) "AM" else "PM"}"
 }
@@ -30,6 +31,8 @@ fun span(minutes: Int): String = when {
     minutes % 60 == 0 -> "${minutes / 60} h"
     else -> "${minutes / 60} h ${minutes % 60} min"
 }
+
+fun spanLeft(ms: Long): String = span(((ms + MIN - 1) / MIN).toInt())
 
 /** A moment in the coming days: "23:00", "tomorrow 09:30", "Monday 09:30". */
 fun moment(at: Long, now: Long): String {
@@ -60,8 +63,6 @@ fun list(items: List<String>, max: Int = Int.MAX_VALUE): String = when {
     else -> "${items.dropLast(1).joinToString(", ")} and ${items.last()}"
 }
 
-/** Monday first, the way a week is read. 0 is Sunday in the data. */
-val WEEK = listOf(1, 2, 3, 4, 5, 6, 0)
 val DAY_NAMES = listOf("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
 
 fun daysText(days: List<Int>): String {
@@ -79,7 +80,6 @@ fun windowText(w: Window): String = if (w.start == w.end % DAY_MIN) "all day" el
 private fun hoursText(windows: List<Window>): String =
     list(windows.groupBy { it.days.sorted() }.map { (days, ws) -> "${list(ws.map(::windowText))} ${daysText(days)}" })
 
-/** One line that says what a rule does. */
 fun Rule.summary(): String {
     val what = if (close == Close.ALL) "Whole app" else "Feeds"
     val hours = when (timing) {
@@ -92,7 +92,6 @@ fun Rule.summary(): String {
     return "$what closed $rest"
 }
 
-/** Why something is closed, as a sentence. */
 fun AppData.reason(verdict: Verdict): String {
     val rule = rules.find { it.id == verdict.by }
     val name = rule?.name?.trim().orEmpty()

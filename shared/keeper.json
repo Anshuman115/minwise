@@ -1,11 +1,12 @@
 {
   "levels": [
-    { "level": 1, "name": "Easy", "says": "Alright.", "maxPass": 30, "passesPerDay": 10, "holdMin": 2 },
-    { "level": 2, "name": "Open", "says": "If it helps.", "maxPass": 20, "passesPerDay": 6, "holdMin": 3 },
-    { "level": 3, "name": "Fair", "says": "What for?", "maxPass": 15, "passesPerDay": 4, "holdMin": 5 },
-    { "level": 4, "name": "Firm", "says": "Convince me.", "maxPass": 10, "passesPerDay": 2, "holdMin": 10 },
-    { "level": 5, "name": "Strict", "says": "Rarely.", "maxPass": 5, "passesPerDay": 1, "holdMin": 15 }
+    { "level": 1, "name": "Easy", "says": "Alright.", "maxPass": 30, "passesPerDay": 10, "holdMin": 2, "trusting": true, "holdsVague": false, "firm": false },
+    { "level": 2, "name": "Open", "says": "If it helps.", "maxPass": 20, "passesPerDay": 6, "holdMin": 3, "trusting": false, "holdsVague": false, "firm": false },
+    { "level": 3, "name": "Fair", "says": "What for?", "maxPass": 15, "passesPerDay": 4, "holdMin": 5, "trusting": false, "holdsVague": true, "firm": false },
+    { "level": 4, "name": "Firm", "says": "Convince me.", "maxPass": 10, "passesPerDay": 2, "holdMin": 10, "trusting": false, "holdsVague": true, "firm": true },
+    { "level": 5, "name": "Strict", "says": "Rarely.", "maxPass": 5, "passesPerDay": 1, "holdMin": 15, "trusting": false, "holdsVague": true, "firm": true }
   ],
+  "quick": ["Reply to a message", "Look something up", "Just bored"],
   "defaultMinutes": 10,
   "smallMinutes": 5,
   "lateFrom": 1380,
@@ -38,9 +39,9 @@
       "id": "calm", "name": "Calm", "about": "Quiet and even.",
       "greet": "{app} is closed right now. What do you need?",
       "ask": "What will you do there, and how long will it take?",
-      "pass": "That sounds clear. Take what you need, up to {min} minutes.",
+      "pass": "That sounds clear. Take what you need, up to {length}.",
       "less": "I can do {min}, not {asked}.",
-      "hold": "Let's leave it for now. Ask me again in {hold} minutes.",
+      "hold": "Let's leave it for now. Ask me again in {length}.",
       "late": "It's late. This can wait until morning.",
       "spent": "You have used today's passes. {app} stays closed until tomorrow."
     },
@@ -48,9 +49,9 @@
       "id": "straight", "name": "Straight", "about": "No padding.",
       "greet": "{app} is closed. Reason?",
       "ask": "What exactly, and how many minutes?",
-      "pass": "Fine. Up to {min} minutes.",
+      "pass": "Fine. Up to {length}.",
       "less": "{asked} is too long. {min}.",
-      "hold": "That isn't a reason. {hold} minutes.",
+      "hold": "That isn't a reason. {length}.",
       "late": "It's late. No.",
       "spent": "No passes left today."
     },
@@ -58,9 +59,9 @@
       "id": "coach", "name": "Coach", "about": "Keeps you on plan.",
       "greet": "{app} is off the plan right now. What's the play?",
       "ask": "Name one thing you'll do and how long it takes.",
-      "pass": "Good, that's a plan. Up to {min} minutes, then back.",
+      "pass": "Good, that's a plan. Up to {length}, then back.",
       "less": "Tighten it up. {min} gets it done, {asked} doesn't.",
-      "hold": "That's a pull, not a plan. Reset for {hold} minutes.",
+      "hold": "That's a pull, not a plan. Reset for {length}.",
       "late": "Recovery counts too. Phone down, back at it tomorrow.",
       "spent": "That's every pass for today. We go again tomorrow."
     },
@@ -68,9 +69,9 @@
       "id": "dry", "name": "Dry", "about": "Unimpressed, fair.",
       "greet": "{app} again. Go on then.",
       "ask": "Fascinating. To do what, and for how long?",
-      "pass": "An actual reason. Up to {min} minutes.",
+      "pass": "An actual reason. Up to {length}.",
       "less": "{asked}. Ambitious. {min}.",
-      "hold": "The feed will survive {hold} minutes without you.",
+      "hold": "The feed will survive {length} without you.",
       "late": "Nothing good was ever posted at this hour.",
       "spent": "You've spent them all. Impressive, in a way."
     },
@@ -78,9 +79,9 @@
       "id": "warm", "name": "Warm", "about": "Kind, still says no.",
       "greet": "Hey. {app} is closed for now. What's up?",
       "ask": "Happy to help. What are you hoping to do, and for how long?",
-      "pass": "Of course. Take up to {min} minutes.",
+      "pass": "Of course. Take up to {length}.",
       "less": "Let's start with {min} instead of {asked}.",
-      "hold": "I think you'd rather have the time back. Let's wait {hold} minutes.",
+      "hold": "I think you'd rather have the time back. Let's wait {length}.",
       "late": "You sound worn out. Let's save it for tomorrow.",
       "spent": "That was the last pass today. Tomorrow is a new tape."
     },
@@ -88,9 +89,9 @@
       "id": "sergeant", "name": "Sergeant", "about": "Loud on the inside.",
       "greet": "{app} is off limits. State your business.",
       "ask": "Objective and duration. Now.",
-      "pass": "Cleared for {min} minutes. Not one more.",
+      "pass": "Cleared for {length}. Not one more.",
       "less": "Request for {asked} denied. You get {min}.",
-      "hold": "Negative. Stand by {hold} minutes.",
+      "hold": "Negative. Stand by {length}.",
       "late": "Lights out. That is all.",
       "spent": "You are out of passes. Dismissed."
     },
@@ -98,9 +99,9 @@
       "id": "curious", "name": "Curious", "about": "Asks the better question.",
       "greet": "{app} is closed. What made you reach for it?",
       "ask": "What would make this worth it, and how long is that?",
-      "pass": "Makes sense. Up to {min} minutes. See if it was worth it.",
+      "pass": "Makes sense. Up to {length}. See if it was worth it.",
       "less": "What if {min} is enough instead of {asked}?",
-      "hold": "What were you doing just before this? Try that for {hold} minutes.",
+      "hold": "What were you doing just before this? Try that for {length}.",
       "late": "Would you want this at this hour tomorrow? Let's wait and see.",
       "spent": "All passes are used. What else could fill ten minutes?"
     },
@@ -108,9 +109,9 @@
       "id": "future", "name": "Future you", "about": "You, tomorrow morning.",
       "greet": "It's you, from tomorrow. Why are we opening {app}?",
       "ask": "I'll have to live with this. What for, and how long?",
-      "pass": "I'm fine with that. Up to {min} minutes.",
+      "pass": "I'm fine with that. Up to {length}.",
       "less": "I remember how {asked} goes. {min}.",
-      "hold": "I don't remember anything good from this one. Wait {hold} minutes.",
+      "hold": "I don't remember anything good from this one. Wait {length}.",
       "late": "I'm the one who has to wake up. Go to sleep.",
       "spent": "We used them all already. I checked."
     }

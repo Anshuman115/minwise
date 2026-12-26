@@ -1,11 +1,13 @@
 import { signal, useSignalEffect, type Signal } from '@preact/signals';
-import { h, type ComponentChildren } from 'preact';
+import { h, render, type ComponentChild, type ComponentChildren } from 'preact';
 import {
   ArrowUp, Check, ChevronLeft, Crosshair, Globe, ListChecks, Lock, MessageSquare, Plus, Ruler, Settings, Timer, Trash2, X, type IconNode,
 } from 'lucide';
-import { clock, dayKey, verdict, type Window } from '../engine';
-import { allSites, siteById, type Site } from '../sites';
-import { load, type Data } from '../store';
+import { endEmergency } from '../actions';
+import { clockAt, opensAt, verdict } from '../engine';
+import { siteById, sitesOn as onIn, type Site } from '../sites';
+import { defaults, follow, usageNow, type Data, type Usage } from '../store';
+import { countdown, moment } from '../words';
 
 const icons = {
   up: ArrowUp, check: Check, back: ChevronLeft, pick: Crosshair, sites: Globe, rules: ListChecks, lock: Lock, keeper: MessageSquare,
@@ -20,27 +22,39 @@ export function Icon({ name, size = 20 }: { name: keyof typeof icons; size?: num
   );
 }
 
-/** Everything stored, kept in step with every other Minwise page. */
-export const data = signal<Data>(null!);
-/** Ticks once a second while a page that shows time is visible. */
+const start = defaults();
+export const data = signal<Data>(start);
 export const now = signal(Date.now());
 
-export async function connect(): Promise<void> {
-  data.value = await load('rules', 'sites', 'live', 'today', 'days', 'log', 'keeper', 'presets', 'prefs');
-  chrome.storage.onChanged.addListener((changes, area) => {
-    if (area !== 'local') return;
-    const next = Object.fromEntries(Object.entries(changes).filter(([, c]) => c.newValue !== undefined).map(([k, c]) => [k, c.newValue]));
-    data.value = { ...data.value, ...next };
-  });
+export async function mount(view: () => ComponentChild): Promise<void> {
+  await follow(Object.keys(start) as (keyof Data)[], next => (data.value = next));
   setInterval(() => {
     if (document.visibilityState === 'visible') now.value = Date.now();
   }, 1000);
+  render(view(), document.getElementById('root')!);
 }
 
 export const site = (id: string): Site | undefined => siteById(data.value.sites, id);
-export const sitesOn = (): Site[] => allSites(data.value.sites).filter(s => data.value.sites.on.includes(s.id));
-export const usage = (): Record<string, number> => (data.value.today.key === dayKey(new Date(now.value)) ? data.value.today.usage : {});
-export const statusOf = (id: string) => verdict(id, data.value.rules, usage(), data.value.live, clock(new Date(now.value)));
+export const sitesOn = (): Site[] => onIn(data.value.sites);
+export const usage = (): Usage => usageNow(data.value.today, now.value);
+export const statusOf = (id: string) => verdict(id, data.value.rules, usage(), data.value.live, clockAt(now.value));
+/** "at 18:30", or null when a closed site does not open by itself. */
+export function opening(id: string): string | null {
+  const at = opensAt(id, data.value.rules, usage(), data.value.live, clockAt(now.value));
+  return at === null ? null : moment(at, now.value);
+}
+
+export const minutesOf = (use: Usage): number => Object.values(use).reduce((a, b) => a + b, 0) / 60;
+export function todayUse() {
+  const total = minutesOf(usage());
+  return { total, scale: Math.max(data.value.prefs.goalMin, total) * 1.1 };
+}
+
+export function EmergencyNotice() {
+  const left = data.value.live.emergencyUntil - now.value;
+  if (left <= 0) return null;
+  return <div class="notice row"><span class="grow">Everything is open for {countdown(left)}.</span><button class="btn" onClick={() => void endEmergency()}>End it now</button></div>;
+}
 
 export function Fav({ of }: { of: Site }) {
   return <img class="fav" alt="" src={`${chrome.runtime.getURL('_favicon/')}?pageUrl=${encodeURIComponent(`https://${of.hosts[0]}`)}&size=32`} />;
@@ -71,17 +85,6 @@ export function SitePick({ from, value, set }: { from: Site[]; value: string[]; 
       ))}
     </div>
   );
-}
-
-/** Windows as ranges on one day, with the part that ran over from the day before. */
-export function shutRanges(windows: Window[], day: number): [number, number][] {
-  return windows.flatMap(w => {
-    const ranges: [number, number][] = [];
-    const over = w.end <= w.start;
-    if (w.days.includes(day)) ranges.push([w.start, over ? 1440 : w.end]);
-    if (over && w.end > 0 && w.days.includes((day + 6) % 7)) ranges.push([0, w.end]);
-    return ranges;
-  });
 }
 
 type Toast = { text: string; undo?: () => void };

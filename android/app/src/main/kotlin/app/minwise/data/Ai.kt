@@ -1,6 +1,5 @@
 package app.minwise.data
 
-import app.minwise.MinwiseApp
 import app.minwise.engine.Ask
 import app.minwise.engine.Keeper
 import app.minwise.engine.KeeperConfig
@@ -9,7 +8,6 @@ import app.minwise.engine.Turn
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withTimeoutOrNull
@@ -30,23 +28,22 @@ object AiClient {
     /** A failure whose message is written for the user. */
     class Refused(message: String) : IOException(message)
 
-    /** Asks the connected model, and falls back to the offline Gatekeeper so a check in never gets stuck. */
     suspend fun answer(keeper: KeeperConfig, turns: List<Turn>, ask: Ask): Reply {
-        val gatekeeper = MinwiseApp.gatekeeper
-        if (!keeper.aiOn || keeper.ai.url.isBlank()) return gatekeeper.answerOffline(keeper, turns, ask)
+        fun offline() = Gatekeeper.keeper.answerOffline(keeper, turns, ask)
+        if (!keeper.aiOn || keeper.ai.url.isBlank()) return offline()
         return try {
-            withTimeoutOrNull(TIMEOUT_MS.toLong()) { answerOnline(gatekeeper, keeper, turns, ask) }
-        } catch (e: CancellationException) {
-            throw e
+            answerOnline(keeper, turns, ask)
         } catch (_: IOException) {
-            null
+            offline()
         } catch (_: IllegalArgumentException) {
-            null
-        } ?: gatekeeper.answerOffline(keeper, turns, ask)
+            offline()
+        }
     }
 
     /** One real check in with the model. Throws [IOException] or [IllegalArgumentException] with a reason. */
-    suspend fun answerOnline(gatekeeper: Keeper, keeper: KeeperConfig, turns: List<Turn>, ask: Ask): Reply {
+    suspend fun answerOnline(keeper: KeeperConfig, turns: List<Turn>, ask: Ask): Reply {
+        val gatekeeper = Gatekeeper.keeper
+        gatekeeper.refusal(keeper.ai.url)?.let { throw Refused(it) }
         val body = buildJsonObject {
             put("model", keeper.ai.model.trim())
             putJsonArray("messages") {
@@ -62,17 +59,13 @@ object AiClient {
                 }
             }
         }.toString()
-        val text = runInterruptible(Dispatchers.IO) { post(keeper, body) }
+        val text = withTimeoutOrNull(TIMEOUT_MS.toLong()) { runInterruptible(Dispatchers.IO) { post(keeper, body) } }
+            ?: throw Refused("No answer within ${TIMEOUT_MS / 1000} seconds. Check the address.")
         return gatekeeper.parseReply(contentOf(text), keeper, ask.passesToday)
     }
 
     private fun post(keeper: KeeperConfig, body: String): String {
-        val url = URL("${keeper.ai.url.trim().trimEnd('/')}/chat/completions")
-        // Without https, the key and the conversation can be read on the way.
-        if (url.protocol == "http" && !MinwiseApp.gatekeeper.isOwnNetwork(url.host)) {
-            throw Refused("Use https:// for this address. http:// is only for a computer on your own network.")
-        }
-        val connection = url.openConnection() as? HttpURLConnection ?: throw Refused("The address must start with https:// or http://.")
+        val connection = URL("${keeper.ai.url.trim().trimEnd('/')}/chat/completions").openConnection() as HttpURLConnection
         try {
             connection.requestMethod = "POST"
             connection.connectTimeout = TIMEOUT_MS

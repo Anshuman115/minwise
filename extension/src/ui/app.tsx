@@ -1,54 +1,44 @@
 import { signal } from '@preact/signals';
-import { render, type ComponentType } from 'preact';
+import type { ComponentType } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { dayKey, scheduled, type Rule } from '../engine';
+import { clockAt, DAY_MIN, dayKey, MY_HOURS, scheduled, stretches, type Rule, type Stretch } from '../engine';
 import { builtin } from '../sites';
-import { change, myHours, newId } from '../store';
-import { countdown, span, timeText } from '../words';
+import { change, newId, type LogEntry } from '../store';
+import { DAY_NAMES, span, timeText } from '../words';
 import { FocusPage } from './focus';
 import { KeeperPage } from './keeperpage';
-import { Choice, connect, data, Fav, Icon, Mark, now, SitePick, sitesOn, statusOf, Toasts, usage } from './kit';
+import { Choice, data, EmergencyNotice, Fav, Icon, Mark, minutesOf, mount, now, SitePick, sitesOn, statusOf, Toasts, todayUse, usage } from './kit';
 import { Rules } from './rules';
 import { SettingsPage } from './settings';
 import { enable, Sites } from './sitespage';
 import { Case, Hang, Measure, Tape } from './tape';
 
-const DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const sum = (use: Record<string, number>) => Object.values(use).reduce((a, b) => a + b, 0) / 60;
-
 /** The parts of today in which a rule with hours closes something. Rules closed all day would only hide the others. */
-function closedToday(rules: Rule[], day: number): [number, number][] {
-  const minutes = Array.from({ length: 1440 }, (_, m) => m);
-  const timed = rules.filter(r => r.on && r.when !== 'always' && r.limitMin === null && r.windows.length && !minutes.every(m => scheduled(r, day, m)));
-  const out: [number, number][] = [];
-  for (const m of minutes) {
-    if (!timed.some(r => scheduled(r, day, m))) continue;
-    const last = out.at(-1);
-    if (last?.[1] === m) last[1] = m + 1;
-    else out.push([m, m + 1]);
-  }
-  return out;
+function closedToday(rules: Rule[], day: number): Stretch[] {
+  const allDay = (r: Rule) => stretches(m => !scheduled(r, day, m)).length === 0;
+  const timed = rules.filter(r => r.on && r.limitMin === null && !allDay(r));
+  return stretches(m => timed.some(r => scheduled(r, day, m)));
 }
 
 function Today() {
   const { prefs, days, rules, log, live } = data.value;
   const goal = prefs.goalMin;
   const used = usage();
-  const total = sum(used);
+  const { total, scale: most } = todayUse();
   const at = new Date(now.value);
+  const { minute } = clockAt(now.value);
   const shut = useMemo(() => closedToday(rules, at.getDay()), [rules, at.getDay()]);
   const week = Array.from({ length: 7 }, (_, i) => {
     const d = new Date(at.getFullYear(), at.getMonth(), at.getDate() - 6 + i);
-    return { d, min: i === 6 ? total : sum(days[dayKey(d)] ?? {}) };
+    return { d, min: i === 6 ? total : minutesOf(days[dayKey(d)] ?? {}) };
   });
-  const before = Array.from({ length: 7 }, (_, i) => sum(days[dayKey(new Date(at.getFullYear(), at.getMonth(), at.getDate() - 13 + i))] ?? {})).reduce((a, b) => a + b, 0);
+  const before = Array.from({ length: 7 }, (_, i) => minutesOf(days[dayKey(new Date(at.getFullYear(), at.getMonth(), at.getDate() - 13 + i))] ?? {})).reduce((a, b) => a + b, 0);
   const weekTotal = week.reduce((a, d) => a + d.min, 0);
   const since = new Date(at.getFullYear(), at.getMonth(), at.getDate() - 6).getTime();
   const recent = log.filter(e => e.at >= since);
-  const count = (kind: string) => recent.filter(e => e.kind === kind).length;
+  const count = (kind: LogEntry['kind']) => recent.filter(e => e.kind === kind).length;
   const focused = recent.filter(e => e.kind === 'session').reduce((a, e) => a + e.minutes, 0);
   const list = sitesOn().map(s => ({ s, min: (used[s.id] ?? 0) / 60, v: statusOf(s.id) })).sort((a, b) => b.min - a.min);
-  const most = Math.max(goal, total) * 1.1;
   const tallest = Math.max(goal, ...week.map(d => d.min)) * 1.15;
   return (
     <>
@@ -62,10 +52,7 @@ function Today() {
         </div>
         <Tape value={total} max={most} goal={goal} labels housed label={`${span(total)} used, goal ${span(goal)}`} />
       </section>
-      {live.emergencyUntil > now.value && (
-        <div class="notice row"><span class="grow">Everything is open for {countdown(live.emergencyUntil - now.value)}.</span>
-          <button class="btn" onClick={() => change('live', l => ({ ...l, emergencyUntil: 0 }))}>End it now</button></div>
-      )}
+      <EmergencyNotice />
       <div class="today-grid">
         <div class="today-ledger">
           <section class="stack">
@@ -83,8 +70,8 @@ function Today() {
           </section>
           {shut.length > 0 && (
             <section class="stack day-scale">
-              <div class="tight"><h2>The day, {timeText(at.getHours() * 60 + at.getMinutes())}</h2><p class="muted">Red marks the hours when a rule closes something.</p></div>
-              <Tape value={at.getHours() * 60 + at.getMinutes()} max={1440} height={32} labels shut={shut} label={`Closed ${shut.map(([a, b]) => `${timeText(a)} to ${timeText(b)}`).join(', ')}`} />
+              <div class="tight"><h2>The day, {timeText(minute)}</h2><p class="muted">Red marks the hours when a rule closes something.</p></div>
+              <Tape value={minute} max={DAY_MIN} height={32} labels shut={shut} label={`Closed ${shut.map(([a, b]) => `${timeText(a)} to ${timeText(b)}`).join(', ')}`} />
             </section>
           )}
         </div>
@@ -98,7 +85,7 @@ function Today() {
               <div class={`day ${i === 6 ? 'now' : ''}`} key={i}>
                 <Hang value={min} max={tallest} goal={goal} label={`${span(min)}`} />
                 <span class="num" style={{ fontSize: '20px' }}>{Math.round(min) || '0'}</span>
-                <span>{i === 6 ? 'Today' : DAY[d.getDay()]}</span>
+                <span>{i === 6 ? 'Today' : DAY_NAMES[d.getDay()]!.slice(0, 3)}</span>
               </div>
             ))}
           </div>
@@ -121,7 +108,7 @@ function Welcome() {
     if (!(await enable(builtin.filter(s => picked.includes(s.id))))) return setRefused(true);
     const rule: Rule = {
       id: newId(), name: 'Feeds', on: true, targets: picked, close: 'feeds',
-      when: start === 'during' ? 'during' : 'always', windows: start === 'during' ? myHours : [], limitMin: start === 'limit' ? 30 : null,
+      when: start === 'during' ? 'during' : 'always', windows: start === 'during' ? MY_HOURS : [], limitMin: start === 'limit' ? 30 : null,
     };
     await change('rules', r => [...r, rule]);
     await change('prefs', p => ({ ...p, welcomed: true }));
@@ -187,5 +174,4 @@ function App() {
   );
 }
 
-await connect();
-render(<App />, document.getElementById('root')!);
+await mount(() => <App />);

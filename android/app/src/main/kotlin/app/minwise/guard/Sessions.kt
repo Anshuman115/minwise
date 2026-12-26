@@ -45,7 +45,6 @@ object Sessions {
         )
     }
 
-    /** Called when the session in the store changes. */
     fun follow(context: Context, session: Session?) {
         val alarms = context.getSystemService(AlarmManager::class.java)
         val notes = context.getSystemService(NotificationManager::class.java)
@@ -60,7 +59,6 @@ object Sessions {
         if (mayNotify(context)) notes.notify(ID_RUNNING, running(context, session, phase, now))
     }
 
-    /** The alarm: a focus round or a break has just ended. */
     fun onChange(context: Context) {
         val now = System.currentTimeMillis()
         val session = Store.now.live.session ?: return
@@ -97,9 +95,7 @@ object Sessions {
         .setColor(context.getColor(R.color.tape))
         .setContentIntent(
             PendingIntent.getActivity(
-                context, 0,
-                Intent(context, MainActivity::class.java).setAction(MainActivity.OPEN_FOCUS),
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                context, 0, MainActivity.atFocus(context), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             ),
         )
 

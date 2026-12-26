@@ -10,9 +10,9 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.os.Build
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
@@ -36,8 +36,16 @@ class Covers(private val context: Context, private val onCheckIn: () -> Unit) {
     private val askFocus = Runnable { audio.requestAudioFocus(focus) }
     private var hushed = false
     private var retries = 0
+    private var look = context.resources.configuration.look()
 
-    /** Shows the cover, or moves and rewords the one that is up. With [silence] the player below is asked to pause. */
+    /** What is up has read its colours and sizes, so a new theme or font size takes it down. */
+    fun onConfiguration(now: Configuration) {
+        if (now.look() == look) return
+        look = now.look()
+        hide()
+        liftCurtain()
+    }
+
     fun show(line: String, until: String?, box: Box, silence: Boolean) {
         hush(silence)
         val view = cover
@@ -120,13 +128,13 @@ class Covers(private val context: Context, private val onCheckIn: () -> Unit) {
 @SuppressLint("ViewConstructor")
 private class CoverView(context: Context, onCheckIn: () -> Unit) : LinearLayout(context) {
     private val font: Typeface = resources.getFont(R.font.archivo)
-    private val line = text(26f, 825, 79, R.color.ink)
+    private val line = text(26f, 825, 79, R.color.text)
     private val until = text(14f, 550, 100, R.color.muted)
     private val steel = ImageView(context).apply {
         setImageResource(R.drawable.ic_cover_case)
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
-    private val engraving = Paint().apply { color = context.getColor(R.color.engraving); strokeWidth = dp(1).toFloat() }
+    private val engraving = Paint().apply { color = context.getColor(R.color.line); strokeWidth = dp(1).toFloat() }
     private var hasUntil = false
     private val button = text(15f, 620, 100, R.color.on_tape).apply {
         setText(R.string.check_in)
@@ -210,8 +218,7 @@ private class CoverView(context: Context, onCheckIn: () -> Unit) : LinearLayout(
     }
 }
 
-/** The part of a configuration that changes how a cover looks. */
-fun Configuration.look(): List<Any> = listOf(uiMode and Configuration.UI_MODE_NIGHT_MASK, fontScale, densityDpi)
+private fun Configuration.look(): List<Any> = listOf(uiMode and Configuration.UI_MODE_NIGHT_MASK, fontScale, densityDpi)
 
 private const val HUSH_TRIES = 3
 private const val HUSH_AGAIN_MS = 500L

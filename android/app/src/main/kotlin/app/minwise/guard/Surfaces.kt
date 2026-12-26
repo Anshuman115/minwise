@@ -1,5 +1,7 @@
 package app.minwise.guard
 
+import app.minwise.data.FeedApp
+
 /**
  * Finds the feed on a screen, or nothing. Pure, so every rule is tested on hand built screens.
  *
@@ -13,14 +15,13 @@ enum class Do { COVER, BACK }
 data class Surface(val name: String, val box: Box, val action: Do = Do.COVER, val video: Boolean = false)
 
 /** [moved]: the player opened from a message or a link has been swiped to another video. See [PagerWatch]. */
-fun surfaceOf(app: String, root: Snap, screen: Box, moved: Boolean = false): Surface? {
+fun surfaceOf(app: FeedApp, root: Snap, screen: Box, moved: Boolean = false): Surface? {
     val view = Screen(root, screen)
     return when (app) {
-        "com.reddit.frontpage" -> view.reddit()
-        "com.twitter.android" -> view.x()
-        "com.instagram.android" -> view.instagram(moved)
-        "com.google.android.youtube" -> view.youtube(moved)
-        else -> null
+        FeedApp.REDDIT -> view.reddit()
+        FeedApp.X -> view.x()
+        FeedApp.INSTAGRAM -> view.instagram(moved)
+        FeedApp.YOUTUBE -> view.youtube(moved)
     }?.takeUnless { it.box.isEmpty }
 }
 
@@ -29,27 +30,41 @@ data class Player(val kind: Kind, val page: Int? = null) {
     enum class Kind { NONE, SHARED, FEED }
 }
 
-fun playerOn(app: String, root: Snap, screen: Box): Player {
+fun playerOn(app: FeedApp, root: Snap, screen: Box): Player {
     val view = Screen(root, screen)
     return when (app) {
-        "com.instagram.android" -> when {
+        FeedApp.INSTAGRAM -> when {
             view.shown("${IG}clips_viewer_view_pager") == null -> Player(Player.Kind.NONE)
             view.fromMessage() -> Player(Player.Kind.SHARED)
             else -> Player(Player.Kind.FEED)
         }
-        "com.google.android.youtube" -> {
+        FeedApp.YOUTUBE -> {
             val shorts = view.shown("${YT}reel_recycler") ?: return Player(Player.Kind.NONE)
             // Shorts send no scroll events, but each one has a page view of its own. Between two of them none is full size.
             val page = shorts.find { it.id == "${YT}reel_player_page_container" && it.visible && it.box == shorts.box }
             Player(if (view.fromLink()) Player.Kind.SHARED else Player.Kind.FEED, page?.key)
         }
-        else -> Player(Player.Kind.NONE)
+        FeedApp.REDDIT, FeedApp.X -> Player(Player.Kind.NONE)
     }
 }
 
-private const val IG = "com.instagram.android:id/"
-private const val YT = "com.google.android.youtube:id/"
-private const val REDDIT = "com.reddit.frontpage:id/"
+private val IG = "${FeedApp.INSTAGRAM.id}:id/"
+private val YT = "${FeedApp.YOUTUBE.id}:id/"
+private val REDDIT = "${FeedApp.REDDIT.id}:id/"
+
+private const val FOR_YOU = "For you"
+private const val TRENDING = "Trending"
+private val SIDE_FEEDS = setOf("Following", "Favourites", "Favorites")
+
+private val X_LABELS = Labels(descriptions = setOf(FOR_YOU, TRENDING))
+private val IG_LABELS = Labels(titleId = "${IG}action_bar_title", titles = SIDE_FEEDS)
+private val NO_LABELS = Labels()
+
+fun labelsFor(app: FeedApp): Labels = when (app) {
+    FeedApp.X -> X_LABELS
+    FeedApp.INSTAGRAM -> IG_LABELS
+    FeedApp.REDDIT, FeedApp.YOUTUBE -> NO_LABELS
+}
 
 private class Screen(val root: Snap, val screen: Box) {
     fun Snap.onScreen(): Boolean = visible && !box.isEmpty &&
@@ -108,12 +123,12 @@ private class Screen(val root: Snap, val screen: Box) {
             val tabs = profile.find { row -> row.isRow() && row.children.any { it.isSelectedTab() } } ?: return null
             return cover("This profile's feed", profile, top = tabs.box.bottom, bottom = bottom)
         }
-        landing.find { row -> row.isRow() && row.children.any { it.isSelectedTab() && it.says("Trending") } }?.let { tabs ->
+        landing.find { row -> row.isRow() && row.children.any { it.isSelectedTab() && it.says(TRENDING) } }?.let { tabs ->
             return cover("Trending", landing, top = tabs.box.bottom, bottom = bottom)
         }
         if (landing.shown("scaffold_home_tabbed") != null) {
             val tabs = landing.find { row ->
-                row.isRow() && row.box.top < screen.top + screen.height / 4 && row.children.any { it.says("For you") }
+                row.isRow() && row.box.top < screen.top + screen.height / 4 && row.children.any { it.says(FOR_YOU) }
             } ?: return null
             return cover("The home feed", landing, top = tabs.box.bottom, bottom = bottom)
         }
@@ -197,9 +212,5 @@ private class Screen(val root: Snap, val screen: Box) {
         // A video playing in the corner was opened on purpose, so it stays in reach.
         val mini = yt("watch_player")?.takeIf { it.box.width < screen.width }
         return cover("The home feed", feed, top = yt("appbar_layout")?.box?.bottom ?: feed.box.top, bottom = minOf(bottom, mini?.box?.top ?: bottom))
-    }
-
-    private companion object {
-        val SIDE_FEEDS = setOf("Following", "Favourites", "Favorites")
     }
 }

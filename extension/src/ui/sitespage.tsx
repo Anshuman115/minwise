@@ -1,17 +1,14 @@
 import { useEffect, useState } from 'preact/hooks';
-import { allSites, hostsFor, originsOf, regionOn, regionsOf, type Site } from '../sites';
+import {
+  allSites, isPicked, originsOf, regionName, regionOn, regionsOf, siteAt, withoutPicked, withoutSite, withPicked, withRegion, withSites, type Site,
+} from '../sites';
 import { change } from '../store';
 import { data, Fav, Head, Icon, say, site, sitesOn, Switch, usage } from './kit';
 import { Tape } from './tape';
 
-/** Asks the browser for access, then turns the sites on. False when the user said no. */
 export async function enable(sites: Site[]): Promise<boolean> {
   if (!(await chrome.permissions.request({ origins: sites.flatMap(originsOf) }))) return false;
-  await change('sites', s => ({
-    ...s,
-    on: [...new Set([...s.on, ...sites.map(x => x.id)])],
-    custom: [...s.custom, ...sites.filter(x => x.custom && !s.custom.some(c => c.id === x.id))],
-  }));
+  await change('sites', s => withSites(s, sites));
   return true;
 }
 
@@ -32,11 +29,10 @@ function useAllowed(): Set<string> | null {
 
 function Detail({ of }: { of: Site }) {
   const { sites } = data.value;
-  const picked = new Set((sites.picked[of.id] ?? []).map(r => r.id));
   const remove = async () => {
     const { rules } = data.value;
     location.hash = 'sites';
-    await change('sites', s => ({ ...s, on: s.on.filter(id => id !== of.id), custom: s.custom.filter(c => c.id !== of.id) }));
+    await change('sites', s => withoutSite(s, of));
     await chrome.permissions.remove({ origins: originsOf(of) });
     const used = rules.some(r => r.targets.includes(of.id));
     say(`${of.title} removed.${used ? ' Rules that name it stay as they are.' : ''}`, () => void enable([of]));
@@ -50,12 +46,12 @@ function Detail({ of }: { of: Site }) {
           <ul class="register">
             {regionsOf(sites, of).map(r => (
               <li key={r.id}>
-                <span class="grow">{r.title}</span>
-                {picked.has(r.id) && <button class="btn plain icon" aria-label={`Delete ${r.title}`} onClick={async () => {
-                  await change('sites', s => ({ ...s, picked: { ...s.picked, [of.id]: s.picked[of.id]!.filter(p => p.id !== r.id) } }));
-                  say(`${r.title} deleted.`, () => void change('sites', s => ({ ...s, picked: { ...s.picked, [of.id]: [...(s.picked[of.id] ?? []), r] } })));
+                <span class="grow">{regionName(r)}</span>
+                {isPicked(sites, of, r) && <button class="btn plain icon" aria-label={`Delete ${r.title}`} onClick={async () => {
+                  await change('sites', s => withoutPicked(s, of, r));
+                  say(`${r.title} deleted.`, () => void change('sites', s => withPicked(s, of, r)));
                 }}><Icon name="bin" /></button>}
-                <Switch label={r.title} on={regionOn(sites, of, r)} set={on => void change('sites', s => ({ ...s, regions: { ...s.regions, [`${of.id}/${r.id}`]: on } }))} />
+                <Switch label={regionName(r)} on={regionOn(sites, of, r)} set={on => void change('sites', s => withRegion(s, of, r, on))} />
               </li>
             ))}
           </ul>
@@ -83,11 +79,10 @@ export function Sites({ arg }: { arg?: string }) {
   };
   const add = (e: Event) => {
     e.preventDefault();
-    const hosts = hostsFor(address);
-    if (!hosts) return setError('Type an address like example.com.');
+    const next = siteAt(sites, address);
+    if (!next) return setError('Type an address like example.com.');
     setAddress('');
-    const known = allSites(sites).find(s => s.hosts.some(h => hosts.includes(h)));
-    void turnOn(known ?? { id: hosts[0]!, title: hosts[0]!, hosts, regions: [], custom: true });
+    void turnOn(next);
   };
   return (
     <>
@@ -98,7 +93,7 @@ export function Sites({ arg }: { arg?: string }) {
             <li key={s.id}>
               <Fav of={s} />
               <a class="site-link tight" href={`#sites/${encodeURIComponent(s.id)}`}>
-                <h3>{s.title}</h3><p class="muted small">{regionsOf(sites, s).filter(r => regionOn(sites, s, r)).map(r => r.title).join(', ') || 'No feed picked. Time is still counted.'}</p>
+                <h3>{s.title}</h3><p class="muted small">{regionsOf(sites, s).filter(r => regionOn(sites, s, r)).map(regionName).join(', ') || 'No feed picked. Time is still counted.'}</p>
               </a>
               <Tape value={(used[s.id] ?? 0) / 60} max={max} height={20} />
               {allowed && !originsOf(s).every(o => allowed.has(o)) && <button class="btn" onClick={() => turnOn(s)}>Give access</button>}

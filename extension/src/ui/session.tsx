@@ -1,19 +1,17 @@
-import { render } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { endSession } from '../actions';
 import { MIN, phaseAt } from '../engine';
-import { change, record } from '../store';
 import { countdown, list, span } from '../words';
-import { connect, data, now, site } from './kit';
+import { data, mount, now, site } from './kit';
 import { Case, SessionBlade } from './tape';
 
-/** Ends only when held for two seconds, so a stray click cannot. */
-function EndButton({ onEnd }: { onEnd: () => void }) {
+function EndButton() {
   const timer = useRef(0);
   const [held, setHeld] = useState(false);
   const down = () => {
     if (held) return;
     setHeld(true);
-    timer.current = window.setTimeout(onEnd, 2000);
+    timer.current = window.setTimeout(endSession, 2000);
   };
   const up = () => {
     clearTimeout(timer.current);
@@ -53,7 +51,7 @@ function Session() {
       </div>
     );
   }
-  const at = phaseAt(session, now.value - session.startedAt);
+  const at = phaseAt(session, now.value);
   const length = at.phase === 'break' ? session.breakMin : session.focusMin;
   const left = Math.min(1, at.leftMs / (length * MIN));
   const mouth = size.w <= 700 ? 20 : 42;
@@ -61,11 +59,6 @@ function Session() {
   const names = list(session.targets.map(t => site(t)?.title ?? t));
   const status = at.phase === 'break' ? `Break. ${names} open.` : `${names} closed`;
   const round = session.rounds > 1 ? `Round ${at.round} of ${session.rounds}` : span(session.focusMin);
-  const end = async () => {
-    const focused = Math.floor((now.value - session.startedAt) / MIN);
-    if (focused) await record({ kind: 'session', target: '', minutes: Math.min(focused, session.focusMin * session.rounds) });
-    await change('live', l => ({ ...l, session: null }));
-  };
   const face = (
     <>
       <div class="num time">{countdown(at.leftMs)}</div>
@@ -80,10 +73,9 @@ function Session() {
         <div class="layer over">{face}</div>
       </SessionBlade>
       <div class="reel-mouth" aria-hidden="true" />
-      <div class="acts"><EndButton onEnd={end} /></div>
+      <div class="acts"><EndButton /></div>
     </div>
   );
 }
 
-await connect();
-render(<Session />, document.getElementById('root')!);
+await mount(() => <Session />);

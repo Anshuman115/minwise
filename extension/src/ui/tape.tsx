@@ -1,9 +1,10 @@
 import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { DAY_MIN, type Stretch } from '../engine';
+import { tokens } from '../tokens';
 import { span } from '../words';
 import { caseDrawing } from './case';
 
-/** Measures the channel so the graduations can sit on whole pixels. */
 function useSize() {
   const ref = useRef<HTMLDivElement>(null);
   const [size, set] = useState({ w: 0, h: 0 });
@@ -32,7 +33,7 @@ function ticks(length: number, depth: number, max: number, scale: boolean, full:
     const x = Math.round(m * px) + .5;
     paths[kind] += `M${x} 1v${Math.round(ruler * (kind === 'long' ? .6 : kind === 'mid' ? .42 : .26))}`;
     if (scale && kind === 'long' && x + (full ? 48 : 32) < length && long * px >= (full ? 48 : 30)) {
-      marks.push({ x: full && m === 0 ? 45 : x + 5, text: String(max === 1440 ? m / 60 : m), stamp: m !== 0 && m % 60 === 0 });
+      marks.push({ x: full && m === 0 ? 45 : x + 5, text: String(max === DAY_MIN ? m / 60 : m), stamp: m !== 0 && m % 60 === 0 });
     }
   }
   return { ...paths, marks };
@@ -50,13 +51,13 @@ export function Case({ of = 'side', priority = false }: { of?: CaseName; priorit
   </span>;
 }
 
-const noRanges: [number, number][] = [];
+const noRanges: Stretch[] = [];
 type TapeProps = {
   value: number;
   max: number;
   height?: number;
   labels?: boolean;
-  shut?: [number, number][];
+  shut?: Stretch[];
   goal?: number;
   label?: string;
   housed?: boolean | 'compact';
@@ -81,11 +82,11 @@ function Blade({ value, max, length, depth, labels = false, shut = noRanges, goa
   return <svg aria-hidden="true" class={`blade${depthClass}`} viewBox={`0 0 ${hanging ? depth : length} ${hanging ? length : depth}`}>
     <defs>
       <linearGradient id={`${id}-metal`} x2="0" y2="1">
-        <stop offset="0" stop-color="#b78013"/><stop offset=".025" stop-color="#ffdf6d"/><stop offset=".15" stop-color="#ffd34a"/>
-        <stop offset=".46" stop-color="#ffc928"/><stop offset={full ? '.995' : '.84'} stop-color="#f7bb1f"/><stop offset="1" stop-color="#c98d0d"/>
+        <stop offset="0" stop-color={tokens['tape-upper']}/><stop offset=".025" stop-color={tokens['tape-light']}/><stop offset=".15" stop-color={tokens['tape-high']}/>
+        <stop offset=".46" stop-color={tokens.tape}/><stop offset={full ? '.995' : '.84'} stop-color={tokens['tape-low']}/><stop offset="1" stop-color={tokens['tape-lower']}/>
       </linearGradient>
       {!full && <clipPath id={id} clipPathUnits="userSpaceOnUse"><rect class="move" width={length} height={depth} style={{ transform: `translateX(${x - length}px)` }} /></clipPath>}
-      {housed && <linearGradient id={`${id}-contact`}><stop offset="0" stop-color="#181a15" stop-opacity=".42"/><stop offset="1" stop-color="#181a15" stop-opacity="0"/></linearGradient>}
+      {housed && <linearGradient id={`${id}-contact`}><stop offset="0" stop-color={tokens['face-recess']} stop-opacity=".42"/><stop offset="1" stop-color={tokens['face-recess']} stop-opacity="0"/></linearGradient>}
     </defs>
     <g transform={hanging ? `translate(${depth} 0) rotate(90)` : undefined}>
       {!full && <>
@@ -127,7 +128,6 @@ function Hook({ depth, open }: { depth: number; open: boolean }) {
   </g>;
 }
 
-/** Minutes as a length of tape. */
 export function Tape({ height = 24, label, housed = false, ...drawing }: TapeProps) {
   const [ref, { w, h }] = useSize();
   const track = <div class="tape" ref={ref} style={housed ? undefined : { height: `${height}px` }} role="img" aria-label={label ?? span(drawing.value)}>
@@ -136,11 +136,10 @@ export function Tape({ height = 24, label, housed = false, ...drawing }: TapePro
   return housed ? <div class={`assembly${drawing.value > 0 ? ' extended' : ''}`}><Case of={housed === 'compact' ? 'compact' : 'side'} priority={housed === true}/>{track}</div> : track;
 }
 
-/** A 24-hour channel shows closed intervals without implying usage. */
-export function Schedule({ shut }: { shut: [number, number][] }) {
+export function Schedule({ shut }: { shut: Stretch[] }) {
   const [ref, { w }] = useSize();
   return <div class="tape schedule" ref={ref} aria-hidden="true">
-    {w > 0 && <Blade value={0} max={1440} length={w} depth={22} labels hook={false} shut={shut}/>}
+    {w > 0 && <Blade value={0} max={DAY_MIN} length={w} depth={22} labels hook={false} shut={shut}/>}
   </div>;
 }
 
@@ -187,9 +186,9 @@ export function Pull({ value, max, min = 1, label, onInput }: PullProps) {
     setPosition(next);
     set(next);
   };
-  const step = value >= 60 ? 5 : 1;
+  const up = value + (value >= 60 ? 5 : 1), down = value - (value > 60 ? 5 : 1);
   const keys: Record<string, number> = {
-    ArrowRight: value + step, ArrowUp: value + step, ArrowLeft: value - (value > 60 ? 5 : 1), ArrowDown: value - (value > 60 ? 5 : 1),
+    ArrowRight: up, ArrowUp: up, ArrowLeft: down, ArrowDown: down,
     PageUp: value + 15, PageDown: value - 15, Home: min, End: max,
   };
   return <div class="pull">

@@ -8,18 +8,16 @@ import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.text.Collator
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 data class AppInfo(val id: String, val name: String)
 
-/** Names and icons of installed apps. */
 object Apps {
     /** Apps built around a feed, in the order people look for them. */
-    private val COMMON = listOf(
-        "com.instagram.android", "com.google.android.youtube", "com.reddit.frontpage", "com.twitter.android",
+    private val COMMON = FeedApp.entries.map { it.id } + listOf(
         "com.facebook.katana", "com.zhiliaoapp.musically", "com.instagram.barcelona", "com.snapchat.android",
         "com.linkedin.android", "com.pinterest", "com.tumblr", "xyz.blueskyweb.app", "com.quora.android",
     )
@@ -48,7 +46,6 @@ object Apps {
         }
     }
 
-    /** Apps with an icon on the home screen: the common feeds first, then the rest by name. */
     suspend fun launchable(context: Context): Pair<List<AppInfo>, List<AppInfo>> = withContext(Dispatchers.IO) {
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val packages = context.packageManager

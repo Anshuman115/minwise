@@ -18,6 +18,7 @@ import android.view.accessibility.AccessibilityWindowInfo
 import androidx.core.content.ContextCompat
 import app.minwise.BuildConfig
 import app.minwise.data.AppData
+import app.minwise.data.FeedApp
 import app.minwise.data.Store
 import app.minwise.data.dayOf
 import app.minwise.data.nextCheckFor
@@ -54,7 +55,6 @@ class GuardService : AccessibilityService() {
         SupervisorJob() + Dispatchers.Main.immediate + CoroutineExceptionHandler { _, e -> Log.e(TAG, "A guard task failed", e) },
     )
 
-    /** Asks the worker to look at the screen. Only the newest request matters. */
     private val looks = Channel<Unit>(Channel.CONFLATED)
     private val pager = PagerWatch()
     private lateinit var covers: Covers
@@ -68,9 +68,9 @@ class GuardService : AccessibilityService() {
     private var front: String? = null
     private var countedAt = 0L
 
-    /** True while a feed of the app in front is closed. Read by the worker. */
+    /** The app in front while its feeds are closed. Read by the worker. */
     @Volatile
-    private var watched: String? = null
+    private var watched: FeedApp? = null
 
     /** The notification shade or another system window has the focus and must not be covered. */
     private var shaded = false
@@ -93,7 +93,7 @@ class GuardService : AccessibilityService() {
 
     override fun onServiceConnected() {
         power = getSystemService(PowerManager::class.java)
-        makeCovers()
+        covers = Covers(this) { contained("check in") { front?.let { openGate(it) } } }
         ContextCompat.registerReceiver(
             this, system,
             IntentFilter().apply {
@@ -147,21 +147,9 @@ class GuardService : AccessibilityService() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         contained("configuration") {
-            // The covers read their colours once, so a change of theme or font size builds new ones.
-            if (newConfig.look() != look) {
-                covers.hide()
-                covers.liftCurtain()
-                makeCovers()
-            }
+            covers.onConfiguration(newConfig)
             look()
         }
-    }
-
-    private var look: List<Any> = emptyList()
-
-    private fun makeCovers() {
-        look = resources.configuration.look()
-        covers = Covers(this) { contained("check in") { front?.let { openGate(it) } } }
     }
 
     private fun look() {
@@ -193,7 +181,7 @@ class GuardService : AccessibilityService() {
 
     private fun isWatched(event: AccessibilityEvent): Boolean {
         val app = watched ?: return false
-        return event.packageName?.contentEquals(app) == true
+        return event.packageName?.contentEquals(app.id) == true
     }
 
     /** Works out which app the user is in. The keyboard, the shade and Minwise's own overlays do not change it. */
@@ -246,7 +234,6 @@ class GuardService : AccessibilityService() {
 
     private fun closed(app: String) = Store.now.verdictFor(app, System.currentTimeMillis()).close == Close.ALL
 
-    /** Applies the verdict for the app in front and sets the timer for the next moment it can change. */
     private fun judge() {
         main.removeCallbacks(check)
         val app = front
@@ -266,7 +253,7 @@ class GuardService : AccessibilityService() {
                 openGate(app)
             }
             Close.FEEDS -> {
-                watched = app
+                watched = FeedApp.of(app)
                 look()
             }
             Close.NONE -> {
@@ -276,7 +263,6 @@ class GuardService : AccessibilityService() {
         }
     }
 
-    /** Saved seconds of today plus the ones since. */
     private fun usageNow(data: AppData, app: String, now: Long): Map<String, Int> {
         val saved = data.usage(dayOf(now))
         val since = ((SystemClock.elapsedRealtime() - countedAt) / 1000).toInt()
@@ -297,8 +283,6 @@ class GuardService : AccessibilityService() {
         if (front?.let { it in Store.now.targets } == true) main.postDelayed(save, SAVE_MS)
     }
 
-    // The Gate
-
     private fun openGate(app: String) {
         val now = SystemClock.uptimeMillis()
         if (gateAskedAt != 0L && now - gateAskedAt < GATE_MS) return
@@ -317,8 +301,6 @@ class GuardService : AccessibilityService() {
         covers.liftCurtain()
     }
 
-    // Feeds
-
     private suspend fun readScreens() {
         val reader = SnapReader()
         while (true) {
@@ -334,11 +316,11 @@ class GuardService : AccessibilityService() {
         val app = watched ?: return
         val began = SystemClock.elapsedRealtimeNanos()
         val root = rootNow()
-        if (root == null || root.packageName?.contentEquals(app) != true) {
+        if (root == null || root.packageName?.contentEquals(app.id) != true) {
             withContext(Dispatchers.Main) { if (watched == app) covers.hide() }
             return
         }
-        val snap = reader.read(app, root)
+        val snap = reader.read(labelsFor(app), root)
         val screen = snap.box
         val now = SystemClock.uptimeMillis()
         val player = playerOn(app, snap, screen)
@@ -355,7 +337,7 @@ class GuardService : AccessibilityService() {
         if (Build.VERSION.SDK_INT >= 33) getRootInActiveWindow(AccessibilityNodeInfo.FLAG_PREFETCH_DESCENDANTS_HYBRID)
         else rootInActiveWindow
 
-    private fun apply(app: String, surface: Surface?) {
+    private fun apply(app: FeedApp, surface: Surface?) {
         if (watched != app || shaded) return
         if (surface == null) {
             covers.hide()
@@ -367,7 +349,7 @@ class GuardService : AccessibilityService() {
             return
         }
         val now = System.currentTimeMillis()
-        val opens = Store.now.opensAtFor(app, now, usageNow(Store.now, app, now))
+        val opens = Store.now.opensAtFor(app.id, now, usageNow(Store.now, app.id, now))
         covers.show("${surface.name} is closed.", opens?.let { "Opens ${opening(it, now)}." }, surface.box, silence = surface.video)
     }
 
@@ -390,7 +372,6 @@ class GuardService : AccessibilityService() {
 
         private val running = MutableStateFlow(false)
 
-        /** Whether the service is connected right now. */
         val isRunning: StateFlow<Boolean> = running.asStateFlow()
     }
 }

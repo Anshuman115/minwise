@@ -1,0 +1,61 @@
+/** Everything that can happen to the live state, each with its log entry, in one write. Mirrored by android Model.kt. */
+import { dayKey, focusedMin, MIN, phaseAt, sessionMs, type Live, type Plan } from './engine';
+import { change, update, type Data, type LogEntry } from './store';
+
+const DAY_MS = 86_400_000;
+const KEEP_DAYS = 120;
+const WHY_LENGTH = 80;
+
+type State = Pick<Data, 'live' | 'log'>;
+type Happening = Omit<LogEntry, 'at'>;
+
+const act = (step: (state: State, now: number) => State): Promise<void> => update(['live', 'log'], state => step(state, Date.now()));
+
+const logged = ({ log }: State, entry: LogEntry): LogEntry[] => [...log.filter(e => e.at > entry.at - KEEP_DAYS * DAY_MS), entry];
+const next = (state: State, now: number, live: Partial<Live>, happening: Happening): State => ({
+  live: { ...state.live, ...live },
+  log: logged(state, { ...happening, why: happening.why?.slice(0, WHY_LENGTH), at: now }),
+});
+const only = (live: Partial<Live>): Promise<void> => change('live', l => ({ ...l, ...live }));
+
+function withoutSession(state: State, now: number): State {
+  const { session } = state.live;
+  if (!session) return state;
+  const minutes = focusedMin(session, now);
+  const live = { ...state.live, session: null };
+  if (!minutes) return { ...state, live };
+  const at = Math.min(now, session.startedAt + sessionMs(session));
+  return { live, log: logged(state, { at, kind: 'session', target: '', minutes }) };
+}
+
+export const givePass = (target: string, minutes: number, why?: string): Promise<void> => act((s, now) =>
+  next(s, now, { passes: { ...s.live.passes, [target]: now + minutes * MIN }, holds: { ...s.live.holds, [target]: 0 } }, { kind: 'pass', target, minutes, why }));
+
+export const hold = (target: string, minutes: number, why: string): Promise<void> => act((s, now) =>
+  next(s, now, { holds: { ...s.live.holds, [target]: now + minutes * MIN } }, { kind: 'hold', target, minutes, why }));
+
+export const turnBack = (target: string): Promise<void> => act((s, now) => next(s, now, {}, { kind: 'leave', target, minutes: 0 }));
+
+export const openEverything = (target: string, minutes: number): Promise<void> => act((s, now) =>
+  next(withoutSession(s, now), now, { emergencyUntil: now + minutes * MIN }, { kind: 'emergency', target, minutes }));
+
+export const endPass = (target: string): Promise<void> => change('live', l => ({ ...l, passes: { ...l.passes, [target]: 0 } }));
+export const endEmergency = (): Promise<void> => only({ emergencyUntil: 0 });
+export const startSession = (plan: Plan, targets: string[]): Promise<void> => only({ session: { ...plan, targets, startedAt: Date.now() } });
+export const endSession = (): Promise<void> => act(withoutSession);
+export const settleSession = (): Promise<void> => act((s, now) =>
+  s.live.session && phaseAt(s.live.session, now).phase === 'done' ? withoutSession(s, now) : s);
+
+export const addUse = (site: string, seconds: number): Promise<void> => update(['today', 'days'], ({ today, days }) => {
+  const key = dayKey();
+  const used = today.key === key ? today.usage : {};
+  const patch = { today: { key, usage: { ...used, [site]: (used[site] ?? 0) + seconds } } };
+  if (today.key === key) return patch;
+  const oldest = dayKey(new Date(Date.now() - KEEP_DAYS * DAY_MS));
+  return { ...patch, days: Object.fromEntries(Object.entries({ ...days, [today.key]: today.usage }).filter(([day]) => day >= oldest)) };
+});
+
+export const passesToday = (log: LogEntry[]): number => {
+  const start = new Date().setHours(0, 0, 0, 0);
+  return log.filter(e => e.kind === 'pass' && e.at >= start).length;
+};

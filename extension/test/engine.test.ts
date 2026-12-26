@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 import vectors from '../../shared/vectors.json';
 import { flipIn, inWindows, nextCheckMs, phaseAt, verdict, type Live, type Phase, type Rule, type Verdict, type Window } from '../src/engine';
-import { decide, minutesIn, parseReply, type Decision, type KeeperConfig } from '../src/keeper';
+import { fromBackup, toBackup } from '../src/backup';
+import { decide, minutesIn, parseReply, refusal, type Decision, type KeeperConfig } from '../src/keeper';
+import { defaults } from '../src/store';
 
 const windowsOf = (w: string | Window[]): Window[] => (typeof w === 'string' ? vectors.myHours : w);
 const rulesOf = (rules: object[]): Rule[] =>
@@ -21,6 +23,7 @@ describe('shared vectors', () => {
   for (const v of vectors.phases) test(`phase: ${v.name}`, () => {
     expect(phaseAt(v.session, v.elapsedMs)).toEqual({ phase: v.phase, round: v.round, leftMs: v.leftMs } as Phase);
   });
+  for (const v of vectors.hosts) test(`plain http: ${v.host}`, () => expect(refusal(`http://${v.host}:1234/v1`) === null).toBe(v.own));
   for (const v of vectors.minutes) test(`minutes: ${v.text}`, () => expect(minutesIn(v.text)).toBe(v.minutes));
   for (const v of vectors.decisions) test(`decision: ${v.name}`, () => {
     const { action, minutes, line } = decide(v.messages, v.level, v.passesToday, v.minute);
@@ -35,6 +38,37 @@ describe('next check', () => {
   test('a used limit waits for midnight', () => expect(nextCheckMs('x', [rule], { x: 600 }, liveOf({}), at)).toBe(840 * 60_000 - 30_000));
   test('a pass end comes first', () => expect(nextCheckMs('x', [rule], { x: 600 }, liveOf({ passes: { x: 35_000 } }), at)).toBe(5_000));
   test('nothing to wait for', () => expect(nextCheckMs('y', [rule], {}, liveOf({}), at)).toBeNull());
+});
+
+describe('backup', () => {
+  const connected = (url: string) => ({ ...defaults().keeper, aiOn: true, ai: { url, model: 'm', key: '' } });
+  const file = JSON.stringify(toBackup({ ...defaults(), keeper: connected('https://other.example/v1') }, new Date(0)));
+  test('a file never moves an address in use', () => {
+    const mine = connected('https://mine.example/v1');
+    expect(fromBackup(file, { ...defaults(), keeper: mine }).keeper).toMatchObject({ aiOn: true, ai: mine.ai });
+  });
+  test('a new address waits to be turned on', () =>
+    expect(fromBackup(file, defaults()).keeper).toMatchObject({ aiOn: false, ai: { url: 'https://other.example/v1' } }));
+  test('the same address stays on', () =>
+    expect(fromBackup(file, { ...defaults(), keeper: connected('https://other.example/v1') }).keeper.aiOn).toBe(true));
+  const withPath = (path: string) => {
+    const data = defaults();
+    data.sites.picked = { a: [{ id: 'r', title: 'Feed', hide: [], path }] };
+    return () => fromBackup(JSON.stringify(toBackup(data, new Date(0))), defaults());
+  };
+  test('paths the picker writes come back', () => {
+    for (const path of ['^/(?:[?#]|$)', '^/r/a\\.b\\(1\\)(?:[?#]|$)', '^/feed(?:[/?#]|$)']) expect(withPath(path)).not.toThrow();
+  });
+  test('any other pattern is refused', () => {
+    for (const path of ['^(a+)+$', '^/(?:a|a)*(?:[?#]|$)', '.*', '(']) expect(withPath(path)).toThrow('damaged');
+  });
+});
+
+describe('addresses', () => {
+  test('https works anywhere, other schemes nowhere', () => {
+    expect(refusal(' https://api.example.com/v1 ')).toBeNull();
+    for (const bad of ['', 'api.example.com', 'ftp://localhost', 'javascript:alert(1)']) expect(refusal(bad)).toContain('must start');
+  });
 });
 
 describe('model replies', () => {

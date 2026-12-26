@@ -9,6 +9,8 @@ import { connect, data, Icon, now, site, statusOf } from './kit';
 import { Case, Pull } from './tape';
 
 const target = new URLSearchParams(location.search).get('site') ?? '';
+/** A site can see this page's address and put it in a frame of its own. It only opens on the site it is about. */
+const framer = location.ancestorOrigins[0];
 const stay = () => parent.postMessage('minwise:stay', '*');
 const QUICK = ['Reply to a message', 'Look something up', 'Just bored'];
 
@@ -138,4 +140,4 @@ function Gate() {
 }
 
 await connect();
-render(<Gate />, document.getElementById('root')!);
+if (framer && site(target)?.hosts.includes(new URL(framer).hostname)) render(<Gate />, document.getElementById('root')!);

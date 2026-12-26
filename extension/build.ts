@@ -26,6 +26,7 @@ await bundle(['ui/app.tsx', 'ui/popup.tsx', 'ui/gate.tsx', 'ui/session.tsx'], 'e
 await cp(`${import.meta.dir}/public`, out, { recursive: true });
 await cp(art, `${out}/art`, { recursive: true, filter: path => path === art || path.endsWith('.webp') });
 await cp(`${import.meta.dir}/src/ui/style.css`, `${out}/style.css`);
+for (const name of ['LICENSE', 'THIRD_PARTY.md']) await cp(`${import.meta.dir}/../${name}`, `${out}/${name}`);
 await cp(`${import.meta.dir}/../shared/font/archivo.woff2`, `${out}/archivo.woff2`);
 
 const page = (name: string, title: string) => `<!doctype html>

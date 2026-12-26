@@ -109,7 +109,19 @@ export function parseReply(content: string, keeper: KeeperConfig, passesToday: n
   };
 }
 
+const OWN_NETWORK = new RegExp(data.ownNetwork, 'i');
+
+/** Why an address cannot be used, or null. Without https, the key and the conversation can be read on the way. */
+export function refusal(address: string): string | null {
+  const { protocol, hostname } = URL.canParse(address.trim()) ? new URL(address.trim()) : { protocol: '', hostname: '' };
+  if (!/^https?:$/.test(protocol)) return 'The address must start with https:// or http://.';
+  if (protocol === 'http:' && !OWN_NETWORK.test(hostname)) return 'Use https:// for this address. http:// is only for a computer on your own network.';
+  return null;
+}
+
 export async function answerOnline(keeper: KeeperConfig, turns: Turn[], ask: Ask, signal?: AbortSignal): Promise<Reply> {
+  const refused = refusal(keeper.ai.url);
+  if (refused) throw new Error(refused);
   const persona = personaOf(keeper.persona);
   const caps = levelOf(keeper.level);
   const system = fill(data.system, {
@@ -120,6 +132,8 @@ export async function answerOnline(keeper: KeeperConfig, turns: Turn[], ask: Ask
   });
   const response = await fetch(`${keeper.ai.url.trim().replace(/\/+$/, '')}/chat/completions`, {
     method: 'POST',
+    // A redirect could carry the conversation to another server.
+    redirect: 'error',
     headers: { 'content-type': 'application/json', ...(keeper.ai.key && { authorization: `Bearer ${keeper.ai.key}` }) },
     body: JSON.stringify({
       model: keeper.ai.model,

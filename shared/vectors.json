@@ -114,6 +114,26 @@
     { "name": "second focus", "session": { "focusMin": 25, "breakMin": 5, "rounds": 2 }, "elapsedMs": 1800000, "phase": "focus", "round": 2, "leftMs": 1500000 },
     { "name": "done with no trailing break", "session": { "focusMin": 25, "breakMin": 5, "rounds": 2 }, "elapsedMs": 3300000, "phase": "done", "round": 2, "leftMs": 0 }
   ],
+  "hosts": [
+    { "host": "localhost", "own": true },
+    { "host": "studio", "own": true },
+    { "host": "Studio.local", "own": true },
+    { "host": "127.0.0.1", "own": true },
+    { "host": "10.1.2.3", "own": true },
+    { "host": "192.168.1.20", "own": true },
+    { "host": "172.31.0.4", "own": true },
+    { "host": "100.101.5.6", "own": true },
+    { "host": "[::1]", "own": true },
+    { "host": "[fd12:3456::1]", "own": true },
+    { "host": "api.example.com", "own": false },
+    { "host": "10.example.com", "own": false },
+    { "host": "192.168.1.20.example.com", "own": false },
+    { "host": "172.32.0.4", "own": false },
+    { "host": "8.8.8.8", "own": false },
+    { "host": "134744072", "own": false },
+    { "host": "local.example.com", "own": false },
+    { "host": "[2001:db8::1]", "own": false }
+  ],
   "minutes": [
     { "text": "10 min for a video before dinner", "minutes": 10 },
     { "text": "half an hour", "minutes": 30 },

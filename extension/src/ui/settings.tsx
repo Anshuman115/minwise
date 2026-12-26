@@ -24,8 +24,8 @@ export function SettingsPage() {
     input.value = '';
     if (!file) return;
     try {
-      const next = fromBackup(await file.text(), prefs);
       const { rules, sites, presets, keeper } = data.value;
+      const next = fromBackup(await file.text(), { prefs, keeper });
       await save(next);
       setGoal(next.prefs.goalMin);
       setError('');

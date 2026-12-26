@@ -55,7 +55,10 @@ fun SettingsScreen(data: AppData, onBack: () -> Unit) {
 
         Heading("About")
         Text("Minwise ${BuildConfig.VERSION_NAME}", style = Type.body, color = Mw.colors.text)
-        Note("Your data stays on this phone. The typeface is Archivo (OFL), the icons are Lucide (ISC).")
+        Note(
+            "Your data stays on this phone, unless you let an AI answer. Minwise is free software under the GPL 3. " +
+                "The code is at github.com/Anshuman115/minwise. The typeface is Archivo (OFL), the icons are Lucide (ISC).",
+        )
     }
 }
 

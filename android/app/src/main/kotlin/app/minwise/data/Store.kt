@@ -63,7 +63,8 @@ object Store {
         return try {
             json.decodeFromString<AppData>(text).trimmed(System.currentTimeMillis())
         } catch (e: IllegalArgumentException) {
-            Log.e(TAG, "The data file is damaged, kept aside as .bad", e)
+            // Not the exception itself: its message quotes the file, which can hold the AI key.
+            Log.e(TAG, "The data file is damaged, kept aside as .bad (${e.javaClass.simpleName})")
             file.baseFile.renameTo(File(file.baseFile.path + ".bad"))
             AppData()
         }

@@ -22,6 +22,7 @@ class EngineTest {
         val windows: List<WindowCase>,
         val verdicts: List<VerdictCase>,
         val phases: List<PhaseCase>,
+        val hosts: List<HostCase>,
         val minutes: List<MinutesCase>,
         val decisions: List<DecisionCase>,
     )
@@ -40,6 +41,9 @@ class EngineTest {
 
     @Serializable
     private data class PhaseCase(val name: String, val session: Shape, val elapsedMs: Long, val phase: String, val round: Int, val leftMs: Long)
+
+    @Serializable
+    private data class HostCase(val host: String, val own: Boolean)
 
     @Serializable
     private data class MinutesCase(val text: String, val minutes: Int?)
@@ -89,6 +93,12 @@ class EngineTest {
             val session = Session(emptyList(), 0, v.session.focusMin, v.session.breakMin, v.session.rounds)
             assertEquals(v.name, Phase(Stage.valueOf(v.phase.uppercase()), v.round, v.leftMs), session.phaseAt(v.elapsedMs))
         }
+    }
+
+    @Test
+    fun hosts() {
+        assertTrue(vectors.hosts.isNotEmpty())
+        for (v in vectors.hosts) assertEquals(v.host, v.own, keeper.isOwnNetwork(v.host))
     }
 
     @Test

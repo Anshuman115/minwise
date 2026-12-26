@@ -68,6 +68,10 @@ object AiClient {
 
     private fun post(keeper: KeeperConfig, body: String): String {
         val url = URL("${keeper.ai.url.trim().trimEnd('/')}/chat/completions")
+        // Without https, the key and the conversation can be read on the way.
+        if (url.protocol == "http" && !MinwiseApp.gatekeeper.isOwnNetwork(url.host)) {
+            throw Refused("Use https:// for this address. http:// is only for a computer on your own network.")
+        }
         val connection = url.openConnection() as? HttpURLConnection ?: throw Refused("The address must start with https:// or http://.")
         try {
             connection.requestMethod = "POST"

@@ -72,9 +72,11 @@ object Backup {
         return data.copy(
             goalMin = file.goalMin ?: data.goalMin,
             keeper = file.keeper?.let {
-                val moved = mine.ai.key.isNotEmpty() && it.ai.url.trim() != mine.ai.url.trim()
-                // The key stays on this phone. It is never sent to an address that came out of a file unasked.
-                it.copy(ai = it.ai.copy(key = mine.ai.key), aiOn = it.aiOn && !moved)
+                val same = it.ai.url.trim() == mine.ai.url.trim()
+                // The key stays on this phone, so a file never replaces the address it goes to.
+                // An address that is new here waits until the user turns it on.
+                if (!same && (mine.ai.url.isNotBlank() || mine.ai.key.isNotEmpty())) it.copy(ai = mine.ai, aiOn = mine.aiOn)
+                else it.copy(ai = it.ai.copy(key = mine.ai.key), aiOn = it.aiOn && same)
             } ?: mine,
             rules = file.android?.rules ?: data.rules,
             presets = file.android?.presets ?: data.presets,

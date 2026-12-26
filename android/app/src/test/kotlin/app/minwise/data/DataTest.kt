@@ -49,7 +49,11 @@ class DataTest {
     @Test
     fun aKeyIsNotSentToAnAddressFromAFile() {
         val text = Backup.export(full.copy(keeper = full.keeper.copy(ai = Ai("https://other.example", "m"))), now)
-        assertFalse(Backup.import(text, full).keeper.aiOn)
+        assertEquals(full.keeper, Backup.import(text, full).keeper)
+        val keyOnly = AppData(keeper = KeeperConfig(ai = Ai("", "", "my-key")))
+        assertEquals(keyOnly.keeper.ai, Backup.import(text, keyOnly).keeper.ai)
+        val fresh = Backup.import(text, AppData()).keeper
+        assertEquals("https://other.example" to false, fresh.ai.url to fresh.aiOn)
     }
 
     @Test

@@ -62,6 +62,7 @@ private data class KeeperData(
     val purpose: List<String>,
     val vague: List<String>,
     val goalLine: String,
+    val ownNetwork: String,
     val personas: List<Persona>,
     val system: String,
 )
@@ -92,12 +93,16 @@ class Keeper(json: String) {
     }
     private val purpose = words(data.purpose)
     private val vague = words(data.vague)
+    private val ownNetwork = Regex(data.ownNetwork, RegexOption.IGNORE_CASE)
 
     val personas: List<Persona> get() = data.personas
     val levels: List<Level> get() = data.levels
 
     fun persona(id: String): Persona = data.personas.find { it.id == id } ?: data.personas.first()
     fun level(level: Int): Level = data.levels[level.coerceIn(1, data.levels.size) - 1]
+
+    /** True for a computer at home or this one, where plain http is acceptable. */
+    fun isOwnNetwork(host: String): Boolean = ownNetwork.matches(host)
 
     fun minutesIn(text: String): Int? {
         for (p in patterns) {

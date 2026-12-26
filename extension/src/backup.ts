@@ -29,17 +29,15 @@ const map = <T>(g: Guard<T>): Guard<Record<string, T>> => (v): v is Record<strin
 const shape = <T>(fields: { [K in keyof T]-?: Guard<T[K]> }): Guard<T> => (v): v is T =>
   obj(v) && Object.entries<Guard<unknown>>(fields).every(([k, g]) => g(v[k]));
 
-const pattern: Guard<string> = (v): v is string => {
-  if (!str(v)) return false;
-  try {
-    new RegExp(v);
-    return true;
-  } catch {
-    return false;
-  }
+/** Only the two shapes the picker writes: a fixed path, then its end. Any other pattern could take forever to match. */
+const pattern: Guard<string> = (v): v is string => str(v) && v.length < 2000 && /^\^(?:[^\\.*+?^${}()|[\]]|\\[.*+?^${}()|[\]\\])*\(\?:\[\/?\?#\]\|\$\)$/.test(v);
+/** Selectors go straight into a style sheet, so one that could close its rule or swallow the next one is refused. */
+export const selector: Guard<string> = (v): v is string => {
+  if (!str(v) || /[{};@]|\/\*/.test(v)) return false;
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(`${v}{}`);
+  return sheet.cssRules.length === 1;
 };
-/** Selectors go straight into a style sheet, so one that could close its rule is refused. */
-export const selector: Guard<string> = (v): v is string => str(v) && v.trim() !== '' && !/[{};@]|\/\*/.test(v);
 const host: Guard<string> = (v): v is string => str(v) && /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(v);
 
 const isWindow = shape<Window>({ days: arr(int(0, 6)), start: int(0, 1439), end: int(0, 1439) });
@@ -69,8 +67,18 @@ export function toBackup(d: Pick<Data, 'rules' | 'sites' | 'presets' | 'keeper' 
   };
 }
 
+/**
+ * The key is stored apart and goes to whatever address is set, so a file never replaces an address in use.
+ * An address that is new here waits until the user turns it on.
+ */
+function aiFrom(file: Backup['keeper'], mine: KeeperConfig): Pick<KeeperConfig, 'ai' | 'aiOn'> {
+  const same = file.ai.url.trim() === mine.ai.url.trim();
+  if (mine.ai.url.trim() && !same) return { ai: mine.ai, aiOn: mine.aiOn };
+  return { ai: { url: file.ai.url, model: file.ai.model, key: '' }, aiOn: file.aiOn && same };
+}
+
 /** Checks everything before anything is written. Throws with words the user can act on. */
-export function fromBackup(text: string, prefs: Prefs): Restored {
+export function fromBackup(text: string, { prefs, keeper: mine }: { prefs: Prefs; keeper: KeeperConfig }): Restored {
   let data: unknown;
   try {
     data = JSON.parse(text);
@@ -83,7 +91,7 @@ export function fromBackup(text: string, prefs: Prefs): Restored {
   if (!int(5, 720)(goalMin) || !isKeeper(keeper)) throw new Error('The Gatekeeper settings in this backup are damaged. Nothing was changed.');
   if (web !== undefined && !isWeb(web)) throw new Error('The site rules in this backup are damaged. Nothing was changed.');
   return {
-    keeper: { ...keeper, ai: { url: keeper.ai.url, model: keeper.ai.model, key: '' } },
+    keeper: { ...keeper, ...aiFrom(keeper, mine) },
     prefs: { ...prefs, goalMin, ...(web && { showLines: web.showLines, lines: web.lines }) },
     ...(web && { rules: web.rules, sites: web.sites, presets: web.presets }),
   };

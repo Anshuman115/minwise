@@ -177,6 +177,15 @@
     { "name": "firm says no late", "messages": ["reply to mom, 10 min"], "level": 4, "passesToday": 0, "minute": 30, "action": "hold", "minutes": 10, "line": "late" },
     { "name": "firm hears the boredom in a task", "messages": ["bored, find something"], "level": 4, "passesToday": 0, "minute": 900, "action": "hold", "minutes": 10, "line": "hold" },
     { "name": "no passes left", "messages": ["reply to a client, 5 min"], "level": 5, "passesToday": 1, "minute": 900, "action": "hold", "minutes": 15, "line": "spent" },
+    { "name": "a quick reply is asked about", "messages": ["Reply to a message"], "level": 3, "passesToday": 0, "minute": 900, "action": "ask", "minutes": 0, "line": "ask" },
+    { "name": "so is the other one", "messages": ["Look something up"], "level": 3, "passesToday": 0, "minute": 900, "action": "ask", "minutes": 0, "line": "ask" },
+    { "name": "typing the quick reply changes nothing", "messages": ["reply to a message."], "level": 2, "passesToday": 0, "minute": 900, "action": "ask", "minutes": 0, "line": "ask" },
+    { "name": "a quick reply with its answer passes", "messages": ["Reply to a message", "my manager, 5 min"], "level": 4, "passesToday": 0, "minute": 900, "action": "pass", "minutes": 5, "line": "pass" },
+    { "name": "saying it twice is no answer", "messages": ["Reply to a message", "Reply to a message"], "level": 3, "passesToday": 0, "minute": 900, "action": "ask", "minutes": 0, "line": "ask" },
+    { "name": "nor is it for the other one", "messages": ["Look something up", "look something up!"], "level": 3, "passesToday": 0, "minute": 900, "action": "ask", "minutes": 0, "line": "ask" },
+    { "name": "a quick reply about boredom still holds", "messages": ["Just bored"], "level": 3, "passesToday": 0, "minute": 900, "action": "hold", "minutes": 5, "line": "hold" },
+    { "name": "firm does not ask when it is late", "messages": ["Reply to a message"], "level": 4, "passesToday": 0, "minute": 30, "action": "hold", "minutes": 10, "line": "late" },
+    { "name": "easy needs no details", "messages": ["Reply to a message"], "level": 1, "passesToday": 0, "minute": 900, "action": "pass", "minutes": 10, "line": "pass" },
     { "name": "words match whole", "messages": ["opposite"], "level": 3, "passesToday": 0, "minute": 900, "action": "ask", "minutes": 0, "line": "ask" }
   ],
   "replies": [

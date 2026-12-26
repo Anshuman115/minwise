@@ -38,6 +38,8 @@ const words = (list: string[]) =>
   new RegExp(`(?:^|[^a-z])(?:${list.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?:$|[^a-z])`, 'i');
 const purpose = words(data.purpose);
 const vague = words(data.vague);
+/** A quick reply names a kind of task, not the task. */
+const generic = new RegExp(`^\\W*(?:(?:${data.quick.join('|')})\\W*)+$`, 'i');
 
 export function minutesIn(text: string): number | null {
   for (const p of minutePatterns) {
@@ -64,10 +66,9 @@ export function decide(messages: string[], level: number, passesToday: number, m
   };
 
   if (passesToday >= caps.passesPerDay) return hold('spent');
-  if (hasPurpose) {
-    if (!late) return pass(asked ?? data.defaultMinutes, caps.maxPass);
-    return caps.firm ? hold('late') : pass(asked ?? data.defaultMinutes, Math.max(data.smallMinutes, Math.floor(caps.maxPass / 3)));
-  }
+  if (hasPurpose && late && caps.firm) return hold('late');
+  if (generic.test(said) && !isVague && !caps.trusting) return ask;
+  if (hasPurpose) return pass(asked ?? data.defaultMinutes, late ? Math.max(data.smallMinutes, Math.floor(caps.maxPass / 3)) : caps.maxPass);
   if (caps.trusting) return pass(data.smallMinutes, caps.maxPass);
   if (isVague && caps.holdsVague) return hold(late ? 'late' : 'hold');
   if (first) return ask;

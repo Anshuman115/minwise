@@ -110,6 +110,9 @@ class Keeper(json: String) {
     }
     private val purpose = words(data.purpose)
     private val vague = words(data.vague)
+
+    /** A quick reply names a kind of task, not the task. */
+    private val generic = Regex("^\\W*(?:(?:${data.quick.joinToString("|", transform = Regex::escape)})\\W*)+$", RegexOption.IGNORE_CASE)
     private val ownNetwork = Regex(data.ownNetwork, RegexOption.IGNORE_CASE)
 
     val personas: List<Persona> get() = data.personas
@@ -164,11 +167,9 @@ class Keeper(json: String) {
         }
 
         if (passesToday >= caps.passesPerDay) return hold(Line.SPENT)
-        if (hasPurpose) {
-            if (!late) return pass(asked ?: data.defaultMinutes, caps.maxPass)
-            return if (caps.firm) hold(Line.LATE)
-            else pass(asked ?: data.defaultMinutes, maxOf(data.smallMinutes, caps.maxPass / 3))
-        }
+        if (hasPurpose && late && caps.firm) return hold(Line.LATE)
+        if (generic.matches(said) && !isVague && !caps.trusting) return ask()
+        if (hasPurpose) return pass(asked ?: data.defaultMinutes, if (late) maxOf(data.smallMinutes, caps.maxPass / 3) else caps.maxPass)
         if (caps.trusting) return pass(data.smallMinutes, caps.maxPass)
         if (isVague && caps.holdsVague) return hold(if (late) Line.LATE else Line.HOLD)
         if (first) return ask()

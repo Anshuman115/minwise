@@ -1,0 +1,17 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#8B8F83" android:pathData="M52,27h10l4,4v10H48V31z" />
+    <path android:fillColor="@color/tape" android:pathData="M66,60h16v13H66z" />
+    <path android:fillColor="#FFDF6D" android:pathData="M66,60h16v1.2H66z" />
+    <path android:strokeColor="@color/on_tape" android:strokeWidth="1.4" android:pathData="M73.5,61v6M77.5,61v4" />
+    <path android:fillColor="#1B1D18" android:strokeColor="#C4C6BC" android:strokeWidth="2.6"
+        android:pathData="M37,33H57A12,12 0,0 1,69 45V68A12,12 0,0 1,57 80H37A12,12 0,0 1,25 68V45A12,12 0,0 1,37 33Z" />
+    <path android:fillColor="#363A31"
+        android:pathData="M38,39H56A7,7 0,0 1,63 46V67A7,7 0,0 1,56 74H38A7,7 0,0 1,31 67V46A7,7 0,0 1,38 39Z" />
+    <path android:fillColor="#D5D7CD" android:pathData="M47,51.5a5,5 0,1 1,0,10a5,5 0,1 1,0,-10z" />
+    <path android:strokeColor="#363A31" android:strokeWidth="1.6" android:pathData="M44.6,58.9l4.8,-4.8M44.6,54.1l4.8,4.8" />
+    <path android:fillColor="@color/icon_hook" android:pathData="M81,57h3.4v19h-3.4z" />
+</vector>

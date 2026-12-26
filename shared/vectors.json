@@ -1,0 +1,145 @@
+{
+  "comment": "Run by extension/test/engine.test.ts and android EngineTest.kt. day: 0 = Sunday. minute: local minute of the day. Times in ms are relative: now = 0.",
+  "myHours": [
+    { "days": [0, 1, 2, 3, 4, 5, 6], "start": 570, "end": 660 },
+    { "days": [0, 1, 2, 3, 4, 5, 6], "start": 1155, "end": 1380 },
+    { "days": [0, 1, 2, 3, 4, 5, 6], "start": 1425, "end": 180 }
+  ],
+  "windows": [
+    { "name": "before the morning window", "windows": "myHours", "day": 1, "minute": 569, "active": false, "flipIn": 1 },
+    { "name": "start is included", "windows": "myHours", "day": 1, "minute": 570, "active": true, "flipIn": 90 },
+    { "name": "end is excluded", "windows": "myHours", "day": 1, "minute": 660, "active": false, "flipIn": 495 },
+    { "name": "gap between evening windows", "windows": "myHours", "day": 1, "minute": 1380, "active": false, "flipIn": 45 },
+    { "name": "before midnight", "windows": "myHours", "day": 6, "minute": 1439, "active": true, "flipIn": 181 },
+    { "name": "after midnight", "windows": "myHours", "day": 0, "minute": 0, "active": true, "flipIn": 180 },
+    { "name": "overnight end is excluded", "windows": "myHours", "day": 0, "minute": 180, "active": false, "flipIn": 390 },
+    { "name": "overnight belongs to its start day", "windows": [{ "days": [5], "start": 1320, "end": 120 }], "day": 6, "minute": 60, "active": true, "flipIn": 60 },
+    { "name": "next night is not covered", "windows": [{ "days": [5], "start": 1320, "end": 120 }], "day": 0, "minute": 60, "active": false, "flipIn": 8460 },
+    { "name": "same start and end is a full day", "windows": [{ "days": [1], "start": 0, "end": 0 }], "day": 1, "minute": 700, "active": true, "flipIn": 740 },
+    { "name": "touching windows are continuous", "windows": [{ "days": [2], "start": 600, "end": 660 }, { "days": [2], "start": 660, "end": 720 }], "day": 2, "minute": 630, "active": true, "flipIn": 90 },
+    { "name": "always on never flips", "windows": [{ "days": [0, 1, 2, 3, 4, 5, 6], "start": 0, "end": 0 }], "day": 3, "minute": 5, "active": true, "flipIn": null },
+    { "name": "no windows is never active", "windows": [], "day": 3, "minute": 5, "active": false, "flipIn": null }
+  ],
+  "verdicts": [
+    {
+      "name": "feeds close during hours",
+      "rules": [{ "id": "a", "on": true, "targets": ["x"], "close": "feeds", "when": "during", "windows": "myHours", "limitMin": null }],
+      "target": "x", "day": 1, "minute": 600, "usage": {}, "state": {}, "close": "feeds", "why": "schedule", "by": "a"
+    },
+    {
+      "name": "open outside hours",
+      "rules": [{ "id": "a", "on": true, "targets": ["x"], "close": "feeds", "when": "during", "windows": "myHours", "limitMin": null }],
+      "target": "x", "day": 1, "minute": 800, "usage": {}, "state": {}, "close": "none", "why": null, "by": null
+    },
+    {
+      "name": "except inverts the hours",
+      "rules": [{ "id": "a", "on": true, "targets": ["x"], "close": "feeds", "when": "except", "windows": "myHours", "limitMin": null }],
+      "target": "x", "day": 1, "minute": 800, "usage": {}, "state": {}, "close": "feeds", "why": "schedule", "by": "a"
+    },
+    {
+      "name": "other targets are untouched",
+      "rules": [{ "id": "a", "on": true, "targets": ["x"], "close": "all", "when": "always", "windows": [], "limitMin": null }],
+      "target": "y", "day": 1, "minute": 800, "usage": {}, "state": {}, "close": "none", "why": null, "by": null
+    },
+    {
+      "name": "a rule that is off does nothing",
+      "rules": [{ "id": "a", "on": false, "targets": ["x"], "close": "all", "when": "always", "windows": [], "limitMin": null }],
+      "target": "x", "day": 1, "minute": 800, "usage": {}, "state": {}, "close": "none", "why": null, "by": null
+    },
+    {
+      "name": "under a shared limit",
+      "rules": [{ "id": "a", "on": true, "targets": ["x", "y"], "close": "all", "when": "always", "windows": [], "limitMin": 30 }],
+      "target": "x", "day": 1, "minute": 800, "usage": { "x": 600, "y": 1199 }, "state": {}, "close": "none", "why": null, "by": null
+    },
+    {
+      "name": "a shared limit counts every target",
+      "rules": [{ "id": "a", "on": true, "targets": ["x", "y"], "close": "all", "when": "always", "windows": [], "limitMin": 30 }],
+      "target": "x", "day": 1, "minute": 800, "usage": { "x": 600, "y": 1200 }, "state": {}, "close": "all", "why": "limit", "by": "a"
+    },
+    {
+      "name": "a limit outside its hours does not close",
+      "rules": [{ "id": "a", "on": true, "targets": ["x"], "close": "all", "when": "during", "windows": "myHours", "limitMin": 30 }],
+      "target": "x", "day": 1, "minute": 800, "usage": { "x": 9000 }, "state": {}, "close": "none", "why": null, "by": null
+    },
+    {
+      "name": "the strictest rule wins",
+      "rules": [
+        { "id": "a", "on": true, "targets": ["x"], "close": "feeds", "when": "always", "windows": [], "limitMin": null },
+        { "id": "b", "on": true, "targets": ["x"], "close": "all", "when": "always", "windows": [], "limitMin": 10 }
+      ],
+      "target": "x", "day": 1, "minute": 800, "usage": { "x": 600 }, "state": {}, "close": "all", "why": "limit", "by": "b"
+    },
+    {
+      "name": "a pass opens a rule",
+      "rules": [{ "id": "a", "on": true, "targets": ["x"], "close": "all", "when": "always", "windows": [], "limitMin": null }],
+      "target": "x", "day": 1, "minute": 800, "usage": {}, "state": { "passes": { "x": 60000 } }, "close": "none", "why": "pass", "by": null
+    },
+    {
+      "name": "an ended pass does not",
+      "rules": [{ "id": "a", "on": true, "targets": ["x"], "close": "all", "when": "always", "windows": [], "limitMin": null }],
+      "target": "x", "day": 1, "minute": 800, "usage": {}, "state": { "passes": { "x": 0 } }, "close": "all", "why": "schedule", "by": "a"
+    },
+    {
+      "name": "a session beats a pass",
+      "rules": [],
+      "target": "x", "day": 1, "minute": 800, "usage": {},
+      "state": { "passes": { "x": 60000 }, "session": { "targets": ["x"], "startedAt": -60000, "focusMin": 25, "breakMin": 5, "rounds": 2 } },
+      "close": "all", "why": "session", "by": null
+    },
+    {
+      "name": "a session break opens",
+      "rules": [],
+      "target": "x", "day": 1, "minute": 800, "usage": {},
+      "state": { "session": { "targets": ["x"], "startedAt": -1560000, "focusMin": 25, "breakMin": 5, "rounds": 2 } },
+      "close": "none", "why": null, "by": null
+    },
+    {
+      "name": "a finished session opens",
+      "rules": [],
+      "target": "x", "day": 1, "minute": 800, "usage": {},
+      "state": { "session": { "targets": ["x"], "startedAt": -3300000, "focusMin": 25, "breakMin": 5, "rounds": 2 } },
+      "close": "none", "why": null, "by": null
+    },
+    {
+      "name": "an emergency pass opens everything",
+      "rules": [{ "id": "a", "on": true, "targets": ["x"], "close": "all", "when": "always", "windows": [], "limitMin": null }],
+      "target": "x", "day": 1, "minute": 800, "usage": {},
+      "state": { "emergencyUntil": 1, "session": { "targets": ["x"], "startedAt": -60000, "focusMin": 25, "breakMin": 5, "rounds": 1 } },
+      "close": "none", "why": "emergency", "by": null
+    }
+  ],
+  "phases": [
+    { "name": "first focus", "session": { "focusMin": 25, "breakMin": 5, "rounds": 2 }, "elapsedMs": 0, "phase": "focus", "round": 1, "leftMs": 1500000 },
+    { "name": "break", "session": { "focusMin": 25, "breakMin": 5, "rounds": 2 }, "elapsedMs": 1500000, "phase": "break", "round": 1, "leftMs": 300000 },
+    { "name": "second focus", "session": { "focusMin": 25, "breakMin": 5, "rounds": 2 }, "elapsedMs": 1800000, "phase": "focus", "round": 2, "leftMs": 1500000 },
+    { "name": "done with no trailing break", "session": { "focusMin": 25, "breakMin": 5, "rounds": 2 }, "elapsedMs": 3300000, "phase": "done", "round": 2, "leftMs": 0 }
+  ],
+  "minutes": [
+    { "text": "10 min for a video before dinner", "minutes": 10 },
+    { "text": "half an hour", "minutes": 30 },
+    { "text": "1.5 hours please", "minutes": 90 },
+    { "text": "make it 25?", "minutes": 25 },
+    { "text": "20", "minutes": 20 },
+    { "text": "a few minutes", "minutes": 5 },
+    { "text": "reply to 3 people", "minutes": null },
+    { "text": "bored", "minutes": null }
+  ],
+  "decisions": [
+    { "name": "a clear task passes", "messages": ["need to reply to Riya, 5 min"], "level": 3, "passesToday": 0, "minute": 900, "action": "pass", "minutes": 5, "line": "pass" },
+    { "name": "no length given", "messages": ["looking up an address"], "level": 3, "passesToday": 0, "minute": 900, "action": "pass", "minutes": 10, "line": "pass" },
+    { "name": "too long is cut", "messages": ["reply to a client", "make it 25?"], "level": 3, "passesToday": 0, "minute": 900, "action": "pass", "minutes": 15, "line": "less" },
+    { "name": "boredom holds", "messages": ["bored"], "level": 3, "passesToday": 0, "minute": 900, "action": "hold", "minutes": 5, "line": "hold" },
+    { "name": "boredom late at night", "messages": ["can't sleep. just 20 min?"], "level": 3, "passesToday": 0, "minute": 1432, "action": "hold", "minutes": 5, "line": "late" },
+    { "name": "easy lets boredom through briefly", "messages": ["bored"], "level": 1, "passesToday": 0, "minute": 900, "action": "pass", "minutes": 5, "line": "pass" },
+    { "name": "open asks once about boredom", "messages": ["bored"], "level": 2, "passesToday": 0, "minute": 900, "action": "ask", "minutes": 0, "line": "ask" },
+    { "name": "open then allows a little", "messages": ["bored", "still bored"], "level": 2, "passesToday": 0, "minute": 900, "action": "pass", "minutes": 5, "line": "pass" },
+    { "name": "unclear gets a question", "messages": ["instagram"], "level": 3, "passesToday": 0, "minute": 900, "action": "ask", "minutes": 0, "line": "ask" },
+    { "name": "still unclear gets a little", "messages": ["instagram", "hmm"], "level": 3, "passesToday": 0, "minute": 900, "action": "pass", "minutes": 5, "line": "pass" },
+    { "name": "still unclear when firm", "messages": ["instagram", "hmm"], "level": 4, "passesToday": 0, "minute": 900, "action": "hold", "minutes": 10, "line": "hold" },
+    { "name": "a task late at night is halved", "messages": ["reply to mom, 10 min"], "level": 3, "passesToday": 0, "minute": 30, "action": "pass", "minutes": 5, "line": "less" },
+    { "name": "firm says no late", "messages": ["reply to mom, 10 min"], "level": 4, "passesToday": 0, "minute": 30, "action": "hold", "minutes": 10, "line": "late" },
+    { "name": "firm hears the boredom in a task", "messages": ["bored, find something"], "level": 4, "passesToday": 0, "minute": 900, "action": "hold", "minutes": 10, "line": "hold" },
+    { "name": "no passes left", "messages": ["reply to a client, 5 min"], "level": 5, "passesToday": 1, "minute": 900, "action": "hold", "minutes": 15, "line": "spent" },
+    { "name": "words match whole", "messages": ["opposite"], "level": 3, "passesToday": 0, "minute": 900, "action": "ask", "minutes": 0, "line": "ask" }
+  ]
+}

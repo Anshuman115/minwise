@@ -1,0 +1,106 @@
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
+}
+
+val shared: Directory = rootProject.layout.projectDirectory.dir("../shared")
+
+android {
+    namespace = "app.minwise"
+    compileSdk {
+        version = release(37)
+    }
+
+    defaultConfig {
+        applicationId = "app.minwise"
+        minSdk = 28
+        targetSdk = 36
+        versionCode = 1
+        versionName = "1.0.0"
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.getByName("debug")
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+
+    lint {
+        abortOnError = true
+        // These ask the network, so their answer changes with nothing in the repository changed.
+        disable += listOf("NewerVersionAvailable", "GradleDependency", "AndroidGradlePluginVersion")
+        // Compiled against 37, and held at 36 until its changes in behaviour have been tested.
+        disable += "OldTargetApi"
+    }
+}
+
+/** Copies files from ../shared into a generated source directory, so they live in git once. */
+abstract class CopyShared : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val source: RegularFileProperty
+
+    @get:Input
+    abstract val into: Property<String>
+
+    @get:OutputDirectory
+    abstract val output: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        val from = source.get().asFile
+        val folder = output.get().asFile.resolve(into.get())
+        folder.mkdirs()
+        from.copyTo(folder.resolve(from.name), overwrite = true)
+    }
+}
+
+androidComponents.onVariants { variant ->
+    val name = variant.name.replaceFirstChar { it.uppercase() }
+    val font = tasks.register<CopyShared>("copyFont$name") {
+        source = shared.file("font/archivo.ttf")
+        into = "font"
+    }
+    val keeper = tasks.register<CopyShared>("copyKeeper$name") {
+        source = shared.file("keeper.json")
+        into = ""
+    }
+    variant.sources.res?.addGeneratedSourceDirectory(font, CopyShared::output)
+    variant.sources.assets?.addGeneratedSourceDirectory(keeper, CopyShared::output)
+}
+
+tasks.withType<Test>().configureEach {
+    systemProperty("minwise.shared", shared.asFile.absolutePath)
+    inputs.dir(shared)
+    testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+}
+
+dependencies {
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.ui)
+    implementation(libs.compose.material3)
+    implementation(libs.activity.compose)
+    implementation(libs.lifecycle.runtime.compose)
+    implementation(libs.lifecycle.viewmodel.compose)
+    implementation(libs.coroutines.android)
+    implementation(libs.serialization.json)
+    implementation(libs.core.ktx)
+    // Hands the baseline profile to ART on phones that install the APK outside the Play Store.
+    implementation(libs.profileinstaller)
+
+    testImplementation(libs.junit)
+}

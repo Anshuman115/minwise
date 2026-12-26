@@ -1,0 +1,4 @@
+<!-- The address of the AI is the user's choice, and a model on their own network often has no certificate. -->
+<network-security-config xmlns:tools="http://schemas.android.com/tools">
+    <base-config cleartextTrafficPermitted="true" tools:ignore="InsecureBaseConfiguration" />
+</network-security-config>

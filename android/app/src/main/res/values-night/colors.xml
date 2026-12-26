@@ -1,0 +1,7 @@
+<resources>
+    <color name="ground">#191A18</color>
+    <color name="surface">#232421</color>
+    <color name="ink">#F2F0E5</color>
+    <color name="muted">#B6B4A7</color>
+    <color name="engraving">#44453C</color>
+</resources>

@@ -1,0 +1,9 @@
+<!-- The data holds an API key and a usage history, so it only leaves the phone through the export the user makes. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="." />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="." />
+    </device-transfer>
+</data-extraction-rules>

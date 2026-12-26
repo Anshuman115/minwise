@@ -1,0 +1,12 @@
+<resources>
+    <!-- DESIGN.md, Tokens: the ones used outside Compose. The rest are in ui/Theme.kt. -->
+    <color name="ground">#EEECE4</color>
+    <color name="surface">#F8F6EF</color>
+    <color name="ink">#22231D</color>
+    <color name="muted">#5D5C50</color>
+    <color name="engraving">#C6C1B3</color>
+    <color name="tape">#FFC928</color>
+    <color name="on_tape">#262016</color>
+    <color name="icon_ground">#262821</color>
+    <color name="icon_hook">#E0E1D7</color>
+</resources>

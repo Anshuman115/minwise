@@ -1,0 +1,2 @@
+HSPLapp/minwise/**->**(**)**
+Lapp/minwise/**;

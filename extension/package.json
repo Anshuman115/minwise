@@ -1,0 +1,11 @@
+{
+  "name": "minwise-extension",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun build.ts",
+    "check": "tsc --noEmit",
+    "test": "bun test test"
+  }
+}

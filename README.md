@@ -1,34 +1,68 @@
-# Minwise
+<p align="center"><img src="docs/icon.png" width="96" alt=""></p>
+<h1 align="center">Minwise</h1>
+<p align="center">Closes feeds, not apps. For Android and Chrome.</p>
+<p align="center">
+  <a href="https://github.com/Anshuman115/minwise/releases/latest"><b>Download the APK or the extension</b></a>
+</p>
 
-Closes feeds, not apps. An Android app and a Chrome extension that share one kind of rule, one Gatekeeper and one look.
+A post someone sent you, a search you typed and a direct message stay open. The home feed, Reels and Shorts close, all the time or in the hours you set. When you want in, you say what you need and get a few minutes.
 
-- **Rules:** close only the feeds or the whole thing, all the time, during set hours or except set hours, with an optional daily limit that several apps or sites can share.
-- **Check in:** say what you need. The Gatekeeper gives a pass, which you pull out as tape, or a hold with a countdown. It works offline.
-- **Focus:** one round or many, with breaks. The full screen tape winds back as time runs out.
-- **Emergency pass:** 30 minutes to 24 hours, no arguing.
+![Today in the Chrome extension: 52 minutes used, drawn as a tape measure](docs/chrome-today.webp)
 
-## Chrome extension
+![Android: Today, a closed YouTube home feed, a pass at the gate and the hours of a rule](docs/android-light.webp)
 
-```sh
-cd extension
-bun install
-bun run build
+## What it does
+
+- **Rules.** Close only the feeds or the whole thing: always, during set hours, or except during set hours. Add a daily limit that several apps or sites share.
+- **Check in.** Say what you need. The Gatekeeper gives a pass, which you pull out as tape, or a hold with a countdown. It has eight voices and five levels of strictness, and works without the internet.
+- **Focus.** One round or many, with breaks. The tape winds back as time runs out.
+- **Emergency pass.** 30 minutes to 24 hours, no arguing.
+
+| Check in | Hours of a rule |
+| --- | --- |
+| ![A pass at the gate](docs/chrome-check-in.webp) | ![The rule editor](docs/chrome-rule.webp) |
+
+![Android in the dark theme: Today, a hold, Focus and the Gatekeeper](docs/android-dark.webp)
+
+The screenshots show sample data.
+
+## Install
+
+### Android 9 or newer
+
+1. Download `Minwise-x.y.z.apk` from the [latest release](https://github.com/Anshuman115/minwise/releases/latest) and open it.
+2. Follow the first start. It asks for each kind of access and says what it is for.
+3. If Android greys out the accessibility switch, open App info for Minwise, choose the menu in the corner and allow restricted settings. Android does this to every app from outside the Play Store that asks for accessibility.
+
+The APK is signed with this certificate. Check it with `apksigner verify --print-certs`.
+
+```
+SHA-256 c5b55a7b22302c62884bbf20c6f1e9dc4eee3c0c3a0001422eee669572d809d8
 ```
 
-Open `chrome://extensions`, turn on Developer mode, choose Load unpacked and pick `extension/dist`. The extension runs only on sites you add.
+### Chrome 123 or newer, and browsers built on it
 
-Checks: `bun run check` and `bun test test`.
+1. Download `Minwise-chrome-x.y.z.zip` from the [latest release](https://github.com/Anshuman115/minwise/releases/latest) and unpack it to a folder you will keep.
+2. Open `chrome://extensions`, turn on Developer mode, choose Load unpacked and pick that folder.
+3. Choose your sites. The extension runs only on those.
 
-## Android app
+## Where it works
 
-```sh
-cd android
-./gradlew assembleRelease
-```
+| | Feeds only | Whole app or site |
+| --- | --- | --- |
+| Chrome | YouTube, Instagram, X, Reddit, Facebook, LinkedIn, TikTok, Gmail, Hacker News, and any part of any site you point at | Any site |
+| Android | YouTube, Instagram, X, Reddit | Any app |
 
-The APK lands in `android/app/build/outputs/apk/release/`. The app asks for the access it needs on first start and explains each one. If Android greys out the accessibility switch, open App info for Minwise, choose the menu in the corner and allow restricted settings.
+Apps and sites change often. Tested on the real thing so far: YouTube on Android, YouTube and Hacker News in Chrome. The other feed rules are written but not yet confirmed by hand. If a feed gets through, please [open an issue](https://github.com/Anshuman115/minwise/issues).
 
-Checks: `./gradlew testDebugUnitTest lintDebug`.
+## Privacy
+
+- No account, no server, no analytics. Rules and history stay on your device.
+- On Android, the accessibility service sees which app is in front and finds feeds by the names of the parts on screen. It does not keep what is on the screen, what you type or your passwords.
+- Nothing goes over the network unless you connect an AI model. Then each check in sends what you write, the name of the app or site, the time, your passes today, your goals and the Gatekeeper's notes to the address you entered.
+- The AI key stays out of backups, and an imported backup cannot change where it is sent. Plain `http://` is refused outside your own network.
+
+To report a security problem, use [private vulnerability reporting](https://github.com/Anshuman115/minwise/security/advisories/new) instead of a public issue.
 
 ## Use an AI model for the Gatekeeper
 
@@ -36,9 +70,34 @@ Optional. In Gatekeeper, enter an OpenAI style address, a model and a key if the
 
 ## Backup
 
-Settings has export and import. The file format is shared, and each side takes the parts it understands. The AI key is never in the file.
+Settings has export and import. The file format is shared, and each side takes the parts it understands.
 
-## Layout
+## Build it yourself
+
+Chrome extension, with [Bun](https://bun.sh):
+
+```sh
+cd extension
+bun install
+bun run check && bun test test
+bun run build     # extension/dist
+```
+
+Android app, with JDK 17 and the Android SDK:
+
+```sh
+cd android
+./gradlew testDebugUnitTest lintDebug
+./gradlew assembleRelease     # app/build/outputs/apk/release
+```
+
+Without `android/key.properties` the release build is signed with your debug key.
 
 - `DESIGN.md`: vocabulary, rules and visual system
 - `shared/`: Gatekeeper lines and limits, font, instrument photographs, and test cases that both sides must pass
+
+## License
+
+[GPL 3](LICENSE). Other people's work in it is listed in [THIRD_PARTY.md](THIRD_PARTY.md). The photographs of the tape measure are AI generated.
+
+Minwise is not connected to any of the apps or sites named here.

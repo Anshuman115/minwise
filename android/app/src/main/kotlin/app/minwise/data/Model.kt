@@ -100,6 +100,9 @@ fun AppData.countToday(kind: EventKind, now: Long): Int {
     return events.count { it.kind == kind && it.at >= midnight }
 }
 
+/** Passes the AI gave today. Those earned by holding the button have no reason and do not count. */
+fun AppData.aiPassesToday(now: Long): Int = copy(events = events.filter { it.why != null }).countToday(EventKind.PASS, now)
+
 fun AppData.withPass(target: String, minutes: Int, why: String?, now: Long): AppData = copy(
     live = live.copy(passes = live.passes + (target to now + minutes * MIN), holds = live.holds - target),
     events = events + Event(now, EventKind.PASS, target, minutes, why),

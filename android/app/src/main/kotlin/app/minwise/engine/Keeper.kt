@@ -10,7 +10,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 
-/** The Gatekeeper. [Keeper.decide] mirrors extension/src/keeper.ts and is tested by shared/vectors.json. */
+/** The Gatekeeper: an AI model decides who gets a pass. Without one, an app opens after a long press. Mirrors extension/src/keeper.ts. */
 
 private const val KEEP_NOTES = 20
 const val NOTE_LENGTH = 160
@@ -32,6 +32,8 @@ data class KeeperConfig(
 fun KeeperConfig.withNote(note: String): KeeperConfig =
     copy(memory = (memory.filterNot { it.equals(note, ignoreCase = true) } + note).takeLast(KEEP_NOTES))
 
+val KeeperConfig.usesAi: Boolean get() = aiOn && ai.url.isNotBlank()
+
 /** What [KeeperConfig.level] may be. */
 val LEVELS = 1..5
 
@@ -39,15 +41,8 @@ val LEVELS = 1..5
 data class Level(
     val level: Int,
     val name: String,
-    val maxPass: Int,
     val passesPerDay: Int,
     val holdMin: Int,
-    /** Lets someone in without a reason. */
-    val trusting: Boolean,
-    /** Holds on an answer that names no purpose. */
-    val holdsVague: Boolean,
-    /** Holds late at night and when no purpose is named at all. */
-    val firm: Boolean,
 )
 
 @Serializable
@@ -56,29 +51,14 @@ data class Persona(
     val name: String,
     val about: String,
     val greet: String,
-    val ask: String,
-    val pass: String,
-    val less: String,
-    val hold: String,
-    val late: String,
-    val spent: String,
 )
-
-@Serializable
-private data class MinutePattern(val re: String, val times: Int? = null, val value: Int? = null)
 
 @Serializable
 private data class KeeperData(
     val levels: List<Level>,
+    val maxPass: Int,
     val quick: List<String>,
     val defaultMinutes: Int,
-    val smallMinutes: Int,
-    val lateFrom: Int,
-    val lateUntil: Int,
-    val minutes: List<MinutePattern>,
-    val purpose: List<String>,
-    val vague: List<String>,
-    val goalLine: String,
     val ownNetwork: String,
     val personas: List<Persona>,
     val system: String,
@@ -86,33 +66,16 @@ private data class KeeperData(
 
 enum class Action { ASK, PASS, HOLD }
 
-enum class Line(val of: (Persona) -> String) {
-    ASK(Persona::ask), PASS(Persona::pass), LESS(Persona::less), HOLD(Persona::hold), LATE(Persona::late), SPENT(Persona::spent)
-}
-
-data class Decision(val action: Action, val minutes: Int, val line: Line, val asked: Int?)
-
 data class Turn(val mine: Boolean, val text: String)
 
-/** One check in: the app's name, why it is closed, passes used today, the local minute and the local time in words. */
-data class Ask(val app: String, val because: String, val passesToday: Int, val minute: Int, val time: String)
+/** One check in: the app's name, why it is closed, passes used today and the local time in words. */
+data class Ask(val app: String, val because: String, val passesToday: Int, val time: String)
 
 data class Reply(val say: String, val action: Action, val minutes: Int, val remember: String?)
 
 /** Reads shared/keeper.json. */
 class Keeper(json: String) {
     private val data = lenient.decodeFromString<KeeperData>(json)
-    private class Pattern(val re: Regex, val times: Int, val value: Int?)
-
-    private val patterns = data.minutes.map { p ->
-        // Android's \d also matches digits of other scripts, JavaScript's does not.
-        Pattern(Regex(p.re.replace("\\d", "[0-9]"), RegexOption.IGNORE_CASE), p.times ?: 1, p.value)
-    }
-    private val purpose = words(data.purpose)
-    private val vague = words(data.vague)
-
-    /** A quick reply names a kind of task, not the task. */
-    private val generic = Regex("^\\W*(?:(?:${data.quick.joinToString("|", transform = Regex::escape)})\\W*)+$", RegexOption.IGNORE_CASE)
     private val ownNetwork = Regex(data.ownNetwork, RegexOption.IGNORE_CASE)
 
     val personas: List<Persona> get() = data.personas
@@ -142,62 +105,14 @@ class Keeper(json: String) {
         }
     }
 
-    fun minutesIn(text: String): Int? {
-        for (p in patterns) {
-            val hit = p.re.find(text) ?: continue
-            return p.value ?: jsRound(hit.groupValues[1].toDouble() * p.times)
-        }
-        return null
-    }
-
-    fun decide(messages: List<String>, level: Int, passesToday: Int, minute: Int): Decision {
-        val caps = level(level)
-        val asked = messages.fold(null as Int?) { last, m -> minutesIn(m) ?: last }
-        val said = messages.joinToString("\n").replace('’', '\'')
-        val late = minute >= data.lateFrom || minute < data.lateUntil
-        val isVague = vague.containsMatchIn(said)
-        val hasPurpose = purpose.containsMatchIn(said) && !(isVague && caps.firm)
-        val first = messages.size <= 1
-
-        fun hold(line: Line) = Decision(Action.HOLD, caps.holdMin, line, asked)
-        fun ask() = Decision(Action.ASK, 0, Line.ASK, asked)
-        fun pass(want: Int, max: Int): Decision {
-            val minutes = maxOf(1, minOf(want, max))
-            return Decision(Action.PASS, minutes, if (asked != null && minutes < asked) Line.LESS else Line.PASS, asked)
-        }
-
-        if (passesToday >= caps.passesPerDay) return hold(Line.SPENT)
-        if (hasPurpose && late && caps.firm) return hold(Line.LATE)
-        if (generic.matches(said) && !isVague && !caps.trusting) return ask()
-        if (hasPurpose) return pass(asked ?: data.defaultMinutes, if (late) maxOf(data.smallMinutes, caps.maxPass / 3) else caps.maxPass)
-        if (caps.trusting) return pass(data.smallMinutes, caps.maxPass)
-        if (isVague && caps.holdsVague) return hold(if (late) Line.LATE else Line.HOLD)
-        if (first) return ask()
-        return if (caps.firm) hold(if (late) Line.LATE else Line.HOLD) else pass(data.smallMinutes, caps.maxPass)
+    /** Without an AI, a pass is earned by holding a button: nothing for 5 seconds, then slowly, then faster after a minute. */
+    fun snoozeMinutes(heldSeconds: Double): Int {
+        if (heldSeconds < 5) return 0
+        val earned = if (heldSeconds < 60) 60 + (heldSeconds - 5) * 5 else 335 + (heldSeconds - 60) * 20
+        return minOf(data.maxPass, (earned / 60).toInt())
     }
 
     fun greeting(keeper: KeeperConfig, app: String): String = fill(persona(keeper.persona).greet, mapOf("app" to app))
-
-    private fun speak(keeper: KeeperConfig, app: String, d: Decision): String {
-        val line = fill(
-            d.line.of(persona(keeper.persona)),
-            mapOf(
-                "app" to app, "min" to d.minutes, "length" to if (d.minutes == 1) "1 minute" else "${d.minutes} minutes",
-                "asked" to (d.asked ?: d.minutes),
-            ),
-        )
-        val goal = keeper.goals.trim()
-        return if (d.action == Action.HOLD && d.line != Line.SPENT && goal.isNotEmpty()) {
-            "$line ${fill(data.goalLine, mapOf("goal" to goal))}"
-        } else {
-            line
-        }
-    }
-
-    fun answerOffline(keeper: KeeperConfig, turns: List<Turn>, ask: Ask): Reply {
-        val d = decide(turns.filter { it.mine }.map { it.text }, keeper.level, ask.passesToday, ask.minute)
-        return Reply(speak(keeper, ask.app, d), d.action, d.minutes, null)
-    }
 
     fun systemPrompt(keeper: KeeperConfig, ask: Ask): String {
         val persona = persona(keeper.persona)
@@ -208,7 +123,7 @@ class Keeper(json: String) {
                 "name" to keeper.name, "app" to ask.app, "because" to ask.because,
                 "persona" to "${persona.name}. ${persona.about}", "time" to ask.time,
                 "level" to caps.level, "levelName" to caps.name, "used" to ask.passesToday,
-                "perDay" to caps.passesPerDay, "maxPass" to caps.maxPass,
+                "perDay" to caps.passesPerDay, "maxPass" to data.maxPass,
                 "goals" to keeper.goals.trim().ifEmpty { "none given" },
                 "memory" to keeper.memory.joinToString("; ").ifEmpty { "none" },
             ),
@@ -232,7 +147,7 @@ class Keeper(json: String) {
             say = say,
             action = allowed,
             minutes = when (allowed) {
-                Action.PASS -> wanted.coerceIn(1, caps.maxPass)
+                Action.PASS -> wanted.coerceIn(1, data.maxPass)
                 Action.HOLD -> caps.holdMin
                 Action.ASK -> 0
             },
@@ -247,9 +162,6 @@ class Keeper(json: String) {
 
         private fun fill(text: String, values: Map<String, Any>) =
             slot.replace(text) { values[it.groupValues[1]]?.toString() ?: it.value }
-
-        private fun words(list: List<String>) =
-            Regex("(?:^|[^a-z])(?:${list.joinToString("|", transform = Regex::escape)})(?:$|[^a-z])", RegexOption.IGNORE_CASE)
 
         private fun jsRound(value: Double): Int = floor(value + 0.5).toInt()
 

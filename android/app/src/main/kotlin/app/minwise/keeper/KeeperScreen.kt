@@ -90,7 +90,7 @@ fun KeeperScreen(data: AppData, onSettings: () -> Unit) {
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Strictness", style = Type.title, color = c.faceInk)
-                    Note("up to ${chosen.maxPass} min", Modifier.padding(top = 4.dp), c.faceMuted)
+                    Note("For the AI. Up to 1 h a pass.", Modifier.padding(top = 4.dp), c.faceMuted)
                     Note("${chosen.passesPerDay} ${if (chosen.passesPerDay == 1) "pass" else "passes"} a day. A no holds for ${span(chosen.holdMin)}.", color = c.faceMuted)
                 }
                 Case(false, Modifier.width(72.dp))
@@ -131,7 +131,7 @@ fun KeeperScreen(data: AppData, onSettings: () -> Unit) {
         Heading("Voice")
         VoiceShelf(k)
         Text(
-            "The Gatekeeper answers when you open something that is closed. It lets you in for a reason and holds you back from a reflex.",
+            "With an AI connected, the Gatekeeper asks what you need and only its answer opens something that is closed. Without one, you hold a button to open it.",
             Modifier.padding(vertical = 16.dp), style = Type.body, color = c.text,
         )
         StoredField(k.name, "Name", keyboard = KeyboardOptions(KeyboardCapitalization.Words, imeAction = ImeAction.Done)) {
@@ -143,7 +143,7 @@ fun KeeperScreen(data: AppData, onSettings: () -> Unit) {
             k.goals, "What you want the time for", placeholder = "Finish the thesis. Sleep by eleven.", single = false,
             keyboard = KeyboardOptions(KeyboardCapitalization.Sentences),
         ) { v -> KeeperEdits.change { it.copy(goals = v) } }
-        Note("The Gatekeeper repeats this when it says no.", Modifier.padding(top = 8.dp))
+        Note("The AI reads this when it decides.", Modifier.padding(top = 8.dp))
 
         Notes(k.memory)
         AiSection(k)
@@ -298,18 +298,18 @@ private fun AiSection(k: KeeperConfig) {
     Heading("Connect an AI")
     Panel {
         SwitchRow(
-            "Let an AI answer", k.aiOn, { on -> KeeperEdits.change { it.copy(aiOn = on) } },
-            about = "Off, the Gatekeeper runs on this phone and nothing is sent.",
+            "Let an AI decide", k.aiOn, { on -> KeeperEdits.change { it.copy(aiOn = on) } },
+            about = "Off, you hold a button to open an app, for 1 min to 1 h. Nothing is sent.",
         )
     }
     if (!k.aiOn) return
     Note(
         "Each check in sends what you write, the app's name, the time, your passes today, your goals and your notes to the address below. " +
-            "Nothing else leaves the phone. Your strictness limits still hold, and without an answer the offline Gatekeeper takes over.",
+            "Nothing else leaves the phone. Without an answer, nothing opens.",
         Modifier.padding(vertical = 16.dp),
     )
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        StoredField(k.ai.url, "Address", "https://api.openai.com/v1", keyboard = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false)) {
+        StoredField(k.ai.url, "Address", "https://api.example.com/v1", keyboard = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false)) {
             set(k.ai.copy(url = it))
         }
         if (k.isUnencrypted()) {

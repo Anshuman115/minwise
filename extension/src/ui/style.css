@@ -355,6 +355,11 @@ html.gate, html.gate body, html.gate #root { height: 100%; }
 .offer .num.huge { font-size: 54px; }
 .hold { --case-size: 64px; display: flex; gap: 14px; align-items: center; padding: 12px 16px; border-block: 1px solid var(--stop); background: var(--stop-ground); color: var(--stop); }
 .hold p { color: var(--text); }
+.snooze { align-self: center; display: grid; gap: 12px; justify-items: start; padding: 24px; }
+.snooze blockquote { margin: 0 0 12px; font-size: 25px; line-height: 1.2; font-weight: 730; font-stretch: 90%; text-wrap: balance; }
+.snooze .btn { position: relative; overflow: hidden; min-width: 260px; height: 56px; touch-action: none; user-select: none; }
+.snooze .btn i { position: absolute; inset: 0; background: var(--tape-press); transform-origin: left; }
+.snooze .btn span { position: relative; }
 .gate-controls { gap: 8px; padding: 12px 24px 16px; border-top: 1px solid var(--line); background: var(--surface); }
 .ask { display: flex; gap: 8px; }
 .ask input { min-height: 48px; }
@@ -405,7 +410,7 @@ html.session, html.session body, html.session #root { height: 100%; overflow: hi
   .gatehead { --case-size: 148px; grid-row: 1 / -1; grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; padding: 28px 24px 0; gap: 16px; }
   .gatehead .case-picture { justify-self: start; align-self: end; }
   .gatehead h1 { font-size: 42px; }
-  .talk, .gate-clock, .gate-controls { grid-column: 2; }
+  .talk, .snooze, .gate-clock, .gate-controls { grid-column: 2; }
 }
 @media (max-width: 900px) {
   .side { padding-inline: 16px; gap: 8px; }

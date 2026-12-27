@@ -10,10 +10,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.minwise.data.AiClient
 import app.minwise.data.Apps
-import app.minwise.data.EventKind
 import app.minwise.data.Store
-import app.minwise.data.clockAt
-import app.minwise.data.countToday
+import app.minwise.data.aiPassesToday
 import app.minwise.data.reason
 import app.minwise.data.verdictFor
 import app.minwise.data.withHold
@@ -22,6 +20,7 @@ import app.minwise.engine.Action
 import app.minwise.engine.Ask
 import app.minwise.engine.Turn
 import app.minwise.engine.withNote
+import java.io.IOException
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -34,6 +33,10 @@ class GateModel(private val app: Application) : AndroidViewModel(app) {
         private set
     val turns = mutableStateListOf<Turn>()
     var thinking by mutableStateOf(false)
+        private set
+
+    /** Why the last message has no answer, or null. */
+    var problem by mutableStateOf<String?>(null)
         private set
 
     /** The longest pass on offer, or null. */
@@ -55,25 +58,38 @@ class GateModel(private val app: Application) : AndroidViewModel(app) {
         turns.clear()
         thinking = false
         offer = null
+        problem = null
     }
 
     fun say(text: String) {
         val said = text.trim()
         if (said.isEmpty() || thinking) return
         turns += Turn(mine = true, text = said)
+        ask()
+    }
+
+    /** Sends the conversation as it stands. Also tries again after a failure. */
+    fun ask() {
         thinking = true
+        problem = null
+        offer = null
         val now = System.currentTimeMillis()
         val data = Store.now
         val id = target
         val ask = Ask(
             app = Apps.name(app, id),
             because = data.reason(data.verdictFor(id, now)).trimEnd('.'),
-            passesToday = data.countToday(EventKind.PASS, now),
-            minute = clockAt(now).minute,
+            passesToday = data.aiPassesToday(now),
             time = LocalDateTime.now().format(DateTimeFormatter.ofPattern("EEEE HH:mm", Locale.UK)),
         )
         asking = viewModelScope.launch {
-            val reply = AiClient.answer(data.keeper, turns.toList(), ask)
+            val reply = try {
+                AiClient.answer(data.keeper, turns.toList(), ask)
+            } catch (e: IOException) {
+                return@launch fail(e)
+            } catch (e: IllegalArgumentException) {
+                return@launch fail(e)
+            }
             thinking = false
             turns += Turn(mine = false, text = reply.say)
             reply.remember?.let { note -> Store.update { it.copy(keeper = it.keeper.withNote(note)) } }
@@ -83,13 +99,20 @@ class GateModel(private val app: Application) : AndroidViewModel(app) {
                     chosen = reply.minutes
                 }
                 Action.HOLD -> {
-                    offer = null
                     Store.update { it.withHold(id, reply.minutes, why(), System.currentTimeMillis()) }
                 }
-                Action.ASK -> offer = null
+                Action.ASK -> Unit
             }
         }
     }
+
+    private fun fail(e: Exception) {
+        thinking = false
+        problem = AiClient.failure(e)
+    }
+
+    /** A pass earned by holding the button. */
+    fun snooze(minutes: Int) = Store.update { it.withPass(target, minutes, null, System.currentTimeMillis()) }
 
     fun takePass() {
         val minutes = chosen

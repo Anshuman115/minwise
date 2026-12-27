@@ -22,6 +22,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.view.isGone
 import app.minwise.R
+import app.minwise.data.Gatekeeper
 
 /** The windows Minwise lays over other apps: one cover for a feed, one curtain for a closed app until the Gate is up. */
 class Covers(private val context: Context, private val onCheckIn: () -> Unit) {
@@ -124,12 +125,13 @@ class Covers(private val context: Context, private val onCheckIn: () -> Unit) {
     }
 }
 
-/** One line, when it opens again, and the way to ask. Plain views, so it is on screen in one frame. */
+/** What is closed, when it opens again, a line to think about, and the way in. Plain views, so it is on screen in one frame. */
 @SuppressLint("ViewConstructor")
 private class CoverView(context: Context, onCheckIn: () -> Unit) : LinearLayout(context) {
     private val font: Typeface = resources.getFont(R.font.archivo)
     private val line = text(26f, 825, 79, R.color.text)
     private val until = text(14f, 550, 100, R.color.muted)
+    private val thought = text(16f, 500, 100, R.color.text).apply { text = Gatekeeper.lines.random() }
     private val steel = ImageView(context).apply {
         setImageResource(R.drawable.ic_cover_case)
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -163,6 +165,7 @@ private class CoverView(context: Context, onCheckIn: () -> Unit) : LinearLayout(
         addView(steel, LayoutParams(dp(96), dp(80)))
         addView(line, wrap(4))
         addView(until, wrap(4))
+        addView(thought, wrap(16))
         addView(button, wrap(12))
     }
 
@@ -180,6 +183,7 @@ private class CoverView(context: Context, onCheckIn: () -> Unit) : LinearLayout(
         val room = MeasureSpec.getSize(heightMeasureSpec)
         val fontScale = resources.configuration.fontScale
         steel.isGone = room < dp(250) * fontScale
+        thought.isGone = room < dp(350) * fontScale
         line.isGone = room < dp(122) * fontScale
         until.isGone = !hasUntil || room < dp(172) * fontScale
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)

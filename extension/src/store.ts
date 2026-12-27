@@ -1,3 +1,4 @@
+import lines from '../../shared/lines.json';
 import { dayKey, type Live, type Plan, type Rule } from './engine';
 import type { KeeperConfig } from './keeper';
 import { emptySites, type SiteSettings } from './sites';
@@ -40,7 +41,7 @@ export const defaults = (): Data => ({
     goalMin: 90,
     welcomed: false,
     showLines: true,
-    lines: ['What did you open this for?', 'Ten minutes is a walk around the block.', 'Pick one thing, then close the tab.'],
+    lines,
   },
 });
 

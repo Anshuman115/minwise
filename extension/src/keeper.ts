@@ -1,16 +1,15 @@
 import data from '../../shared/keeper.json';
-import { clockAt } from './engine';
 
-/** The Gatekeeper. `decide` is mirrored by android Keeper.kt and tested by shared/vectors.json. */
+/** The Gatekeeper: an AI model decides who gets a pass. Without one, a feed opens after a long press. Mirrored by android Keeper.kt. */
 
 type Persona = (typeof data.personas)[number];
 type Level = (typeof data.levels)[number];
-type LineKey = 'ask' | 'pass' | 'less' | 'hold' | 'late' | 'spent';
 type Action = 'ask' | 'pass' | 'hold';
-export type Decision = { action: Action; minutes: number; line: LineKey; asked: number | null };
 
 const KEEP_NOTES = 20;
 const NOTE_LENGTH = 160;
+const TIMEOUT_MS = 20_000;
+const UNREADABLE = 'The model answered in a form Minwise cannot read.';
 
 export type KeeperConfig = {
   name: string;
@@ -33,73 +32,26 @@ export const quick = data.quick;
 export const personaOf = (id: string): Persona => data.personas.find(p => p.id === id) ?? data.personas[0]!;
 export const levelOf = (level: number): Level => data.levels[level - 1]!;
 
-const minutePatterns = data.minutes.map(m => ({ ...m, re: new RegExp(m.re, 'i') }));
-const words = (list: string[]) =>
-  new RegExp(`(?:^|[^a-z])(?:${list.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?:$|[^a-z])`, 'i');
-const purpose = words(data.purpose);
-const vague = words(data.vague);
-/** A quick reply names a kind of task, not the task. */
-const generic = new RegExp(`^\\W*(?:(?:${data.quick.join('|')})\\W*)+$`, 'i');
-
-export function minutesIn(text: string): number | null {
-  for (const p of minutePatterns) {
-    const hit = p.re.exec(text);
-    if (hit) return p.value ?? Math.round(Number(hit[1]) * p.times!);
-  }
-  return null;
+/** Without an AI, a pass is earned by holding a button: nothing for 5 seconds, then slowly, then faster after a minute. */
+export function snoozeMinutes(heldSeconds: number): number {
+  if (heldSeconds < 5) return 0;
+  const earned = heldSeconds < 60 ? 60 + (heldSeconds - 5) * 5 : 335 + (heldSeconds - 60) * 20;
+  return Math.min(data.maxPass, Math.floor(earned / 60));
 }
 
-export function decide(messages: string[], level: number, passesToday: number, minute: number): Decision {
-  const caps = levelOf(level);
-  const asked = messages.reduce<number | null>((last, m) => minutesIn(m) ?? last, null);
-  const said = messages.join('\n').replaceAll('’', "'");
-  const late = minute >= data.lateFrom || minute < data.lateUntil;
-  const isVague = vague.test(said);
-  const hasPurpose = purpose.test(said) && !(isVague && caps.firm);
-  const first = messages.length <= 1;
-
-  const hold = (line: LineKey): Decision => ({ action: 'hold', minutes: caps.holdMin, line, asked });
-  const ask: Decision = { action: 'ask', minutes: 0, line: 'ask', asked };
-  const pass = (want: number, max: number): Decision => {
-    const minutes = Math.max(1, Math.min(want, max));
-    return { action: 'pass', minutes, line: asked !== null && minutes < asked ? 'less' : 'pass', asked };
-  };
-
-  if (passesToday >= caps.passesPerDay) return hold('spent');
-  if (hasPurpose && late && caps.firm) return hold('late');
-  if (generic.test(said) && !isVague && !caps.trusting) return ask;
-  if (hasPurpose) return pass(asked ?? data.defaultMinutes, late ? Math.max(data.smallMinutes, Math.floor(caps.maxPass / 3)) : caps.maxPass);
-  if (caps.trusting) return pass(data.smallMinutes, caps.maxPass);
-  if (isVague && caps.holdsVague) return hold(late ? 'late' : 'hold');
-  if (first) return ask;
-  return caps.firm ? hold(late ? 'late' : 'hold') : pass(data.smallMinutes, caps.maxPass);
-}
+export const usesAi = (keeper: KeeperConfig): boolean => keeper.aiOn && !!keeper.ai.url.trim();
 
 export const fill = (text: string, values: Record<string, string | number>) =>
   text.replace(/\{(\w+)\}/g, (all, key: string) => (key in values ? String(values[key]) : all));
 
 export const greeting = (keeper: KeeperConfig, app: string): string => fill(personaOf(keeper.persona).greet, { app });
 
-function speak(keeper: KeeperConfig, ask: Ask, d: Decision): string {
-  const line = fill(personaOf(keeper.persona)[d.line], {
-    app: ask.app, min: d.minutes, length: d.minutes === 1 ? '1 minute' : `${d.minutes} minutes`, asked: d.asked ?? d.minutes,
-  });
-  const goal = keeper.goals.trim();
-  return d.action === 'hold' && d.line !== 'spent' && goal ? `${line} ${fill(data.goalLine, { goal })}` : line;
-}
-
-function answerOffline(keeper: KeeperConfig, turns: Turn[], ask: Ask): Reply {
-  const mine = turns.filter(t => t.from === 'you').map(t => t.text);
-  const d = decide(mine, keeper.level, ask.passesToday, clockAt(ask.at.getTime()).minute);
-  return { say: speak(keeper, ask, d), action: d.action, minutes: d.minutes, remember: null };
-}
-
 /** Turns model output into a reply that can never exceed the limits the user set. */
 export function parseReply(content: string, keeper: KeeperConfig, passesToday: number): Reply {
   const json = JSON.parse(content.slice(content.indexOf('{'), content.lastIndexOf('}') + 1)) as Record<string, unknown>;
   const { say, action, minutes, remember } = json;
   if (typeof say !== 'string' || !say.trim() || (action !== 'ask' && action !== 'pass' && action !== 'hold')) {
-    throw new Error('The model answered in a form Minwise cannot read.');
+    throw new Error(UNREADABLE);
   }
   const caps = levelOf(keeper.level);
   const allowed = action === 'pass' && passesToday >= caps.passesPerDay ? 'hold' : action;
@@ -107,7 +59,7 @@ export function parseReply(content: string, keeper: KeeperConfig, passesToday: n
   return {
     say: say.trim(),
     action: allowed,
-    minutes: allowed === 'pass' ? Math.max(1, Math.min(wanted, caps.maxPass)) : allowed === 'hold' ? caps.holdMin : 0,
+    minutes: allowed === 'pass' ? Math.max(1, Math.min(wanted, data.maxPass)) : allowed === 'hold' ? caps.holdMin : 0,
     remember: typeof remember === 'string' && remember.trim() ? remember.trim().slice(0, NOTE_LENGTH) : null,
   };
 }
@@ -130,7 +82,7 @@ export async function answerOnline(keeper: KeeperConfig, key: string, turns: Tur
   const system = fill(data.system, {
     name: keeper.name, app: ask.app, because: ask.because, persona: `${persona.name}. ${persona.about}`,
     time: ask.at.toLocaleString('en-GB', { weekday: 'long', hour: '2-digit', minute: '2-digit' }),
-    level: caps.level, levelName: caps.name, used: ask.passesToday, perDay: caps.passesPerDay, maxPass: caps.maxPass,
+    level: caps.level, levelName: caps.name, used: ask.passesToday, perDay: caps.passesPerDay, maxPass: data.maxPass,
     goals: keeper.goals.trim() || 'none given', memory: keeper.memory.join('; ') || 'none',
   });
   const response = await fetch(`${keeper.ai.url.trim().replace(/\/+$/, '')}/chat/completions`, {
@@ -145,7 +97,7 @@ export async function answerOnline(keeper: KeeperConfig, key: string, turns: Tur
         ...turns.map(t => ({ role: t.from === 'you' ? 'user' : 'assistant', content: t.text })),
       ],
     }),
-    signal: AbortSignal.timeout(20_000),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   if (!response.ok) throw new Error(`The AI service answered ${response.status}.`);
   const body = (await response.json()) as { choices?: { message?: { content?: string } }[] };
@@ -155,11 +107,10 @@ export async function answerOnline(keeper: KeeperConfig, key: string, turns: Tur
 export const withNote = (keeper: KeeperConfig, note: string): KeeperConfig =>
   ({ ...keeper, memory: [...keeper.memory.filter(m => m.toLowerCase() !== note.toLowerCase()), note].slice(-KEEP_NOTES) });
 
-export async function answer(keeper: KeeperConfig, readKey: () => Promise<string>, turns: Turn[], ask: Ask): Promise<Reply> {
-  if (!keeper.aiOn || !keeper.ai.url.trim()) return answerOffline(keeper, turns, ask);
-  try {
-    return await answerOnline(keeper, await readKey(), turns, ask);
-  } catch {
-    return answerOffline(keeper, turns, ask);
-  }
+/** Why there is no answer, in words for the user. */
+export function failure(error: unknown): string {
+  if (!(error instanceof Error)) return String(error);
+  if (error.name === 'TimeoutError') return `No answer within ${TIMEOUT_MS / 1000} seconds.`;
+  if (error instanceof TypeError) return 'Could not reach the AI service. Check your connection and the address.';
+  return error instanceof SyntaxError ? UNREADABLE : error.message;
 }

@@ -23,8 +23,7 @@ class EngineTest {
         val nextChecks: List<NextCheckCase>,
         val openings: List<OpeningCase>,
         val addresses: List<AddressCase>,
-        val minutes: List<MinutesCase>,
-        val decisions: List<DecisionCase>,
+        val snoozes: List<SnoozeCase>,
         val replies: List<ReplyCase>,
     )
 
@@ -59,13 +58,7 @@ class EngineTest {
     private data class AddressCase(val address: String, val ok: Boolean)
 
     @Serializable
-    private data class MinutesCase(val text: String, val minutes: Int?)
-
-    @Serializable
-    private data class DecisionCase(
-        val name: String, val messages: List<String>, val level: Int, val passesToday: Int, val minute: Int,
-        val action: String, val minutes: Int, val line: String,
-    )
+    private data class SnoozeCase(val heldSeconds: Double, val minutes: Int)
 
     @Serializable
     private data class ReplyCase(val name: String, val content: String, val level: Int, val passesToday: Int, val reply: Read?)
@@ -142,18 +135,9 @@ class EngineTest {
     }
 
     @Test
-    fun minutes() {
-        assertTrue(vectors.minutes.isNotEmpty())
-        for (v in vectors.minutes) assertEquals(v.text, v.minutes, keeper.minutesIn(v.text))
-    }
-
-    @Test
-    fun decisions() {
-        assertTrue(vectors.decisions.isNotEmpty())
-        for (v in vectors.decisions) {
-            val got = keeper.decide(v.messages, v.level, v.passesToday, v.minute)
-            assertEquals(v.name, Triple(v.action, v.minutes, v.line), Triple(got.action.name.lowercase(), got.minutes, got.line.name.lowercase()))
-        }
+    fun snoozes() {
+        assertTrue(vectors.snoozes.isNotEmpty())
+        for (v in vectors.snoozes) assertEquals("${v.heldSeconds} s", v.minutes, keeper.snoozeMinutes(v.heldSeconds))
     }
 
     @Test
@@ -164,13 +148,5 @@ class EngineTest {
             if (v.reply == null) assertThrows(v.name, IllegalArgumentException::class.java) { read() }
             else assertEquals(v.name, v.reply, read().let { Read(it.action.name.lowercase(), it.minutes, it.say) })
         }
-    }
-
-    @Test
-    fun aHoldRepeatsTheGoalAndSpentDoesNot() {
-        val config = KeeperConfig(level = 3, goals = " Finish the thesis. ")
-        fun say(used: Int) = keeper.answerOffline(config, listOf(Turn(true, "bored")), Ask("Reddit", "", used, 900, "")).say
-        assertTrue("Finish the thesis." in say(0))
-        assertTrue("thesis" !in say(4))
     }
 }

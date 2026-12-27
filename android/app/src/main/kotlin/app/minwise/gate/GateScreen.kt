@@ -1,6 +1,10 @@
 package app.minwise.gate
 
+import android.os.SystemClock
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -13,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -30,25 +35,32 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.minwise.data.AppData
-import app.minwise.data.EventKind
 import app.minwise.data.Gatekeeper
 import app.minwise.data.Store
-import app.minwise.data.countToday
+import app.minwise.data.aiPassesToday
 import app.minwise.data.countdown
 import app.minwise.data.moment
 import app.minwise.data.nextCheckFor
@@ -63,6 +75,7 @@ import app.minwise.engine.MIN
 import app.minwise.engine.Verdict
 import app.minwise.engine.Why
 import app.minwise.engine.phaseAt
+import app.minwise.engine.usesAi
 import app.minwise.kit.AppIcon
 import app.minwise.kit.Case
 import app.minwise.kit.Divide
@@ -82,6 +95,7 @@ import app.minwise.kit.VoiceCase
 import app.minwise.kit.rememberAppName
 import app.minwise.kit.rememberNow
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 fun GateScreen(model: GateModel, onOpen: () -> Unit, onNotNow: () -> Unit, onFocus: () -> Unit) {
@@ -116,6 +130,10 @@ fun GateScreen(model: GateModel, onOpen: () -> Unit, onNotNow: () -> Unit, onFoc
             when {
                 verdict.close == Close.NONE -> Open(name, onOpen)
                 verdict.why == Why.SESSION -> InSession(data, onFocus)
+                !data.keeper.usesAi -> Snooze { minutes ->
+                    model.snooze(minutes)
+                    onOpen()
+                }
                 holdUntil != null -> Held(model, holdUntil, now)
                 else -> Talk(model, data, name) {
                     model.takePass()
@@ -200,6 +218,12 @@ private fun ColumnScope.Talk(model: GateModel, data: AppData, name: String, onPa
         Said(gatekeeper.greeting(data.keeper, name), mine = false, last = model.turns.isEmpty())
         model.turns.forEachIndexed { i, turn -> Said(turn.text, turn.mine, last = i == model.turns.lastIndex) }
         if (model.thinking) Note("Thinking", Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        model.problem?.let {
+            Column(Modifier.fillMaxWidth().clip(Mw.panel).background(c.stopGround).padding(12.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
+                Text("$it Nothing opens without an answer.", style = Type.body, color = c.text)
+                LineButton("Try again", model::ask, Modifier.padding(top = 8.dp))
+            }
+        }
         if (offer != null && !model.thinking) {
             Column(Modifier.fillMaxWidth().clip(Mw.panel).background(c.case).padding(12.dp)) {
                 if (offer > 1) TapePull(model.chosen, { model.chosen = it }, 1..offer, "Length of the pass", tag = "up to $offer", onFace = true, compact = true)
@@ -221,8 +245,65 @@ private fun ColumnScope.Talk(model: GateModel, data: AppData, name: String, onPa
         trailing = { TapIcon(Icons.Send, "Send", send, enabled = text.isNotBlank() && !model.thinking) },
     )
     val caps = gatekeeper.level(data.keeper.level)
-    val used = data.countToday(EventKind.PASS, System.currentTimeMillis())
+    val used = data.aiPassesToday(System.currentTimeMillis())
     Note("$used of ${caps.passesPerDay} passes used today", Modifier.padding(vertical = 4.dp))
+}
+
+/** Opens without a reason, for as long as the button was held. */
+@Composable
+private fun ColumnScope.Snooze(onOpen: (Int) -> Unit) {
+    val c = Mw.colors
+    val line = remember { Gatekeeper.lines.random() }
+    var heldMs by remember { mutableStateOf<Long?>(null) }
+    val open by rememberUpdatedState(onOpen)
+    val minutes = heldMs?.let { Gatekeeper.keeper.snoozeMinutes(it / 1000.0) }
+    val scope = rememberCoroutineScope()
+    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 24.dp), Arrangement.Center) {
+        Text(line, style = Type.head, color = c.text)
+    }
+    Box(
+        Modifier.fillMaxWidth().clip(Mw.control).background(c.tape).heightIn(min = 56.dp)
+            .drawBehind { drawRect(c.onTape.copy(alpha = .16f), size = Size(size.width * ((heldMs ?: 0) / 5000f).coerceAtMost(1f), size.height)) }
+            .semantics {
+                role = Role.Button
+                // A screen reader cannot hold, so it gets the shortest pass.
+                onClick("Open for 1 min") {
+                    open(1)
+                    true
+                }
+            }
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown().consume()
+                    val start = SystemClock.uptimeMillis()
+                    val clock = scope.launch {
+                        while (true) {
+                            heldMs = SystemClock.uptimeMillis() - start
+                            delay(100)
+                        }
+                    }
+                    try {
+                        waitForUpOrCancellation()
+                        val earned = Gatekeeper.keeper.snoozeMinutes((SystemClock.uptimeMillis() - start) / 1000.0)
+                        if (earned > 0) open(earned)
+                    } finally {
+                        clock.cancel()
+                        heldMs = null
+                    }
+                }
+            },
+        Alignment.Center,
+    ) {
+        Text(
+            when (minutes) {
+                null -> "Hold to open"
+                0 -> "Keep holding"
+                else -> "Let go to open for ${span(minutes)}"
+            },
+            style = Type.strong, color = c.onTape,
+        )
+    }
+    Note("The longer you hold, the longer it opens. From 1 min to 1 h.", Modifier.padding(vertical = 8.dp))
 }
 
 @Composable

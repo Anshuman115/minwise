@@ -5,7 +5,7 @@ import {
   type Live, type Phase, type Rule, type Verdict, type Window,
 } from '../src/engine';
 import { fromBackup, toBackup } from '../src/backup';
-import { decide, minutesIn, parseReply, refusal, type Decision } from '../src/keeper';
+import { parseReply, refusal, snoozeMinutes } from '../src/keeper';
 import { everythingUnder, onlyPath } from '../src/picked';
 import { defaults } from '../src/store';
 
@@ -40,11 +40,7 @@ describe('shared vectors', () => {
     expect(opensAt(v.target, rulesOf(v.rules), v.usage as Record<string, number>, liveOf(v.state), clockOf(0), clockOf)).toBe(v.opensInMs);
   });
   for (const v of vectors.addresses) test(`address: ${v.address}`, () => expect(refusal(v.address) === null).toBe(v.ok));
-  for (const v of vectors.minutes) test(`minutes: ${v.text}`, () => expect(minutesIn(v.text)).toBe(v.minutes));
-  for (const v of vectors.decisions) test(`decision: ${v.name}`, () => {
-    const { action, minutes, line } = decide(v.messages, v.level, v.passesToday, v.minute);
-    expect({ action, minutes, line }).toEqual({ action: v.action, minutes: v.minutes, line: v.line } as Omit<Decision, 'asked'>);
-  });
+  for (const v of vectors.snoozes) test(`snooze: ${v.heldSeconds} s`, () => expect(snoozeMinutes(v.heldSeconds)).toBe(v.minutes));
   for (const v of vectors.replies) test(`reply: ${v.name}`, () => {
     const read = () => parseReply(v.content, { ...defaults().keeper, level: v.level }, v.passesToday);
     if (v.reply) expect(read()).toMatchObject(v.reply);

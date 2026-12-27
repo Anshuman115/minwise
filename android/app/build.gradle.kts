@@ -23,8 +23,8 @@ android {
         applicationId = "app.minwise"
         minSdk = 28
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
     }
 
     signingConfigs {
@@ -108,7 +108,7 @@ androidComponents.onVariants { variant ->
         prefix = "instrument_"
     }
     val keeper = tasks.register<CopyShared>("copyKeeper$name") {
-        source.from(shared.file("keeper.json"))
+        source.from(shared.file("keeper.json"), shared.file("lines.json"))
         into = ""
         prefix = ""
     }

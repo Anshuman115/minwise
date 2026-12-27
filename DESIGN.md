@@ -11,9 +11,9 @@ Minwise puts a deliberate step between an impulse and a feed. It closes feeds, n
 | Feed | A stream that keeps offering more: home, explore, trending, reels, shorts. |
 | Closed feeds | Only the feeds of a target are covered. Everything you open on purpose still works. |
 | Closed app or site | The whole target is covered. |
-| Check in | A short chat with the Gatekeeper about opening a closed target. |
-| Pass | Minutes the Gatekeeper allows. You pull out as many as you need, up to the length offered. |
-| Hold | The Gatekeeper says not now. You can ask again when the hold ends. |
+| Check in | Asking for a closed target to open: a short chat when an AI is connected, a long press when none is. |
+| Pass | 1 to 60 minutes. The AI offers a length and you pull out as many as you need, or you earn them by holding the button. |
+| Hold | The AI says not now. You can ask again when the hold ends. |
 | Session | Focus time you start yourself. Its targets are closed entirely, and a Pass does not open them. |
 | Emergency pass | Opens everything, ends any session, no conversation. 30 min to 24 h. |
 

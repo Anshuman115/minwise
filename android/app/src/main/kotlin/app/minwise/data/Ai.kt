@@ -21,27 +21,15 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
-/** The optional connection to an AI service that speaks the OpenAI chat format. */
+/** The connection to an AI service that speaks the OpenAI chat format. */
 object AiClient {
     private const val TIMEOUT_MS = 20_000
 
     /** A failure whose message is written for the user. */
     class Refused(message: String) : IOException(message)
 
-    suspend fun answer(keeper: KeeperConfig, turns: List<Turn>, ask: Ask): Reply {
-        fun offline() = Gatekeeper.keeper.answerOffline(keeper, turns, ask)
-        if (!keeper.aiOn || keeper.ai.url.isBlank()) return offline()
-        return try {
-            answerOnline(keeper, turns, ask)
-        } catch (_: IOException) {
-            offline()
-        } catch (_: IllegalArgumentException) {
-            offline()
-        }
-    }
-
     /** One real check in with the model. Throws [IOException] or [IllegalArgumentException] with a reason. */
-    suspend fun answerOnline(keeper: KeeperConfig, turns: List<Turn>, ask: Ask): Reply {
+    suspend fun answer(keeper: KeeperConfig, turns: List<Turn>, ask: Ask): Reply {
         val gatekeeper = Gatekeeper.keeper
         gatekeeper.refusal(keeper.ai.url)?.let { throw Refused(it) }
         val body = buildJsonObject {
@@ -62,6 +50,13 @@ object AiClient {
         val text = withTimeoutOrNull(TIMEOUT_MS.toLong()) { runInterruptible(Dispatchers.IO) { post(keeper, body) } }
             ?: throw Refused("No answer within ${TIMEOUT_MS / 1000} seconds. Check the address.")
         return gatekeeper.parseReply(contentOf(text), keeper, ask.passesToday)
+    }
+
+    /** Why there is no answer, in words for the user. */
+    fun failure(e: Exception): String = when (e) {
+        is Refused -> e.message.orEmpty()
+        is IOException -> "Could not reach the AI service. Check your connection and the address."
+        else -> Keeper.UNREADABLE
     }
 
     private fun post(keeper: KeeperConfig, body: String): String {

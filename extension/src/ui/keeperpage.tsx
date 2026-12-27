@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { answerOnline, fill, levelOf, levels, personaOf, personas, refusal, type KeeperConfig } from '../keeper';
+import { answerOnline, failure, fill, levelOf, levels, personaOf, personas, refusal, usesAi, type KeeperConfig } from '../keeper';
 import { readKey, writeKey } from '../secret';
 import { change, defaults } from '../store';
 import { span } from '../words';
@@ -32,18 +32,18 @@ function Ai() {
       edit({ aiOn: true, ai });
       setState({ ok: reply.say });
     } catch (error) {
-      setState({ bad: `${error instanceof Error ? error.message : String(error)} The built-in answers stay in use.` });
+      setState({ bad: failure(error) });
     }
   };
   return (
     <section class="ruled stack">
-      <div class="row"><h2 class="grow">Use an AI model</h2>
-        {keeper.ai.url && <Switch label="Use an AI model" on={keeper.aiOn} set={aiOn => edit({ aiOn })} />}</div>
-      <p class="muted">{keeper.name} answers without the internet by default. Connect any service with an OpenAI style address, or a model on this computer, for a real conversation. It can never give more time than the strictness above allows. Each check in then sends what you write, the site's name, the time, your passes today, your goals and what it remembers to that service. Nothing else leaves this computer.</p>
+      <div class="row"><h2 class="grow">Let an AI decide</h2>
+        {keeper.ai.url && <Switch label="Let an AI decide" on={keeper.aiOn} set={aiOn => edit({ aiOn })} />}</div>
+      <p class="muted">{usesAi(keeper) ? `${keeper.name} asks what you need, and only its answer opens a feed.` : 'Off: you hold a button to open a feed, for 1 min to 1 h.'} Connect any service with an OpenAI style address, or a model on this computer. Each check in sends what you write, the site's name, the time, your passes today, your goals and what it remembers to that service. Nothing else leaves this computer.</p>
       <form class="stack" onSubmit={connect}>
-        <label class="field"><span>Address</span><input type="url" required value={url} placeholder="http://localhost:11434/v1" onInput={e => setUrl(e.currentTarget.value)} /></label>
+        <label class="field"><span>Address</span><input type="url" required value={url} placeholder="https://api.example.com/v1" onInput={e => setUrl(e.currentTarget.value)} /></label>
         <div class="cols">
-          <label class="field"><span>Model</span><input type="text" required value={model} placeholder="llama3.2" onInput={e => setModel(e.currentTarget.value)} /></label>
+          <label class="field"><span>Model</span><input type="text" required value={model} placeholder="deepseek-v4.1-flash" onInput={e => setModel(e.currentTarget.value)} /></label>
           <label class="field"><span>Key</span><input type="password" autoComplete="off" value={key} placeholder="Leave empty if not needed" onInput={e => setKey(e.currentTarget.value)} /></label>
         </div>
         <div><button class="btn" disabled={state.busy}>{state.busy ? 'Asking the model' : 'Test and connect'}</button></div>
@@ -77,7 +77,7 @@ export function KeeperPage() {
         </div>
       </section>
       <section class="lock-bench">
-        <div class="tight"><h2>How strict</h2><p class="muted">Up to {span(level.maxPass)} at a time, {level.passesPerDay === 1 ? 'one pass' : `${level.passesPerDay} passes`} a day. A no lasts {span(level.holdMin)}.</p></div>
+        <div class="tight"><h2>How strict</h2><p class="muted">For the AI. {level.passesPerDay === 1 ? 'One pass' : `${level.passesPerDay} passes`} a day, up to 1 h each. A no lasts {span(level.holdMin)}.</p></div>
         <div class="levels" role="radiogroup" aria-label="How strict">
           {levels.map(l => (
             <label key={l.level}><input type="radio" name="level" checked={l.level === keeper.level} onChange={() => edit({ level: l.level })} /><i aria-hidden="true" /><strong>{l.name}</strong><span class="muted small">{l.says}</span></label>
@@ -85,7 +85,7 @@ export function KeeperPage() {
         </div>
       </section>
       <label class="field"><span>Its name</span><input type="text" maxLength={24} value={keeper.name} onChange={e => edit({ name: e.currentTarget.value.trim() || defaults().keeper.name })} /></label>
-      <label class="field"><span>What are you trying to do?</span><small>It brings this up when it says no.</small>
+      <label class="field"><span>What are you trying to do?</span><small>The AI reads this when it decides.</small>
         <textarea maxLength={400} value={keeper.goals} placeholder="Finish the thesis draft before March" onChange={e => edit({ goals: e.currentTarget.value.trim() })} /></label>
       {keeper.memory.length > 0 && (
         <section class="ruled stack"><h2>What it remembers</h2>

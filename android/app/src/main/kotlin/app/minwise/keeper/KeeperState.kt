@@ -33,15 +33,13 @@ fun KeeperConfig.isUnencrypted(): Boolean = ai.url.trim().startsWith("http://", 
 
 /** One real check in with the connected model, so a good result means the Gate will work. Says what came of it. */
 suspend fun testAi(keeper: KeeperConfig): String = try {
-    val reply = AiClient.answerOnline(
-        keeper, listOf(Turn(mine = true, text = "I need to reply to a message, 5 minutes.")),
-        Ask("Instagram", "this is a test of the connection", 0, 720, "Monday 12:00"),
+    val reply = AiClient.answer(
+        keeper, listOf(Turn(mine = true, text = "I need to tell Sam when dinner is, 5 minutes.")),
+        Ask("Instagram", "this is a test of the connection", 0, "Monday 12:00"),
     )
     "Connected. It said: \"${reply.say}\""
-} catch (e: AiClient.Refused) {
-    e.message.orEmpty()
-} catch (_: IOException) {
-    "Could not reach this address. Check it and your connection."
-} catch (_: IllegalArgumentException) {
-    "The answer was not in the form Minwise needs. Check the address and the model."
+} catch (e: IOException) {
+    AiClient.failure(e)
+} catch (e: IllegalArgumentException) {
+    AiClient.failure(e)
 }

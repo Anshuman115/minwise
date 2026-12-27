@@ -5,7 +5,7 @@
   <a href="https://github.com/Anshuman115/minwise/releases/latest"><b>Download the APK or the extension</b></a>
 </p>
 
-A post someone sent you, a search you typed and a direct message stay open. The home feed, Reels and Shorts close, all the time or in the hours you set. When you want in, you say what you need and get a few minutes.
+A post someone sent you, a search you typed and a direct message stay open. The home feed, Reels and Shorts close, all the time or in the hours you set. When you want in, an AI you connect asks what for and decides. Without one, you hold a button.
 
 ![Today in the Chrome extension: 52 minutes used, drawn as a tape measure](docs/chrome-today.webp)
 
@@ -14,7 +14,8 @@ A post someone sent you, a search you typed and a direct message stay open. The 
 ## What it does
 
 - **Rules.** Close only the feeds or the whole thing: always, during set hours, or except during set hours. Add a daily limit that several apps or sites share.
-- **Check in.** Say what you need. The Gatekeeper gives a pass, which you pull out as tape, or a hold with a countdown. It has eight voices and five levels of strictness, and works without the internet.
+- **Check in with an AI.** Say what you need. The AI you connect gives a pass of 1 minute to 1 hour, a hold with a countdown, or a question. Filler such as "hmm" gets nothing. Eight voices, five levels of strictness.
+- **Check in without an AI.** The feed is replaced by a line to think about. Hold the button to open it: 5 seconds for 1 minute, longer for more, up to 1 hour.
 - **Focus.** One round or many, with breaks. The tape winds back as time runs out.
 - **Emergency pass.** 30 minutes to 24 hours, no arguing.
 
@@ -53,7 +54,7 @@ SHA-256 c5b55a7b22302c62884bbf20c6f1e9dc4eee3c0c3a0001422eee669572d809d8
 | Chrome | YouTube, Instagram, X, Reddit, Facebook, LinkedIn, TikTok, Gmail, Hacker News, and any part of any site you point at | Any site |
 | Android | YouTube, Instagram, X, Reddit | Any app |
 
-Apps and sites change often. Tested on the real thing so far: YouTube on Android, YouTube and Hacker News in Chrome. The other feed rules are written but not yet confirmed by hand. If a feed gets through, please [open an issue](https://github.com/Anshuman115/minwise/issues).
+Apps and sites change often. If a feed gets through, please [open an issue](https://github.com/Anshuman115/minwise/issues).
 
 ## Privacy
 
@@ -64,9 +65,11 @@ Apps and sites change often. Tested on the real thing so far: YouTube on Android
 
 To report a security problem, use [private vulnerability reporting](https://github.com/Anshuman115/minwise/security/advisories/new) instead of a public issue.
 
-## Use an AI model for the Gatekeeper
+## Connect an AI
 
-Optional. In Gatekeeper, enter an OpenAI style address, a model and a key if the service needs one. A model on your own computer works too, for example Ollama at `http://localhost:11434/v1`. Ollama has to allow the extension first: start it with `OLLAMA_ORIGINS="chrome-extension://*"`. The model can talk and suggest, but the limits you set always win. If it does not answer, the built-in Gatekeeper takes over.
+In Gatekeeper, enter an OpenAI style address, a model and a key if the service needs one, then test it. Any service with that kind of address works, for example a [Bifrost](https://github.com/maximhq/bifrost) gateway with its virtual key as the key. So does a model on your own computer, for example Ollama at `http://localhost:11434/v1`. Ollama has to allow the extension first: start it with `OLLAMA_ORIGINS="chrome-extension://*"`.
+
+While the AI is on, only its answer opens something. If it cannot be reached, nothing opens and you can try again. The number of passes a day comes from the strictness you set. Switch the AI off to go back to holding the button. The emergency pass always works.
 
 ## Backup
 

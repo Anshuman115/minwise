@@ -43,5 +43,6 @@ class ModelTest {
         assertEquals(Live(passes = mapOf("x" to now + 5 * MIN)), data.live)
         assertEquals(1, data.countToday(EventKind.PASS, now))
         assertEquals(0, data.countToday(EventKind.PASS, now + 2 * 24 * 60 * MIN))
+        assertEquals("time earned by holding the button is not an AI pass", 1, data.withPass("x", 5, null, now).aiPassesToday(now))
     }
 }

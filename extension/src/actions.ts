@@ -55,7 +55,8 @@ export const addUse = (site: string, seconds: number): Promise<void> => update([
   return { ...patch, days: Object.fromEntries(Object.entries({ ...days, [today.key]: today.usage }).filter(([day]) => day >= oldest)) };
 });
 
+/** Passes the AI gave today. Those earned by holding the button have no reason and do not count. */
 export const passesToday = (log: LogEntry[]): number => {
   const start = new Date().setHours(0, 0, 0, 0);
-  return log.filter(e => e.kind === 'pass' && e.at >= start).length;
+  return log.filter(e => e.kind === 'pass' && e.why && e.at >= start).length;
 };

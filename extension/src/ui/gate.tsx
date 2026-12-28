@@ -57,6 +57,7 @@ function Gate() {
   const { keeper, live, log, rules } = data.value;
   const title = site(target)?.title ?? 'This site';
   const v = statusOf(target);
+  const [chat] = useState(() => crypto.randomUUID());
   const [turns, setTurns] = useState<Turn[]>(() => [{ from: 'keeper', text: greeting(keeper, title) }]);
   const [busy, setBusy] = useState(false);
   const [text, setText] = useState('');
@@ -91,7 +92,7 @@ function Gate() {
     setOffer(null);
     let reply: Reply;
     try {
-      reply = await answerOnline(keeper, await readKey(), next, {
+      reply = await answerOnline(keeper, await readKey(), chat, next, {
         app: title, because: reason(v, rules, title), passesToday: passesToday(log), at: new Date(),
       });
     } catch (error) {

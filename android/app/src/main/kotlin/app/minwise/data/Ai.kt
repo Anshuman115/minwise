@@ -28,8 +28,11 @@ object AiClient {
     /** A failure whose message is written for the user. */
     class Refused(message: String) : IOException(message)
 
-    /** One answer from the model. Throws [IOException] or [IllegalArgumentException] with a reason. */
-    suspend fun answer(keeper: KeeperConfig, turns: List<Turn>, ask: Ask): Reply {
+    /**
+     * One answer from the model. [chat] is a random ID, the same for every message of one conversation. Some services
+     * refuse a request without it. Throws [IOException] or [IllegalArgumentException] with a reason.
+     */
+    suspend fun answer(keeper: KeeperConfig, chat: String, turns: List<Turn>, ask: Ask): Reply {
         val gatekeeper = Gatekeeper.keeper
         gatekeeper.refusal(keeper.ai.url)?.let { throw Refused(it) }
         val body = buildJsonObject {
@@ -47,7 +50,7 @@ object AiClient {
                 }
             }
         }.toString()
-        val text = withTimeoutOrNull(TIMEOUT_MS.toLong()) { runInterruptible(Dispatchers.IO) { post(keeper, body) } }
+        val text = withTimeoutOrNull(TIMEOUT_MS.toLong()) { runInterruptible(Dispatchers.IO) { post(keeper, chat, body) } }
             ?: throw Refused("No answer within ${TIMEOUT_MS / 1000} seconds. Check the address.")
         return gatekeeper.parseReply(contentOf(text))
     }
@@ -59,7 +62,7 @@ object AiClient {
         else -> Keeper.UNREADABLE
     }
 
-    private fun post(keeper: KeeperConfig, body: String): String {
+    private fun post(keeper: KeeperConfig, chat: String, body: String): String {
         val connection = URL("${keeper.ai.url.trim().trimEnd('/')}/chat/completions").openConnection() as HttpURLConnection
         try {
             connection.requestMethod = "POST"
@@ -69,6 +72,7 @@ object AiClient {
             // A redirect could carry the key to another server.
             connection.instanceFollowRedirects = false
             connection.setRequestProperty("content-type", "application/json")
+            connection.setRequestProperty("x-session-id", chat)
             if (keeper.ai.key.isNotBlank()) connection.setRequestProperty("authorization", "Bearer ${keeper.ai.key.trim()}")
             connection.outputStream.use { it.write(body.encodeToByteArray()) }
             val code = connection.responseCode

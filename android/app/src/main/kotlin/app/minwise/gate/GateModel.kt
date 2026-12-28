@@ -25,6 +25,7 @@ import java.io.IOException
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import java.util.UUID
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -46,11 +47,13 @@ class GateModel(private val app: Application) : AndroidViewModel(app) {
     var chosen by mutableIntStateOf(1)
 
     private var asking: Job? = null
+    private var chat = ""
 
     fun open(id: String) {
         if (id == target) return
         target = id
         asking?.cancel()
+        chat = UUID.randomUUID().toString()
         turns.clear()
         thinking = false
         offer = null
@@ -80,7 +83,7 @@ class GateModel(private val app: Application) : AndroidViewModel(app) {
         )
         asking = viewModelScope.launch {
             val reply = try {
-                AiClient.answer(data.keeper, turns.toList(), ask)
+                AiClient.answer(data.keeper, chat, turns.toList(), ask)
             } catch (e: IOException) {
                 return@launch fail(e)
             } catch (e: IllegalArgumentException) {

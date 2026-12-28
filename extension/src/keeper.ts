@@ -72,7 +72,8 @@ export function refusal(address: string): string | null {
   return null;
 }
 
-export async function answerOnline(keeper: KeeperConfig, key: string, turns: Turn[], ask: Ask): Promise<Reply> {
+/** One answer from the model. `chat` is a random ID, the same for every message of one conversation. Some services refuse a request without it. */
+export async function answerOnline(keeper: KeeperConfig, key: string, chat: string, turns: Turn[], ask: Ask): Promise<Reply> {
   const refused = refusal(keeper.ai.url);
   if (refused) throw new Error(refused);
   const persona = personaOf(keeper.persona);
@@ -87,7 +88,7 @@ export async function answerOnline(keeper: KeeperConfig, key: string, turns: Tur
     method: 'POST',
     // A redirect could carry the conversation to another server.
     redirect: 'error',
-    headers: { 'content-type': 'application/json', ...(key && { authorization: `Bearer ${key}` }) },
+    headers: { 'content-type': 'application/json', 'x-session-id': chat, ...(key && { authorization: `Bearer ${key}` }) },
     body: JSON.stringify({
       model: keeper.ai.model,
       messages: [

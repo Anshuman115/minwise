@@ -27,7 +27,7 @@ function Ai() {
     setState({ busy: true });
     const ai = { url: url.trim(), model: model.trim() };
     try {
-      const reply = await answerOnline({ ...keeper, ai }, key.trim(), [{ from: 'you', text: 'I need 5 minutes to reply to a message from work.' }], {
+      const reply = await answerOnline({ ...keeper, ai }, key.trim(), crypto.randomUUID(), [{ from: 'you', text: 'I need 5 minutes to reply to a message from work.' }], {
         app: 'YouTube', because: 'YouTube feeds are closed right now.', passesToday: 0, at: new Date(),
       });
       await writeKey(key.trim());
@@ -44,7 +44,7 @@ function Ai() {
           <p class="muted">{usesAi(keeper) ? `${keeper.name} asks what you need, and only its answer opens a feed.` : 'Off. You hold a button to open a feed, for 1 min to 1 h.'}</p></div>
         {keeper.ai.url && <Switch label="Let an AI decide" on={keeper.aiOn} set={aiOn => edit({ aiOn })} />}
       </div>
-      <p class="muted">Connect any service with an OpenAI style address, or a model on this computer. Each time you ask, Minwise sends what you write, the site's name, the time, your passes today, your goals and what it remembers to that service. Nothing else leaves this computer.</p>
+      <p class="muted">Connect any service with an OpenAI style address, or a model on this computer. Each time you ask, Minwise sends what you write, the site's name, the time, your passes today, your goals, what it remembers and a random ID for the chat to that service. Nothing else leaves this computer.</p>
       <form class="stack" onSubmit={connect}>
         <label class="field"><span>Address</span><input type="url" required value={url} placeholder="https://api.example.com/v1" onInput={e => setUrl(e.currentTarget.value)} /></label>
         <div class="cols">

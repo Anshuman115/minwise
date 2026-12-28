@@ -8,6 +8,7 @@ import app.minwise.engine.NOTE_LENGTH
 import app.minwise.engine.Turn
 import app.minwise.engine.withNote
 import java.io.IOException
+import java.util.UUID
 
 object KeeperEdits {
     fun change(next: (KeeperConfig) -> KeeperConfig) = Store.update { it.copy(keeper = next(it.keeper)) }
@@ -36,7 +37,7 @@ data class Tested(val ok: Boolean, val said: String)
 /** One real question to the connected model, so a good result means the Gate will work. */
 suspend fun testAi(keeper: KeeperConfig): Tested = try {
     val reply = AiClient.answer(
-        keeper, listOf(Turn(mine = true, text = "I need to tell Sam when dinner is, 5 minutes.")),
+        keeper, UUID.randomUUID().toString(), listOf(Turn(mine = true, text = "I need to tell Sam when dinner is, 5 minutes.")),
         Ask("Instagram", "this is a test of the connection", 0, "Monday 12:00"),
     )
     Tested(true, "It answered: \"${reply.say}\"")

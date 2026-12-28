@@ -310,7 +310,7 @@ private fun AiSection(k: KeeperConfig) {
     }
     if (!k.aiOn) return
     Note(
-        "Each time you ask, Minwise sends what you write, the app's name, the time, your passes today, your goals and your notes to the address below. " +
+        "Each time you ask, Minwise sends what you write, the app's name, the time, your passes today, your goals, your notes and a random ID for the chat to the address below. " +
             "Nothing else leaves the phone. Without an answer, nothing opens.",
         Modifier.padding(vertical = 16.dp),
     )

@@ -59,7 +59,7 @@ Apps and sites change often. If a feed gets through, please [open an issue](http
 
 - No account, no server, no analytics. Rules and history stay on your device.
 - On Android, the accessibility service sees which app is in front and finds feeds by the names of the parts on screen. It does not keep what is on the screen, what you type or your passwords.
-- Nothing goes over the network unless you connect an AI model. Then each time you ask, Minwise sends what you write, the name of the app or site, the time, your passes today, your goals and the Gatekeeper's notes to the address you entered.
+- Nothing goes over the network unless you connect an AI model. Then each time you ask, Minwise sends what you write, the name of the app or site, the time, your passes today, your goals, the Gatekeeper's notes and a random ID for the chat to the address you entered.
 - The AI key stays out of backups, and an imported backup cannot change where it is sent. Plain `http://` is refused outside your own network.
 
 To report a security problem, use [private vulnerability reporting](https://github.com/Anshuman115/minwise/security/advisories/new) instead of a public issue.
@@ -98,8 +98,8 @@ Without `android/key.properties` the release build is signed with your debug key
 To publish a release, raise `versionName` and `versionCode` in `android/app/build.gradle.kts` and `version` in `extension/package.json`, commit to `main`, then push a tag with the same version:
 
 ```sh
-git tag v1.2.0
-git push origin v1.2.0
+git tag v1.2.1
+git push origin v1.2.1
 ```
 
 GitHub Actions tests and builds both, signs the APK with the key in the repository secrets, and publishes them.

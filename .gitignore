@@ -1,6 +1,8 @@
 .DS_Store
 node_modules/
 extension/dist/
+site/dist/
+.wrangler/
 android/.gradle/
 android/.kotlin/
 android/**/build/

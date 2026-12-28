@@ -1,0 +1,6 @@
+{
+  "name": "minwise",
+  "compatibility_date": "2026-12-28",
+  "assets": { "directory": "./dist" },
+  "routes": [{ "pattern": "minwise.anshuman115.in", "custom_domain": true }]
+}

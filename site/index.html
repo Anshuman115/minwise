@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#eeece4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#191a18" media="(prefers-color-scheme: dark)">
+<title>Minwise: keep the app, lose the feed</title>
+<meta name="description" content="Minwise closes the feeds in Instagram, YouTube, Reddit and X. Messages, searches and what friends send you stay open. Free and open source, for Android and Chrome.">
+<link rel="canonical" href="https://minwise.anshuman115.in/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://minwise.anshuman115.in/">
+<meta property="og:title" content="Keep the app. Lose the feed.">
+<meta property="og:description" content="Minwise closes the feeds and leaves the rest open. Free and open source, for Android and Chrome.">
+<meta property="og:image" content="https://minwise.anshuman115.in/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="page.js"></script>
+</head>
+<body>
+<a class="skip btn main" href="#main">Skip to content</a>
+
+<header class="top">
+  <a class="brand" href="/"><img src="icon.svg" width="28" height="28" alt="">Minwise</a>
+  <nav aria-label="Main">
+    <a href="#open">How it works</a>
+    <a href="#privacy">Privacy</a>
+    <a href="https://github.com/Anshuman115/minwise">Source code</a>
+    <a class="btn main" href="#install">Install</a>
+  </nav>
+</header>
+
+<main id="main">
+  <section class="hero">
+    <h1><span>Keep the app.</span> <span>Lose the feed.</span></h1>
+    <div class="under">
+      <p class="lead">Minwise closes the endless part of Instagram, YouTube, Reddit and X. Your messages, your searches and the Reel a friend sent stay open.</p>
+      <div class="get">
+        <a class="btn main" href="https://github.com/Anshuman115/minwise/releases/download/v{{version}}/Minwise-{{version}}.apk">Download for Android</a>
+        <a class="btn" href="https://github.com/Anshuman115/minwise/releases/download/v{{version}}/Minwise-chrome-{{version}}.zip">Download for Chrome</a>
+        <p class="muted small">Free and open source. No account, no ads.</p>
+      </div>
+    </div>
+    <div class="pulled">
+      <div class="steel" aria-hidden="true">
+        <div class="marks"><b>15</b><b>30</b><b>45</b><b>60</b><b>75</b><b>90</b><b>105</b><b>120</b><b>135</b><b>150</b><b>165</b><b>180</b><b>195</b><b>210</b><b>225</b><b>240</b><b>255</b><b>270</b><b>285</b><b>300</b></div>
+        <i class="hook"></i>
+      </div>
+      <div class="phones">
+        <div class="phone"><div class="screen" style="--x:0"><img src="android-dark.webp" width="1992" height="1069" alt="Today in Minwise on Android: 21 minutes used, 1 hour 9 minutes left, and a list of what is closed now."></div></div>
+        <div class="phone"><div class="screen" style="--x:504"><img src="android-light.webp" width="1992" height="1069" alt="YouTube with its home feed closed until 11 PM. The search, the tabs and subscriptions are still there."></div></div>
+        <div class="phone"><div class="screen" style="--x:1008"><img src="android-light.webp" width="1992" height="1069" alt="A chat with the Gatekeeper. “Just checking” gets a no. Replying to Sam about dinner gets 10 minutes."></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="open">
+    <div class="title">
+      <h2>What you came for stays open</h2>
+      <p>Swipe past the Reel a friend sent and you are back in your chat, not forty Reels later.</p>
+    </div>
+    <div class="register4">
+      <div><h3>Instagram</h3>
+        <ul><li>Messages</li><li>Reels friends send you</li><li>Posts you open</li></ul>
+        <ul class="shut" aria-label="Closed"><li>Home feed</li><li>Reels</li><li>Explore</li></ul></div>
+      <div><h3>YouTube</h3>
+        <ul><li>Search</li><li>Videos you pick</li><li>Channels</li></ul>
+        <ul class="shut" aria-label="Closed"><li>Home feed</li><li>Shorts</li></ul></div>
+      <div><h3>Reddit</h3>
+        <ul><li>Search</li><li>Posts you open</li><li>Comments</li></ul>
+        <ul class="shut" aria-label="Closed"><li>Home feed</li><li>Subreddit feeds</li></ul></div>
+      <div><h3>X</h3>
+        <ul><li>Messages</li><li>Search</li><li>Posts you open</li></ul>
+        <ul class="shut" aria-label="Closed"><li>Home timelines</li><li>Trending</li><li>Lists</li></ul></div>
+    </div>
+    <p class="muted note">In Chrome it also knows Facebook, LinkedIn, TikTok, Gmail and Hacker News, and on any other site you can click the part you want gone. Any app or site can close entirely too.</p>
+  </section>
+
+  <section class="band">
+    <div class="title">
+      <h2>Want in? Say what for</h2>
+      <p>Connect an AI and it decides. A clear reason gets 1 minute to 1 hour. You can argue with a no.</p>
+    </div>
+    <div class="bento">
+      <div id="ask" class="panel graphite request"></div>
+      <div class="panel press">
+        <h3>No AI? Hold the button</h3>
+        <p class="muted">Five seconds opens a feed for one minute. Hold longer for more, up to an hour.</p>
+        <div id="hold"></div>
+      </div>
+      <div class="panel graphite strict">
+        <h3>You set how strict it is</h3>
+        <p class="muted">Three noes within 10 minutes pause the chat for 1 to 5 minutes. There is no daily number of passes.</p>
+        <div class="screen" style="--x:1532;--y:252;--w:440;--h:96"><img src="android-dark.webp" width="1992" height="1069" loading="lazy" alt="The strictness lever with five positions: Easy, Open, Fair, Firm and Strict. It stands on Fair."></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="title">
+      <h2>Set the hours once</h2>
+      <p>Close feeds always, during set hours, or except during them. Then forget about it.</p>
+    </div>
+    <div class="three">
+      <figure>
+        <div class="shot"><div class="screen" style="--x:1512;--y:527;--w:480;--h:372"><img src="android-light.webp" width="1992" height="1069" loading="lazy" alt="A rule that closes feeds from 9 to 11 in the morning, on a 24 hour scale with the days below it."></div></div>
+        <figcaption><h3>Hours</h3><p class="muted">Drag them on a ruler or type the exact time. Pick the days.</p></figcaption>
+      </figure>
+      <figure>
+        <div class="shot"><div id="week"></div></div>
+        <figcaption><h3>Daily limit</h3><p class="muted">Leave feeds open until the time is used up. Several apps can share one limit.</p></figcaption>
+      </figure>
+      <figure>
+        <div class="shot"><div class="screen" style="--x:1008;--y:247;--w:480;--h:372"><img src="android-dark.webp" width="1992" height="1069" loading="lazy" alt="Focus set to 25 minutes on the tape measure, with one round and three apps."></div></div>
+        <figcaption><h3>Focus</h3><p class="muted">One round or many, with breaks. Nothing you chose opens until it ends.</p></figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="title">
+      <h2>The same rules in Chrome</h2>
+      <p>See where the day went, site by site. The extension runs only on the sites you choose.</p>
+    </div>
+    <figure class="wide"><img src="chrome-today.webp" width="2240" height="1490" loading="lazy" decoding="async" alt="Today in the Chrome extension: 52 minutes used, drawn as a tape measure, then the time for each site and the last seven days."></figure>
+    <p class="muted small note">All screens show sample data.</p>
+  </section>
+
+  <section class="band" id="privacy">
+    <div class="title">
+      <h2>Private by default</h2>
+      <p>No account, no server, no analytics. <a href="https://github.com/Anshuman115/minwise">Read the source code</a>.</p>
+    </div>
+    <div class="three facts3">
+      <div><h3>On your device</h3><p class="muted">Rules and history are kept on your phone or in your browser. You can export them.</p></div>
+      <div><h3>On Android</h3><p class="muted">The accessibility service sees which app is in front and finds feeds on the screen. It does not keep what is on the screen, what you type or your passwords.</p></div>
+      <div><h3>If you connect an AI</h3><p class="muted">Each time you ask, that service gets what you wrote, the app or site, the time, your passes today, your goals and the Gatekeeper’s notes.</p></div>
+    </div>
+  </section>
+
+  <section class="band" id="install">
+    <div class="title">
+      <h2>Install Minwise</h2>
+      <p>Version {{version}}. Free, with nothing to unlock.</p>
+    </div>
+    <div class="two">
+      <div class="panel steps">
+        <h3>Android 9 or newer</h3>
+        <ol>
+          <li>Download the APK and open it. Allow your browser to install apps if Android asks.</li>
+          <li>Follow the first start. It says what each permission is for.</li>
+          <li>If the accessibility switch is grey, open App info for Minwise, then the menu in the corner, and allow restricted settings.</li>
+        </ol>
+        <a class="btn main" href="https://github.com/Anshuman115/minwise/releases/download/v{{version}}/Minwise-{{version}}.apk">Download for Android</a>
+      </div>
+      <div class="panel steps">
+        <h3>Chrome 123 or newer, and browsers built on it</h3>
+        <ol>
+          <li>Download the ZIP and unpack it to a folder you will keep.</li>
+          <li>Open <code>chrome://extensions</code> and turn on Developer mode.</li>
+          <li>Choose Load unpacked and pick that folder. Then choose your sites.</li>
+        </ol>
+        <a class="btn main" href="https://github.com/Anshuman115/minwise/releases/download/v{{version}}/Minwise-chrome-{{version}}.zip">Download for Chrome</a>
+      </div>
+    </div>
+    <div class="questions">
+      <details><summary>Is it really free?</summary><p>Yes. There is no paid plan. If you connect an AI service, that service may charge you for its use.</p></details>
+      <details><summary>Which AI can I connect?</summary><p>Any service with an OpenAI style address, or a model on your own computer.</p></details>
+      <details><summary>What if the AI cannot be reached?</summary><p>Nothing opens, and you can try again. Or switch the AI off and hold the button instead.</p></details>
+    </div>
+  </section>
+</main>
+
+<footer class="end graphite">
+  <div class="title">
+    <h2>This page has an end</h2>
+    <p>This is how long you have been here. The count stays in this tab.</p>
+  </div>
+  <div id="spent" class="spent"></div>
+  <p class="links small"><span class="muted">Minwise is not connected to any of the apps or sites named here.</span><a href="https://github.com/Anshuman115/minwise">GitHub</a><a href="https://github.com/Anshuman115/minwise/releases">Releases</a><a href="https://github.com/Anshuman115/minwise/issues">Report a problem</a></p>
+</footer>
+</body>
+</html>

@@ -1,0 +1,11 @@
+{
+  "extends": "../extension/tsconfig.json",
+  "compilerOptions": {
+    "typeRoots": ["../extension/node_modules/@types"],
+    "paths": {
+      "preact": ["../extension/node_modules/preact"],
+      "preact/*": ["../extension/node_modules/preact/*"]
+    }
+  },
+  "include": ["*.ts", "*.tsx"]
+}

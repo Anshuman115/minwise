@@ -3,10 +3,12 @@ import { answerOnline, failure, fill, levelOf, levels, personaOf, personas, refu
 import { readKey, writeKey } from '../secret';
 import { change, defaults } from '../store';
 import { span } from '../words';
-import { data, Head, Icon, say, Switch } from './kit';
+import { data, Head, Icon, say, Spinner, Switch } from './kit';
 import { Case } from './tape';
 
 const edit = (patch: Partial<KeeperConfig>) => void change('keeper', k => ({ ...k, ...patch }));
+
+const intoView = (box: HTMLElement | null) => box?.scrollIntoView({ block: 'nearest' });
 
 function Ai() {
   const { keeper } = data.value;
@@ -37,19 +39,22 @@ function Ai() {
   };
   return (
     <section class="ruled stack">
-      <div class="row"><h2 class="grow">Let an AI decide</h2>
-        {keeper.ai.url && <Switch label="Let an AI decide" on={keeper.aiOn} set={aiOn => edit({ aiOn })} />}</div>
-      <p class="muted">{usesAi(keeper) ? `${keeper.name} asks what you need, and only its answer opens a feed.` : 'Off: you hold a button to open a feed, for 1 min to 1 h.'} Connect any service with an OpenAI style address, or a model on this computer. Each check in sends what you write, the site's name, the time, your passes today, your goals and what it remembers to that service. Nothing else leaves this computer.</p>
+      <div class="row">
+        <div class="grow tight"><h2>Let an AI decide</h2>
+          <p class="muted">{usesAi(keeper) ? `${keeper.name} asks what you need, and only its answer opens a feed.` : 'Off. You hold a button to open a feed, for 1 min to 1 h.'}</p></div>
+        {keeper.ai.url && <Switch label="Let an AI decide" on={keeper.aiOn} set={aiOn => edit({ aiOn })} />}
+      </div>
+      <p class="muted">Connect any service with an OpenAI style address, or a model on this computer. Each time you ask, Minwise sends what you write, the site's name, the time, your passes today, your goals and what it remembers to that service. Nothing else leaves this computer.</p>
       <form class="stack" onSubmit={connect}>
         <label class="field"><span>Address</span><input type="url" required value={url} placeholder="https://api.example.com/v1" onInput={e => setUrl(e.currentTarget.value)} /></label>
         <div class="cols">
           <label class="field"><span>Model</span><input type="text" required value={model} placeholder="deepseek-v4.1-flash" onInput={e => setModel(e.currentTarget.value)} /></label>
           <label class="field"><span>Key</span><input type="password" autoComplete="off" value={key} placeholder="Leave empty if not needed" onInput={e => setKey(e.currentTarget.value)} /></label>
         </div>
-        <div><button class="btn" disabled={state.busy}>{state.busy ? 'Asking the model' : 'Test and connect'}</button></div>
+        <div><button class="btn" disabled={state.busy}>{state.busy ? <><Spinner />Asking the model</> : 'Test and connect'}</button></div>
         <div role="status">
-          {state.ok && <p>Connected. {keeper.name} says: “{state.ok}”</p>}
-          {state.bad && <p class="stop">{state.bad}</p>}
+          {state.ok && <div class="notice row" ref={intoView}><Icon name="check" /><p><strong>Connected.</strong> It answered: “{state.ok}”</p></div>}
+          {state.bad && <div class="notice bad row" ref={intoView}><Icon name="close" /><p><strong>Not connected.</strong> {state.bad}</p></div>}
         </div>
       </form>
     </section>
@@ -77,7 +82,7 @@ export function KeeperPage() {
         </div>
       </section>
       <section class="lock-bench">
-        <div class="tight"><h2>How strict</h2><p class="muted">For the AI. {level.passesPerDay === 1 ? 'One pass' : `${level.passesPerDay} passes`} a day, up to 1 h each. A no lasts {span(level.holdMin)}.</p></div>
+        <div class="tight"><h2>How strict</h2><p class="muted">How good a reason the AI wants. You can argue with a no. Three within 10 minutes pause the chat for {span(level.pauseMin)}.</p></div>
         <div class="levels" role="radiogroup" aria-label="How strict">
           {levels.map(l => (
             <label key={l.level}><input type="radio" name="level" checked={l.level === keeper.level} onChange={() => edit({ level: l.level })} /><i aria-hidden="true" /><strong>{l.name}</strong><span class="muted small">{l.says}</span></label>

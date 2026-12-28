@@ -48,14 +48,13 @@ data class Session(
 data class Live(
     val passes: Map<String, Long> = emptyMap(),
     val holds: Map<String, Long> = emptyMap(),
-    val emergencyUntil: Long = 0,
     val session: Session? = null,
 )
 
 /** A moment: epoch milliseconds, local day of the week (0 is Sunday) and local minute of the day. */
 data class Clock(val now: Long, val day: Int, val minute: Int)
 
-enum class Why { EMERGENCY, SESSION, PASS, SCHEDULE, LIMIT }
+enum class Why { SESSION, PASS, SCHEDULE, LIMIT }
 
 data class Verdict(val close: Close, val why: Why?, val by: String?)
 
@@ -140,7 +139,6 @@ fun Rule.scheduled(day: Int, minute: Int): Boolean =
 fun Rule.usedSeconds(usage: Map<String, Int>): Int = targets.sumOf { usage[it] ?: 0 }
 
 fun verdict(target: String, rules: List<Rule>, usage: Map<String, Int>, live: Live, at: Clock): Verdict {
-    if (live.emergencyUntil > at.now) return Verdict(Close.NONE, Why.EMERGENCY, null)
     val session = live.session
     if (session != null && target in session.targets && session.phaseAt(at.now).stage == Stage.FOCUS) {
         return Verdict(Close.ALL, Why.SESSION, null)
@@ -177,7 +175,6 @@ fun nextCheckMs(target: String, rules: List<Rule>, usage: Map<String, Int>, live
     fun until(time: Long?) {
         if (time != null && time > at.now) waits += time - at.now
     }
-    until(live.emergencyUntil)
     until(live.passes[target])
     for (rule in rules) {
         val limit = rule.limitMin

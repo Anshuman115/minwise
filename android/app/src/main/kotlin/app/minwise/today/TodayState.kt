@@ -23,8 +23,6 @@ import java.time.LocalDate
 data class ClosedGroup(val apps: List<String>, val close: Close, val inSession: Boolean, val opens: Long?)
 
 data class ClosedNow(
-    /** When everything is open: the end of the emergency pass. */
-    val emergencyUntil: Long?,
     val groups: List<ClosedGroup>,
     /** Apps opened by a pass, and until when. */
     val passes: Map<String, Long>,
@@ -45,7 +43,8 @@ data class TodayState(
     val week: List<Day>,
     val comparison: String,
     val passes: Int,
-    val holds: Int,
+    /** How often the AI said no. */
+    val noes: Int,
     val daysWithinGoal: Int,
 )
 
@@ -65,20 +64,19 @@ fun AppData.today(now: Long): TodayState {
         week = week(date),
         comparison = comparison(date),
         passes = countToday(EventKind.PASS, now),
-        holds = countToday(EventKind.HOLD, now),
+        noes = countToday(EventKind.HOLD, now),
         daysWithinGoal = daysWithinGoal(date),
     )
 }
 
 private fun AppData.closedNow(now: Long): ClosedNow {
-    if (live.emergencyUntil > now) return ClosedNow(live.emergencyUntil, emptyList(), emptyMap(), null)
     val apps = targets + live.session?.targets.orEmpty()
     val verdicts = apps.associateWith { verdictFor(it, now) }
     val groups = apps.filter { verdicts.getValue(it).close != Close.NONE }
         .groupBy { ClosedGroup(emptyList(), verdicts.getValue(it).close, verdicts.getValue(it).why == Why.SESSION, opensAtFor(it, now)) }
         .map { (how, ids) -> how.copy(apps = ids) }
     val passes = live.passes.filterKeys { verdicts[it]?.why == Why.PASS }
-    return ClosedNow(null, groups, passes, if (groups.isEmpty() && passes.isEmpty()) nextClosing(now) else null)
+    return ClosedNow(groups, passes, if (groups.isEmpty() && passes.isEmpty()) nextClosing(now) else null)
 }
 
 private fun AppData.nextClosing(now: Long): Long? {

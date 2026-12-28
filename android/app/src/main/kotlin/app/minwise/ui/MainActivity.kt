@@ -52,8 +52,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -251,8 +250,8 @@ private fun Places(place: Place, onPlace: (Place) -> Unit, content: @Composable 
     if (width >= 600.dp) {
         Row(Modifier.fillMaxSize()) {
             Column(
-                Modifier.safeDrawingPadding().fillMaxHeight().width(76.dp).background(c.case).selectableGroup(),
-                verticalArrangement = Arrangement.Center,
+                Modifier.safeDrawingPadding().fillMaxHeight().width(84.dp).background(c.case).padding(6.dp).selectableGroup(),
+                verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
             ) {
                 Place.entries.forEach { destination ->
                     Destination(destination, destination == place, { onPlace(destination) }, Modifier.fillMaxWidth())
@@ -264,7 +263,9 @@ private fun Places(place: Place, onPlace: (Place) -> Unit, content: @Composable 
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f)) { body() }
             // Keep system contrast on the enamel below the chassis and move the keyboard into the bar's space.
-            if (!WindowInsets.isImeVisible) Row(Modifier.navigationBarsPadding().fillMaxWidth().background(c.case).selectableGroup()) {
+            if (!WindowInsets.isImeVisible) Row(
+                Modifier.navigationBarsPadding().fillMaxWidth().background(c.case).padding(6.dp).selectableGroup(), Arrangement.spacedBy(4.dp),
+            ) {
                 Place.entries.forEach { destination ->
                     Destination(destination, destination == place, { onPlace(destination) }, Modifier.weight(1f))
                 }
@@ -276,14 +277,10 @@ private fun Places(place: Place, onPlace: (Place) -> Unit, content: @Composable 
 @Composable
 private fun Destination(place: Place, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
     val c = Mw.colors
-    val ink = if (selected) c.faceInk else c.faceMuted
+    val ink = if (selected) c.case else c.faceMuted
     Column(
-        modifier.background(if (selected) c.caseRaised else c.case)
-            .drawBehind {
-                if (selected) drawLine(ink, Offset(12.dp.toPx(), .5f), Offset(size.width - 12.dp.toPx(), .5f), 2.dp.toPx())
-                drawLine(c.faceMuted.copy(alpha = .25f), Offset(size.width - .5f, 9.dp.toPx()), Offset(size.width - .5f, size.height - 9.dp.toPx()), 1f)
-            }
-            .selectable(selected, role = Role.Tab, onClick = onClick).heightIn(min = 56.dp).padding(vertical = 8.dp),
+        modifier.clip(Mw.control).background(if (selected) c.faceInk else c.case)
+            .selectable(selected, role = Role.Tab, onClick = onClick).heightIn(min = 52.dp).padding(vertical = 6.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

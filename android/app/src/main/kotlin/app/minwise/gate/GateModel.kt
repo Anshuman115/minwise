@@ -10,12 +10,13 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.minwise.data.AiClient
 import app.minwise.data.Apps
+import app.minwise.data.Gatekeeper
 import app.minwise.data.Store
 import app.minwise.data.aiPassesToday
 import app.minwise.data.reason
 import app.minwise.data.verdictFor
-import app.minwise.data.withHold
 import app.minwise.data.withPass
+import app.minwise.data.withRefusal
 import app.minwise.engine.Action
 import app.minwise.engine.Ask
 import app.minwise.engine.Turn
@@ -27,7 +28,7 @@ import java.util.Locale
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-/** One check in. Survives a rotation, not a departure. */
+/** One conversation at the Gate. Survives a rotation, not a departure. */
 class GateModel(private val app: Application) : AndroidViewModel(app) {
     var target by mutableStateOf("")
         private set
@@ -47,13 +48,8 @@ class GateModel(private val app: Application) : AndroidViewModel(app) {
     private var asking: Job? = null
 
     fun open(id: String) {
-        if (id != target) {
-            target = id
-            restart()
-        }
-    }
-
-    fun restart() {
+        if (id == target) return
+        target = id
         asking?.cancel()
         turns.clear()
         thinking = false
@@ -65,13 +61,13 @@ class GateModel(private val app: Application) : AndroidViewModel(app) {
         val said = text.trim()
         if (said.isEmpty() || thinking) return
         turns += Turn(mine = true, text = said)
+        problem = null
         ask()
     }
 
-    /** Sends the conversation as it stands. Also tries again after a failure. */
+    /** Sends the conversation as it stands. Also tries again after a failure, which stays in view until there is an answer. */
     fun ask() {
         thinking = true
-        problem = null
         offer = null
         val now = System.currentTimeMillis()
         val data = Store.now
@@ -91,6 +87,7 @@ class GateModel(private val app: Application) : AndroidViewModel(app) {
                 return@launch fail(e)
             }
             thinking = false
+            problem = null
             turns += Turn(mine = false, text = reply.say)
             reply.remember?.let { note -> Store.update { it.copy(keeper = it.keeper.withNote(note)) } }
             when (reply.action) {
@@ -99,7 +96,8 @@ class GateModel(private val app: Application) : AndroidViewModel(app) {
                     chosen = reply.minutes
                 }
                 Action.HOLD -> {
-                    Store.update { it.withHold(id, reply.minutes, why(), System.currentTimeMillis()) }
+                    val pauseMin = Gatekeeper.keeper.level(data.keeper.level).pauseMin
+                    Store.update { it.withRefusal(id, pauseMin, why(), System.currentTimeMillis()) }
                 }
                 Action.ASK -> Unit
             }

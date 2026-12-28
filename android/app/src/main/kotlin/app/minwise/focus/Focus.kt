@@ -75,24 +75,20 @@ import app.minwise.access.rememberAccess
 import app.minwise.data.AppData
 import app.minwise.data.EventKind
 import app.minwise.data.Preset
-import app.minwise.data.Store
 import app.minwise.data.clockAt
 import app.minwise.data.countdown
 import app.minwise.data.dateText
 import app.minwise.data.dayOf
-import app.minwise.data.moment
 import app.minwise.data.span
 import app.minwise.data.spanLeft
 import app.minwise.data.targets
 import app.minwise.data.time
-import app.minwise.data.withoutEmergency
 import app.minwise.engine.MIN
 import app.minwise.engine.Session
 import app.minwise.kit.AppIcons
 import app.minwise.kit.AppsRow
 import app.minwise.kit.Blade
 import app.minwise.kit.Divide
-import app.minwise.kit.EmergencyPass
 import app.minwise.kit.Engraving
 import app.minwise.kit.Field
 import app.minwise.kit.Heading
@@ -141,21 +137,11 @@ fun FocusScreen(data: AppData, onSettings: () -> Unit) {
             ServiceOff { context.openAccessibilitySettings() }
             Spacer(Modifier.padding(top = 24.dp))
         }
-        val emergency = data.live.emergencyUntil
-        if (emergency > now) {
-            Panel(Modifier.padding(bottom = 24.dp)) {
-                Column(Modifier.padding(16.dp)) {
-                    Text("Everything is open until ${moment(emergency, now)}", style = Type.strong, color = c.text)
-                    Note("A session closes nothing before then.")
-                    LineButton("End emergency pass", { Store.update { it.withoutEmergency() } }, Modifier.padding(top = 12.dp))
-                }
-            }
-        }
         if (data.presets.isNotEmpty()) {
             Heading("Presets", first = true)
             Panel {
                 data.presets.forEachIndexed { i, preset ->
-                    if (i > 0) Divide(0.dp)
+                    if (i > 0) Divide()
                     PresetRow(preset, onPick = { state.use(preset) }) { FocusState.deletePreset(preset.id) }
                 }
             }
@@ -165,13 +151,12 @@ fun FocusScreen(data: AppData, onSettings: () -> Unit) {
             TapePull(minutes, { state.minutes = it }, FocusState.MINUTES, "Focus time", tag = if (rounds > 1) "a round" else null, onFace = true)
         }
         Panel(Modifier.padding(top = 16.dp)) {
-            Divide(0.dp)
             Stepper("Rounds", rounds, "$rounds", FocusState.ROUNDS) { state.rounds = it }
             if (rounds > 1) {
                 Divide()
                 Stepper("Break", state.rest, "${state.rest} min", FocusState.REST) { state.rest = it }
             }
-            Divide(0.dp)
+            Divide()
             AppsRow(apps, { picking = true })
         }
         Note(
@@ -194,7 +179,6 @@ fun FocusScreen(data: AppData, onSettings: () -> Unit) {
             Heading("Last session")
             Text("${span(it.minutes)} of focus, ended ${ended(it.at, now)}.", style = Type.body, color = c.text)
         }
-        EmergencyPass(Modifier.padding(top = 32.dp))
     }
 
     if (naming) {
@@ -278,7 +262,7 @@ fun RunningSession(session: Session, onLeave: () -> Unit) {
         Column(
             Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing)
                 .widthIn(max = 560.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = if (compact) 8.dp else 16.dp)
-                .clip(Mw.panel).background(c.surface).padding(12.dp),
+                .clip(Mw.panel).background(c.surface).padding(16.dp),
         ) {
             Text(view.title, style = Type.title, color = c.text)
             Note(view.about, Modifier.padding(bottom = 4.dp))
@@ -291,7 +275,6 @@ fun RunningSession(session: Session, onLeave: () -> Unit) {
                 }
             }
             HoldButton("End early", "Hold for 2 seconds", Modifier.fillMaxWidth(), SessionView::endEarly)
-            EmergencyPass()
         }
     }
 }

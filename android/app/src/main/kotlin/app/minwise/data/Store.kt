@@ -18,7 +18,7 @@ import kotlinx.serialization.json.Json
 
 object Store {
     private const val TAG = "MinwiseStore"
-    private val json = Json {
+    internal val json = Json {
         ignoreUnknownKeys = true
         coerceInputValues = true
     }

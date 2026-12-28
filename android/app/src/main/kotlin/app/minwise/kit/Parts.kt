@@ -36,6 +36,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -50,8 +51,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -146,8 +147,12 @@ fun Note(text: String, modifier: Modifier = Modifier, color: Color = Mw.colors.m
 
 @Composable
 fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.fillMaxWidth()) { content(); Divide(0.dp) }
+    val c = Mw.colors
+    Column(modifier.fillMaxWidth().clip(Mw.panel).background(c.surface).border(1.dp, c.line, Mw.panel), content = content)
 }
+
+@Composable
+fun Spinner(color: Color) = CircularProgressIndicator(Modifier.size(16.dp), color, strokeWidth = 2.dp, trackColor = Color.Transparent)
 
 @Composable
 fun Divide(inset: Dp = 16.dp) = HorizontalDivider(Modifier.padding(start = inset), color = Mw.colors.line)
@@ -160,6 +165,7 @@ fun MainButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
         if (enabled) c.tape else c.sunken, if (enabled) c.tapeEdge else c.line, minHeight = 48.dp)
 }
 
+/** While [busy] it turns a spinner and takes no taps. */
 @Composable
 fun LineButton(
     text: String,
@@ -167,10 +173,11 @@ fun LineButton(
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
     enabled: Boolean = true,
+    busy: Boolean = false,
 ) {
     val c = Mw.colors
-    Control(text, onClick, modifier, enabled, if (enabled) c.text else c.muted,
-        if (enabled) c.control else c.sunken, c.line, icon)
+    Control(text, onClick, modifier, enabled && !busy, if (enabled) c.text else c.muted,
+        if (enabled) c.control else c.sunken, c.line, icon, busy = busy)
 }
 
 @Composable
@@ -181,7 +188,7 @@ fun QuietButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
 @Composable
 private fun Control(
     text: String, onClick: () -> Unit, modifier: Modifier, enabled: Boolean, ink: Color, fill: Color,
-    rule: Color, icon: ImageVector? = null, minHeight: Dp = 44.dp,
+    rule: Color, icon: ImageVector? = null, minHeight: Dp = 44.dp, busy: Boolean = false,
 ) {
     var focused by remember { mutableStateOf(false) }
     Row(
@@ -189,9 +196,13 @@ private fun Control(
             .border(1.dp, if (focused) ink else rule, Mw.control)
             .onFocusChanged { focused = it.isFocused }
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         Arrangement.Center, Alignment.CenterVertically,
     ) {
+        if (busy) {
+            Spinner(ink)
+            Spacer(Modifier.size(8.dp))
+        }
         if (icon != null) {
             Icon(icon, null, Modifier.size(18.dp), tint = ink)
             Spacer(Modifier.size(8.dp))
@@ -218,12 +229,13 @@ fun MwSwitch(checked: Boolean, onChange: ((Boolean) -> Unit)?, modifier: Modifie
             .size(48.dp, 44.dp), Alignment.Center,
     ) {
         Canvas(Modifier.size(40.dp, 22.dp)) {
-            drawRect(if (checked) c.case else c.sunken)
-            drawRect(if (checked) c.case else c.muted, style = Stroke(1.dp.toPx()))
+            val round = CornerRadius(6.dp.toPx())
+            drawRoundRect(if (checked) c.text else c.sunken, cornerRadius = round)
+            drawRoundRect(if (checked) c.text else c.muted, cornerRadius = round, style = Stroke(1.dp.toPx()))
             val margin = 3.dp.toPx()
             val side = size.height - margin * 2
             val x = if (checked) size.width - side - margin else margin
-            drawRect(if (checked) c.faceInk else c.muted, Offset(x, margin), Size(side, side))
+            drawRoundRect(if (checked) c.ground else c.muted, Offset(x, margin), Size(side, side), CornerRadius(3.dp.toPx()))
             for (i in 1..3) {
                 val at = x + i * side / 4
                 drawLine(if (checked) c.muted else c.sunken, Offset(at, margin + side / 4), Offset(at, margin + side * .75f), 1.dp.toPx())
@@ -263,12 +275,9 @@ fun ChoiceRow(selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modif
 fun Dot(selected: Boolean, modifier: Modifier = Modifier) {
     val c = Mw.colors
     Canvas(modifier.size(20.dp)) {
-        drawRect(if (selected) c.text else c.sunken)
-        drawRect(c.muted, style = Stroke(1.dp.toPx()))
-        for (i in 1..3) {
-            val x = size.width * i / 4
-            drawLine(if (selected) c.ground else c.muted, Offset(x, size.height / 4), Offset(x, size.height * .75f), 1.dp.toPx())
-        }
+        val line = 1.dp.toPx()
+        drawCircle(if (selected) c.text else c.muted, (size.width - line) / 2, style = Stroke(line))
+        if (selected) drawCircle(c.text, size.width / 4)
     }
 }
 
@@ -276,8 +285,8 @@ fun Dot(selected: Boolean, modifier: Modifier = Modifier) {
 fun Tick(checked: Boolean) {
     val c = Mw.colors
     Box(
-        Modifier.size(24.dp).clip(Mw.tape).background(if (checked) c.text else c.surface)
-            .border(1.dp, if (checked) c.text else c.muted, Mw.tape),
+        Modifier.size(24.dp).clip(Mw.control).background(if (checked) c.text else c.surface)
+            .border(1.dp, if (checked) c.text else c.muted, Mw.control),
         Alignment.Center,
     ) { if (checked) Icon(Icons.Check, null, Modifier.size(16.dp), tint = c.ground) }
 }
@@ -285,20 +294,16 @@ fun Tick(checked: Boolean) {
 @Composable
 fun <T> Segments(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
     val c = Mw.colors
-    Row(modifier.fillMaxWidth().background(c.sunken).padding(2.dp), Arrangement.spacedBy(2.dp)) {
+    Row(modifier.fillMaxWidth().clip(Mw.panel).background(c.sunken).padding(4.dp), Arrangement.spacedBy(4.dp)) {
         options.forEach { (value, label) ->
             val on = value == selected
             Box(
-                Modifier.weight(1f).clip(Mw.tape)
-                    .background(if (on) c.surface else Color.Transparent)
-                    .drawBehind {
-                        val inset = 4.dp.toPx()
-                        drawLine(if (on) c.text else c.line, Offset(inset, size.height - 2f), Offset(size.width - inset, size.height - 2f), if (on) 2.dp.toPx() else 1f)
-                    }
+                Modifier.weight(1f).clip(Mw.control)
+                    .background(if (on) c.text else Color.Transparent)
                     .selectable(on, role = Role.RadioButton) { onSelect(value) }
                     .heightIn(min = 44.dp).padding(horizontal = 4.dp, vertical = 8.dp),
                 Alignment.Center,
-            ) { Text(label, style = Type.label, color = if (on) c.text else c.muted, textAlign = TextAlign.Center) }
+            ) { Text(label, style = Type.label, color = if (on) c.ground else c.muted, textAlign = TextAlign.Center) }
         }
     }
 }
@@ -307,13 +312,13 @@ fun <T> Segments(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> U
 fun Stepper(label: String, value: Int, text: String, range: IntRange, onValue: (Int) -> Unit) {
     val c = Mw.colors
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 16.dp, end = 4.dp),
+        Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(start = 16.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, Modifier.weight(1f), style = Type.body, color = c.text)
-        TapIcon(Icons.Minus, "Less, $label", { onValue(value - 1) }, Modifier.background(c.control, Mw.tape), enabled = value > range.first)
+        TapIcon(Icons.Minus, "Less, $label", { onValue(value - 1) }, Modifier.background(c.control, Mw.control), enabled = value > range.first)
         Text(text, Modifier.widthIn(min = 64.dp), style = Type.n20, color = c.text, textAlign = TextAlign.Center)
-        TapIcon(Icons.Plus, "More, $label", { onValue(value + 1) }, Modifier.background(c.control, Mw.tape), enabled = value < range.last)
+        TapIcon(Icons.Plus, "More, $label", { onValue(value + 1) }, Modifier.background(c.control, Mw.control), enabled = value < range.last)
     }
 }
 
@@ -370,7 +375,7 @@ fun MwDialog(
     Dialog(onDismissRequest = onDismiss) {
         Column(
             Modifier.widthIn(max = 440.dp).fillMaxWidth().clip(Mw.panel).background(Mw.colors.surface)
-                .border(1.dp, Mw.colors.line, Mw.panel).verticalScroll(rememberScrollState()).padding(16.dp),
+                .border(1.dp, Mw.colors.line, Mw.panel).verticalScroll(rememberScrollState()).padding(20.dp),
         ) {
             Text(title, Modifier.padding(bottom = 8.dp).semantics { heading() }, style = Type.title, color = Mw.colors.text)
             Engraving(Modifier.padding(bottom = 12.dp))

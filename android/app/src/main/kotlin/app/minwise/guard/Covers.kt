@@ -139,14 +139,14 @@ private class CoverView(context: Context, onCheckIn: () -> Unit) : LinearLayout(
     private val engraving = Paint().apply { color = context.getColor(R.color.line); strokeWidth = dp(1).toFloat() }
     private var hasUntil = false
     private val button = text(15f, 620, 100, R.color.on_tape).apply {
-        setText(R.string.check_in)
+        setText(R.string.open_for_a_while)
         gravity = Gravity.CENTER
         minHeight = dp(48)
         minWidth = dp(136)
         setPadding(dp(20), 0, dp(20), 0)
         background = GradientDrawable().apply {
             setColor(context.getColor(R.color.tape))
-            cornerRadius = dp(4).toFloat()
+            cornerRadius = dp(6).toFloat()
         }
         isClickable = true
         isFocusable = true

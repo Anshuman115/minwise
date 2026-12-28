@@ -3,7 +3,7 @@ import { tellPage } from '../messages';
 import { originsOf, siteAt, siteForHost, withSites } from '../sites';
 import { change } from '../store';
 import { countdown, reason, span } from '../words';
-import { data, EmergencyNotice, Fav, Icon, Mark, mount, now, opening, sitesOn, statusOf, todayUse, usage } from './kit';
+import { data, Fav, Icon, Mark, mount, now, opening, sitesOn, statusOf, todayUse, usage } from './kit';
 import { Measure, Tape } from './tape';
 
 const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -45,7 +45,7 @@ function Here({ url, tabId }: { url: URL; tabId: number }) {
           : ruled ? 'Open right now.' : 'No rule closes this site yet.'}
       </p>
       <div class="row wrap">
-        {v.close !== 'none' && <button class="btn main" onClick={() => act(() => tellPage(tabId, { type: 'gate' }))}>Check in</button>}
+        {v.close !== 'none' && <button class="btn main" onClick={() => act(() => tellPage(tabId, { type: 'gate' }))}>Open for a while</button>}
         {v.why === 'pass' && <button class="btn main" onClick={() => void endPass(known.id)}>Close it now</button>}
         {!ruled && <button class={`btn${v.close === 'none' && v.why !== 'pass' ? ' main' : ''}`} onClick={page('rules/new')}>Make a rule</button>}
         <button class="btn" onClick={() => act(() => chrome.scripting.executeScript({ target: { tabId }, files: ['picker.js'] }))}><Icon name="pick" size={18} />Pick a part to close</button>
@@ -62,7 +62,6 @@ function Popup() {
   return (
     <div class="pop">
       {url && tab?.id !== undefined && <Here url={url} tabId={tab.id} />}
-      <EmergencyNotice />
       <section class="pop-meter stack">
         <h3>Today, {span(total)} of {span(prefs.goalMin)}</h3>
         <Tape value={total} max={max} goal={prefs.goalMin} housed="compact" label={`${span(total)} used of a ${span(prefs.goalMin)} goal`} />

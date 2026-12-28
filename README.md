@@ -14,16 +14,15 @@ A post someone sent you, a search you typed and a direct message stay open. The 
 ## What it does
 
 - **Rules.** Close only the feeds or the whole thing: always, during set hours, or except during set hours. Add a daily limit that several apps or sites share.
-- **Check in with an AI.** Say what you need. The AI you connect gives a pass of 1 minute to 1 hour, a hold with a countdown, or a question. Filler such as "hmm" gets nothing. Eight voices, five levels of strictness.
-- **Check in without an AI.** The feed is replaced by a line to think about. Hold the button to open it: 5 seconds for 1 minute, longer for more, up to 1 hour.
+- **Ask an AI.** Say what you need. The AI you connect asks back, says no, or gives a pass of 1 minute to 1 hour. You can argue with a no or give a better reason. Filler such as "hmm" gets nothing. Eight voices, five levels of strictness.
+- **Or hold a button.** Without an AI, the feed is replaced by a line to think about. Hold the button to open it: 5 seconds for 1 minute, longer for more, up to 1 hour.
 - **Focus.** One round or many, with breaks. The tape winds back as time runs out.
-- **Emergency pass.** 30 minutes to 24 hours, no arguing.
 
-| Check in | Hours of a rule |
+| Asking for a pass | Hours of a rule |
 | --- | --- |
 | ![A pass at the gate](docs/chrome-check-in.webp) | ![The rule editor](docs/chrome-rule.webp) |
 
-![Android in the dark theme: Today, a hold, Focus and the Gatekeeper](docs/android-dark.webp)
+![Android in the dark theme: Today, a no at the gate, Focus and the Gatekeeper](docs/android-dark.webp)
 
 The screenshots show sample data.
 
@@ -60,7 +59,7 @@ Apps and sites change often. If a feed gets through, please [open an issue](http
 
 - No account, no server, no analytics. Rules and history stay on your device.
 - On Android, the accessibility service sees which app is in front and finds feeds by the names of the parts on screen. It does not keep what is on the screen, what you type or your passwords.
-- Nothing goes over the network unless you connect an AI model. Then each check in sends what you write, the name of the app or site, the time, your passes today, your goals and the Gatekeeper's notes to the address you entered.
+- Nothing goes over the network unless you connect an AI model. Then each time you ask, Minwise sends what you write, the name of the app or site, the time, your passes today, your goals and the Gatekeeper's notes to the address you entered.
 - The AI key stays out of backups, and an imported backup cannot change where it is sent. Plain `http://` is refused outside your own network.
 
 To report a security problem, use [private vulnerability reporting](https://github.com/Anshuman115/minwise/security/advisories/new) instead of a public issue.
@@ -69,7 +68,7 @@ To report a security problem, use [private vulnerability reporting](https://gith
 
 In Gatekeeper, enter an OpenAI style address, a model and a key if the service needs one, then test it. Any service with that kind of address works, for example a [Bifrost](https://github.com/maximhq/bifrost) gateway with its virtual key as the key. So does a model on your own computer, for example Ollama at `http://localhost:11434/v1`. Ollama has to allow the extension first: start it with `OLLAMA_ORIGINS="chrome-extension://*"`.
 
-While the AI is on, only its answer opens something. If it cannot be reached, nothing opens and you can try again. The number of passes a day comes from the strictness you set. Switch the AI off to go back to holding the button. The emergency pass always works.
+While the AI is on, only its answer opens something. If it cannot be reached, nothing opens and you can try again. Three times no within 10 minutes pauses the chat for 1 to 5 minutes, depending on the strictness you set. Switch the AI off to go back to holding the button.
 
 ## Backup
 
@@ -99,8 +98,8 @@ Without `android/key.properties` the release build is signed with your debug key
 To publish a release, raise `versionName` and `versionCode` in `android/app/build.gradle.kts` and `version` in `extension/package.json`, commit to `main`, then push a tag with the same version:
 
 ```sh
-git tag v1.1.0
-git push origin v1.1.0
+git tag v1.2.0
+git push origin v1.2.0
 ```
 
 GitHub Actions tests and builds both, signs the APK with the key in the repository secrets, and publishes them.

@@ -6,6 +6,8 @@ const X_TIMELINE = ['main [data-testid="primaryColumn"] section[role="region"]',
 export type Region = {
   id: string;
   title: string;
+  /** What the note in its place says. Without it, "Your Reddit feed is closed" for a home feed, or the title. */
+  says?: string;
   /** Regular expression for path + query + hash. Missing means every page of the site. */
   path?: string;
   /** Elements that go away. Each is its own rule, so one bad selector cannot break the others. */
@@ -18,18 +20,26 @@ export type Region = {
   off?: boolean;
 };
 
-export type Site = { id: string; title: string; hosts: string[]; regions: Region[]; custom?: boolean };
+export type Site = {
+  id: string;
+  title: string;
+  hosts: string[];
+  regions: Region[];
+  custom?: boolean;
+  /** What people open there on purpose, when it is not posts. */
+  items?: string;
+};
 
 export const builtin: Site[] = [
   {
-    id: 'youtube', title: 'YouTube', hosts: ['www.youtube.com', 'm.youtube.com'],
+    id: 'youtube', title: 'YouTube', items: 'videos', hosts: ['www.youtube.com', 'm.youtube.com'],
     regions: [
       { id: 'home', title: 'Home feed', path: '^/(?:\\?|$)', hide: ['ytd-browse[page-subtype="home"] ytd-rich-grid-renderer', 'ytm-browse ytm-rich-grid-renderer'] },
-      { id: 'shorts', title: 'Shorts', path: '^/shorts(?:/|$)', first: true, hide: ['ytd-shorts', 'ytm-shorts-video-sequence'] },
+      { id: 'shorts', title: 'Shorts', says: 'Shorts are closed', path: '^/shorts(?:/|$)', first: true, hide: ['ytd-shorts', 'ytm-shorts-video-sequence'] },
       { id: 'shelves', title: 'Shorts shelves and links', quiet: true, hide: ['ytd-rich-section-renderer:has(ytd-rich-shelf-renderer[is-shorts])', 'ytd-reel-shelf-renderer', 'grid-shelf-view-model:has(ytm-shorts-lockup-view-model)', 'ytd-guide-entry-renderer:has(a[title="Shorts"])', 'ytd-mini-guide-entry-renderer:has(a[href^="/shorts"])'] },
       { id: 'next', title: 'Suggested videos', quiet: true, path: '^/watch', hide: ['ytd-watch-next-secondary-results-renderer', '.ytp-endscreen-content', '.ytp-ce-element', '.ytp-fullscreen-grid', 'ytm-item-section-renderer[section-identifier="related-items"]'] },
-      { id: 'explore', title: 'Trending and explore', path: '^/(?:feed/(?:trending|explore)|gaming)', hide: ['ytd-browse:not([page-subtype="home"])'] },
-      { id: 'subs', title: 'Subscriptions page', off: true, path: '^/feed/subscriptions', hide: ['ytd-browse[page-subtype="subscriptions"] ytd-rich-grid-renderer', 'ytd-browse[page-subtype="subscriptions"] ytd-section-list-renderer'] },
+      { id: 'explore', title: 'Trending and explore', says: 'Trending is closed', path: '^/(?:feed/(?:trending|explore)|gaming)', hide: ['ytd-browse:not([page-subtype="home"])'] },
+      { id: 'subs', title: 'Subscriptions page', says: 'Your subscriptions are closed', off: true, path: '^/feed/subscriptions', hide: ['ytd-browse[page-subtype="subscriptions"] ytd-rich-grid-renderer', 'ytd-browse[page-subtype="subscriptions"] ytd-section-list-renderer'] },
       { id: 'sidebar', title: 'Subscriptions in the sidebar', off: true, quiet: true, hide: ['ytd-guide-section-renderer:has(a[href="/feed/subscriptions"])'] },
       { id: 'comments', title: 'Comments', off: true, quiet: true, path: '^/watch', hide: ['ytd-comments#comments'] },
     ],
@@ -39,7 +49,7 @@ export const builtin: Site[] = [
     regions: [
       // Messages live on /direct, so the whole main area can go without knowing how posts are built.
       { id: 'home', title: 'Home feed', path: '^/(?:\\?|$)', hide: ['main'] },
-      { id: 'reels', title: 'Reels', path: '^/reels?(?:/|$)', first: true, hide: ['main'] },
+      { id: 'reels', title: 'Reels', says: 'Reels are closed', path: '^/reels?(?:/|$)', first: true, hide: ['main'] },
       { id: 'explore', title: 'Explore', path: '^/explore/?(?:\\?|$)', hide: ['main'] },
       { id: 'links', title: 'Links to Reels and Explore', quiet: true, hide: ['a[href="/reels/"]', 'a[href="/explore/"]'] },
     ],
@@ -48,17 +58,17 @@ export const builtin: Site[] = [
     id: 'x', title: 'X', hosts: ['x.com', 'twitter.com'],
     regions: [
       { id: 'home', title: 'Home timelines', path: '^/home', hide: X_TIMELINE },
-      { id: 'explore', title: 'Explore and trending', path: '^/explore', hide: X_TIMELINE },
-      { id: 'lists', title: 'Lists', path: '^/i/lists/', hide: X_TIMELINE },
+      { id: 'explore', title: 'Explore and trending', says: 'Explore is closed', path: '^/explore', hide: X_TIMELINE },
+      { id: 'lists', title: 'Lists', says: 'This list is closed', path: '^/i/lists/', hide: X_TIMELINE },
       { id: 'side', title: 'Trends and who to follow', quiet: true, hide: ['[data-testid="sidebarColumn"] section[role="region"]', '[data-testid="sidebarColumn"] aside', '[data-testid="news_sidebar"]', 'aside section:has(a[href^="/search?"])', 'aside section:has(a[href^="/i/trending/"])'] },
-      { id: 'profiles', title: 'Profile timelines', off: true, path: '^/(?!home|explore|i/|search|messages|notifications|settings|compose|jobs)[^/]+(?:/(?:with_replies|media|likes|highlights))?/?(?:\\?|$)', hide: X_TIMELINE },
+      { id: 'profiles', title: 'Profile timelines', says: 'This profile is closed', off: true, path: '^/(?!home|explore|i/|search|messages|notifications|settings|compose|jobs)[^/]+(?:/(?:with_replies|media|likes|highlights))?/?(?:\\?|$)', hide: X_TIMELINE },
     ],
   },
   {
     id: 'reddit', title: 'Reddit', hosts: ['www.reddit.com', 'old.reddit.com'],
     regions: [
       { id: 'home', title: 'Home, popular and all', path: '^/(?:(?:best|hot|new|top|rising|news|explore)/?|r/(?:popular|all)(?:/.*)?)?(?:\\?|$)', hide: ['shreddit-feed', 'body.listing-page #siteTable'] },
-      { id: 'subs', title: 'Subreddit feeds', path: '^/r/(?!popular|all)[^/]+/?(?:(?:best|hot|new|top|rising)/?)?(?:\\?|$)', hide: ['shreddit-feed', 'body.listing-page #siteTable'] },
+      { id: 'subs', title: 'Subreddit feeds', says: 'This subreddit is closed', path: '^/r/(?!popular|all)[^/]+/?(?:(?:best|hot|new|top|rising)/?)?(?:\\?|$)', hide: ['shreddit-feed', 'body.listing-page #siteTable'] },
       { id: 'side', title: 'Popular communities', quiet: true, path: '^/(?:\\?|$|r/popular|r/all)', hide: ['#right-sidebar-container'] },
       { id: 'more', title: 'More posts beside a post', quiet: true, path: '^/r/[^/]+/comments/', hide: ['pdp-right-rail', 'shreddit-post-recommendations', 'shreddit-async-loader[bundlename="pdp_right_rail"]'] },
     ],
@@ -67,9 +77,9 @@ export const builtin: Site[] = [
     id: 'facebook', title: 'Facebook', hosts: ['www.facebook.com', 'web.facebook.com', 'm.facebook.com'],
     regions: [
       { id: 'home', title: 'Home feed', path: '^/(?:home\\.php)?(?:\\?|$)', hide: ['[role="main"]'] },
-      { id: 'groups', title: 'Groups feed', path: '^/groups/feed/?(?:\\?|$)', hide: ['[role="main"] [role="feed"]'] },
-      { id: 'reels', title: 'Reels', path: '^/reels?(?:/|$)', first: true, hide: ['[role="main"]'] },
-      { id: 'watch', title: 'Video feed', path: '^/watch/?(?:\\?|$)', hide: ['#watch_feed'] },
+      { id: 'groups', title: 'Groups feed', says: 'Your groups feed is closed', path: '^/groups/feed/?(?:\\?|$)', hide: ['[role="main"] [role="feed"]'] },
+      { id: 'reels', title: 'Reels', says: 'Reels are closed', path: '^/reels?(?:/|$)', first: true, hide: ['[role="main"]'] },
+      { id: 'watch', title: 'Video feed', says: 'The video feed is closed', path: '^/watch/?(?:\\?|$)', hide: ['#watch_feed'] },
     ],
   },
   {
@@ -80,21 +90,21 @@ export const builtin: Site[] = [
     ],
   },
   {
-    id: 'tiktok', title: 'TikTok', hosts: ['www.tiktok.com'],
+    id: 'tiktok', title: 'TikTok', items: 'videos', hosts: ['www.tiktok.com'],
     regions: [
       { id: 'home', title: 'For you, following and explore', path: '^/(?:(?:[a-z]{2}(?:-[A-Za-z]+)?/)?(?:foryou|following|explore|friends)?)/?(?:\\?|$)', hide: ['#main-content-homepage_hot', '#main-content-homepage_follow', '#main-content-explore_page', '[data-e2e="recommend-list-item-container"]'] },
     ],
   },
   {
-    id: 'gmail', title: 'Gmail', hosts: ['mail.google.com'],
+    id: 'gmail', title: 'Gmail', items: 'mail', hosts: ['mail.google.com'],
     regions: [
-      { id: 'inbox', title: 'Inbox list', path: '^/mail/u/\\d+/[^#]*(?:#inbox(?:/p\\d+)?)?$', hide: ['div[role="main"] table:has(tr.zA)'] },
+      { id: 'inbox', title: 'Inbox list', says: 'Your inbox is closed', path: '^/mail/u/\\d+/[^#]*(?:#inbox(?:/p\\d+)?)?$', hide: ['div[role="main"] table:has(tr.zA)'] },
     ],
   },
   {
-    id: 'hackernews', title: 'Hacker News', hosts: ['news.ycombinator.com'],
+    id: 'hackernews', title: 'Hacker News', items: 'stories', hosts: ['news.ycombinator.com'],
     regions: [
-      { id: 'home', title: 'Story lists', path: '^/(?:news|newest|front|best|ask|show)?(?:\\?|$)', hide: ['#bigbox > td > table'] },
+      { id: 'home', title: 'Story lists', says: 'The story lists are closed', path: '^/(?:news|newest|front|best|ask|show)?(?:\\?|$)', hide: ['#bigbox > td > table'] },
     ],
   },
 ];

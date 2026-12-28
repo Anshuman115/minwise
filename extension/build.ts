@@ -41,14 +41,14 @@ const page = (name: string, title: string) => `<!doctype html>
 <link rel="stylesheet" href="style.css">
 <body><div id="root"></div><script type="module" src="${name}.js"></script></body>
 </html>`;
-const pages = { app: 'Minwise', popup: 'Minwise', gate: 'Check in', session: 'Focus session' };
+const pages = { app: 'Minwise', popup: 'Minwise', gate: 'Open for a while', session: 'Focus session' };
 for (const [name, title] of Object.entries(pages)) await Bun.write(`${out}/${name}.html`, page(name, title));
 
 await Bun.write(`${out}/manifest.json`, JSON.stringify({
   manifest_version: 3,
   name: 'Minwise',
   version: pkg.version,
-  description: 'Closes feeds, not sites. Set hours and limits, and check in before you scroll.',
+  description: 'Closes feeds, not sites. Set hours and limits, and say what for before you scroll.',
   minimum_chrome_version: '123',
   permissions: ['storage', 'scripting', 'alarms', 'notifications', 'activeTab', 'favicon'],
   optional_host_permissions: ['*://*/*'],

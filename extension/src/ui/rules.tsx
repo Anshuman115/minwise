@@ -73,15 +73,18 @@ function Editor({ start, isNew }: { start: Rule; isNew: boolean }) {
         {bare.length > 0 && <p class="notice">{list(bare.map(s => s.title))} has no feed picked yet. Close the whole site, or open it and choose “Pick a part to close” in the toolbar popup.</p>}
       </section>
       <section class="stack"><h2>When</h2>
-        <Choice label="When it closes" value={rule.when} of={[['always', 'All the time'], ['during', 'During these hours'], ['except', 'Except these hours']]}
+        <Choice label="When it closes" value={rule.when} of={[['always', 'All the time'], ['during', 'At set hours'], ['except', 'Outside set hours']]}
           set={when => edit({ when, windows: when !== 'always' && !rule.windows.length ? [OFFICE] : rule.windows })} />
         {rule.when !== 'always' && <Hours value={rule.windows} when={rule.when} set={windows => edit({ windows })} />}
       </section>
       <section class="stack">
-        <div class="row"><h2 class="grow">Daily limit</h2><Switch label="Daily limit" on={rule.limitMin !== null} set={on => edit({ limitMin: on ? 30 : null })} /></div>
-        {rule.limitMin === null ? <p class="muted">Off. The rule closes as soon as it applies.</p>
-          : <><Pull label="Daily limit" value={rule.limitMin} max={180} onInput={limitMin => edit({ limitMin })} />
-            <p class="muted">Stays open until this much time is used{rule.targets.length > 1 ? ', shared by all its sites' : ''}. Starts again at midnight.</p></>}
+        <div class="row">
+          <div class="grow tight"><h2>Daily limit</h2>
+            <p class="muted">{rule.limitMin === null ? 'Off. The rule closes as soon as it applies.'
+              : `Stays open until this much time is used${rule.targets.length > 1 ? ', shared by all its sites' : ''}. Starts again at midnight.`}</p></div>
+          <Switch label="Daily limit" on={rule.limitMin !== null} set={on => edit({ limitMin: on ? 30 : null })} />
+        </div>
+        {rule.limitMin !== null && <Pull label="Daily limit" value={rule.limitMin} max={180} onInput={limitMin => edit({ limitMin })} />}
       </section>
       <label class="field"><span>Name</span><input type="text" maxLength={40} value={rule.name} placeholder={list(rule.targets.map(t => site(t)?.title ?? t))} onInput={e => edit({ name: e.currentTarget.value })} /></label>
       <div class="bar row wrap">

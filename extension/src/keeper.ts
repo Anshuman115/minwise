@@ -46,20 +46,18 @@ export const fill = (text: string, values: Record<string, string | number>) =>
 
 export const greeting = (keeper: KeeperConfig, app: string): string => fill(personaOf(keeper.persona).greet, { app });
 
-/** Turns model output into a reply that can never exceed the limits the user set. */
-export function parseReply(content: string, keeper: KeeperConfig, passesToday: number): Reply {
+/** Turns model output into a reply. A pass is never longer than an hour, whatever the model says. */
+export function parseReply(content: string): Reply {
   const json = JSON.parse(content.slice(content.indexOf('{'), content.lastIndexOf('}') + 1)) as Record<string, unknown>;
   const { say, action, minutes, remember } = json;
   if (typeof say !== 'string' || !say.trim() || (action !== 'ask' && action !== 'pass' && action !== 'hold')) {
     throw new Error(UNREADABLE);
   }
-  const caps = levelOf(keeper.level);
-  const allowed = action === 'pass' && passesToday >= caps.passesPerDay ? 'hold' : action;
   const wanted = typeof minutes === 'number' && Number.isFinite(minutes) ? Math.round(minutes) : data.defaultMinutes;
   return {
     say: say.trim(),
-    action: allowed,
-    minutes: allowed === 'pass' ? Math.max(1, Math.min(wanted, data.maxPass)) : allowed === 'hold' ? caps.holdMin : 0,
+    action,
+    minutes: action === 'pass' ? Math.max(1, Math.min(wanted, data.maxPass)) : 0,
     remember: typeof remember === 'string' && remember.trim() ? remember.trim().slice(0, NOTE_LENGTH) : null,
   };
 }
@@ -78,11 +76,11 @@ export async function answerOnline(keeper: KeeperConfig, key: string, turns: Tur
   const refused = refusal(keeper.ai.url);
   if (refused) throw new Error(refused);
   const persona = personaOf(keeper.persona);
-  const caps = levelOf(keeper.level);
+  const level = levelOf(keeper.level);
   const system = fill(data.system, {
     name: keeper.name, app: ask.app, because: ask.because, persona: `${persona.name}. ${persona.about}`,
     time: ask.at.toLocaleString('en-GB', { weekday: 'long', hour: '2-digit', minute: '2-digit' }),
-    level: caps.level, levelName: caps.name, used: ask.passesToday, perDay: caps.passesPerDay, maxPass: data.maxPass,
+    level: level.level, levelName: level.name, used: ask.passesToday, next: ask.passesToday + 1, maxPass: data.maxPass,
     goals: keeper.goals.trim() || 'none given', memory: keeper.memory.join('; ') || 'none',
   });
   const response = await fetch(`${keeper.ai.url.trim().replace(/\/+$/, '')}/chat/completions`, {
@@ -101,7 +99,7 @@ export async function answerOnline(keeper: KeeperConfig, key: string, turns: Tur
   });
   if (!response.ok) throw new Error(`The AI service answered ${response.status}.`);
   const body = (await response.json()) as { choices?: { message?: { content?: string } }[] };
-  return parseReply(body.choices?.[0]?.message?.content ?? '', keeper, ask.passesToday);
+  return parseReply(body.choices?.[0]?.message?.content ?? '');
 }
 
 export const withNote = (keeper: KeeperConfig, note: string): KeeperConfig =>

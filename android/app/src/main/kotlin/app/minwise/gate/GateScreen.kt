@@ -2,6 +2,7 @@ package app.minwise.gate
 
 import android.os.SystemClock
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -62,7 +64,6 @@ import app.minwise.data.Gatekeeper
 import app.minwise.data.Store
 import app.minwise.data.aiPassesToday
 import app.minwise.data.countdown
-import app.minwise.data.moment
 import app.minwise.data.nextCheckFor
 import app.minwise.data.opening
 import app.minwise.data.opensAtFor
@@ -79,7 +80,6 @@ import app.minwise.engine.usesAi
 import app.minwise.kit.AppIcon
 import app.minwise.kit.Case
 import app.minwise.kit.Divide
-import app.minwise.kit.EmergencyPass
 import app.minwise.kit.Engraving
 import app.minwise.kit.Field
 import app.minwise.kit.Icons
@@ -87,6 +87,7 @@ import app.minwise.kit.LineButton
 import app.minwise.kit.MainButton
 import app.minwise.kit.Mw
 import app.minwise.kit.Note
+import app.minwise.kit.Spinner
 import app.minwise.kit.TapIcon
 import app.minwise.kit.TapeBar
 import app.minwise.kit.TapePull
@@ -112,14 +113,6 @@ fun GateScreen(model: GateModel, onOpen: () -> Unit, onNotNow: () -> Unit, onFoc
     }
     val verdict = data.verdictFor(target, now)
     val holdUntil = (data.live.holds[target] ?: 0L).takeIf { it > now }
-    var held by remember(target) { mutableStateOf(false) }
-    LaunchedEffect(holdUntil) {
-        if (holdUntil != null) held = true
-        else if (held) {
-            held = false
-            model.restart()
-        }
-    }
 
     val c = Mw.colors
     BoxWithConstraints(Modifier.fillMaxSize().background(c.ground).windowInsetsPadding(WindowInsets.safeDrawing).imePadding()) {
@@ -134,15 +127,14 @@ fun GateScreen(model: GateModel, onOpen: () -> Unit, onNotNow: () -> Unit, onFoc
                     model.snooze(minutes)
                     onOpen()
                 }
-                holdUntil != null -> Held(model, holdUntil, now)
-                else -> Talk(model, data, name) {
+                else -> Talk(model, data, name, holdUntil) {
                     model.takePass()
                     onOpen()
                 }
             }
         }
         val foot: @Composable () -> Unit = {
-            if (verdict.close != Close.NONE) Foot(onNotNow, onOpen)
+            if (verdict.close != Close.NONE) Foot(onNotNow)
         }
         if (sideways) {
             Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), Arrangement.spacedBy(16.dp)) {
@@ -186,19 +178,15 @@ private fun Head(data: AppData, target: String, name: String, verdict: Verdict, 
 }
 
 @Composable
-private fun Foot(onNotNow: () -> Unit, onOpen: () -> Unit) {
-    val c = Mw.colors
-    Column(Modifier.fillMaxWidth().background(c.surface)) {
+private fun Foot(onNotNow: () -> Unit) {
+    Column(Modifier.fillMaxWidth().background(Mw.colors.surface)) {
         Divide(0.dp)
-        FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), Arrangement.SpaceBetween) {
-            LineButton("Not now", onNotNow)
-            EmergencyPass(onOpened = onOpen)
-        }
+        LineButton("Not now", onNotNow, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
     }
 }
 
 @Composable
-private fun ColumnScope.Talk(model: GateModel, data: AppData, name: String, onPass: () -> Unit) {
+private fun ColumnScope.Talk(model: GateModel, data: AppData, name: String, holdUntil: Long?, onPass: () -> Unit) {
     val c = Mw.colors
     val gatekeeper = Gatekeeper.keeper
     val scroll = rememberScrollState()
@@ -217,26 +205,34 @@ private fun ColumnScope.Talk(model: GateModel, data: AppData, name: String, onPa
         Note(data.keeper.name.ifBlank { "Keeper" })
         Said(gatekeeper.greeting(data.keeper, name), mine = false, last = model.turns.isEmpty())
         model.turns.forEachIndexed { i, turn -> Said(turn.text, turn.mine, last = i == model.turns.lastIndex) }
-        if (model.thinking) Note("Thinking", Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        if (model.thinking && model.problem == null) {
+            Row(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                Spinner(c.muted)
+                Note("Thinking")
+            }
+        }
         model.problem?.let {
-            Column(Modifier.fillMaxWidth().clip(Mw.panel).background(c.stopGround).padding(12.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
+            Column(Modifier.fillMaxWidth().clip(Mw.panel).background(c.stopGround).border(1.dp, c.stop, Mw.panel).padding(16.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
                 Text("$it Nothing opens without an answer.", style = Type.body, color = c.text)
-                LineButton("Try again", model::ask, Modifier.padding(top = 8.dp))
+                LineButton(if (model.thinking) "Trying again" else "Try again", model::ask, Modifier.padding(top = 12.dp), busy = model.thinking)
             }
         }
         if (offer != null && !model.thinking) {
-            Column(Modifier.fillMaxWidth().clip(Mw.panel).background(c.case).padding(12.dp)) {
+            Column(Modifier.fillMaxWidth().clip(Mw.panel).background(c.case).padding(16.dp)) {
                 if (offer > 1) TapePull(model.chosen, { model.chosen = it }, 1..offer, "Length of the pass", tag = "up to $offer", onFace = true, compact = true)
                 else TapeBar(1f, 1f, 32.dp, withCase = true, onFace = true)
-                MainButton("Open for ${span(model.chosen)}", onPass, Modifier.padding(top = 8.dp))
+                MainButton("Open for ${span(model.chosen)}", onPass, Modifier.padding(top = 12.dp))
             }
         }
-        if (model.turns.isEmpty()) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Gatekeeper.keeper.quick.forEach { LineButton(it, { model.say(it) }) }
+        if (holdUntil != null) {
+            Paused(holdUntil)
+        } else if (model.turns.isEmpty()) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                gatekeeper.quick.forEach { LineButton(it, { model.say(it) }) }
             }
         }
     }
+    if (holdUntil != null) return
     Field(
         text, { text = it.take(300) }, if (offer == null) "What for, and how long?" else "Say something else",
         keyboard = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
@@ -244,9 +240,9 @@ private fun ColumnScope.Talk(model: GateModel, data: AppData, name: String, onPa
         inlineLabel = true,
         trailing = { TapIcon(Icons.Send, "Send", send, enabled = text.isNotBlank() && !model.thinking) },
     )
-    val caps = gatekeeper.level(data.keeper.level)
     val used = data.aiPassesToday(System.currentTimeMillis())
-    Note("$used of ${caps.passesPerDay} passes used today", Modifier.padding(vertical = 4.dp))
+    if (used > 0) Note(if (used == 1) "1 pass today" else "$used passes today", Modifier.padding(top = 8.dp))
+    Spacer(Modifier.height(12.dp))
 }
 
 /** Opens without a reason, for as long as the button was held. */
@@ -318,7 +314,7 @@ private fun Said(text: String, mine: Boolean, last: Boolean) {
         }
     } else {
         Text(
-            text, Modifier.padding(end = 24.dp).clip(Mw.control).background(c.surface).padding(horizontal = 12.dp, vertical = 8.dp)
+            text, Modifier.padding(end = 24.dp).clip(Mw.control).background(c.surface).border(1.dp, c.line, Mw.control).padding(horizontal = 12.dp, vertical = 8.dp)
                 .semantics { if (last) liveRegion = LiveRegionMode.Polite },
             style = if (last) Type.strong else Type.body, color = if (last) c.text else c.muted,
         )
@@ -326,18 +322,15 @@ private fun Said(text: String, mine: Boolean, last: Boolean) {
 }
 
 @Composable
-private fun ColumnScope.Held(model: GateModel, until: Long, now: Long) {
+private fun Paused(until: Long) {
     val c = Mw.colors
-    val tick by rememberNow(1000)
-    val left = until - maxOf(tick, now)
-    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 12.dp), Arrangement.spacedBy(12.dp, Alignment.Bottom)) {
-        model.turns.lastOrNull { !it.mine }?.let { Said(it.text, mine = false, last = true) }
-        Row(Modifier.fillMaxWidth().clip(Mw.panel).background(c.stopGround).padding(12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-            Case(true, Modifier.width(64.dp))
-            Column(Modifier.weight(1f)) {
-                Text(countdown(left), Modifier.semantics { contentDescription = "On hold, ${spanLeft(left)} left" }, style = Type.n56, color = c.stop)
-                Text("On hold. You can ask again at ${moment(until, tick)}.", style = Type.body, color = c.text)
-            }
+    val now by rememberNow(1000)
+    val left = until - now
+    Row(Modifier.fillMaxWidth().clip(Mw.panel).background(c.stopGround).border(1.dp, c.stop, Mw.panel).padding(16.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
+        Case(true, Modifier.width(64.dp))
+        Column(Modifier.weight(1f)) {
+            Text(countdown(left), Modifier.semantics { contentDescription = "Paused, ${spanLeft(left)} left" }, style = Type.n56, color = c.stop)
+            Text("A short pause after three times no. Then you can go on.", style = Type.body, color = c.text)
         }
     }
 }

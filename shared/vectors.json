@@ -94,13 +94,6 @@
       "target": "x", "day": 1, "minute": 800, "usage": {},
       "state": { "session": { "targets": ["x"], "startedAt": -3300000, "focusMin": 25, "breakMin": 5, "rounds": 2 } },
       "close": "none", "why": null, "by": null
-    },
-    {
-      "name": "an emergency pass opens everything",
-      "rules": [{ "id": "a", "on": true, "targets": ["x"], "close": "all", "when": "always", "windows": [], "limitMin": null }],
-      "target": "x", "day": 1, "minute": 800, "usage": {},
-      "state": { "emergencyUntil": 1, "session": { "targets": ["x"], "startedAt": -60000, "focusMin": 25, "breakMin": 5, "rounds": 1 } },
-      "close": "none", "why": "emergency", "by": null
     }
   ],
   "phases": [
@@ -166,17 +159,26 @@
     { "heldSeconds": 900, "minutes": 60 }
   ],
   "replies": [
-    { "name": "a pass is an hour at most", "content": "{\"say\":\"ok\",\"action\":\"pass\",\"minutes\":600}", "level": 3, "passesToday": 0, "reply": { "action": "pass", "minutes": 60, "say": "ok" } },
-    { "name": "a pass past the daily count becomes a hold", "content": "{\"say\":\"ok\",\"action\":\"pass\",\"minutes\":5}", "level": 3, "passesToday": 4, "reply": { "action": "hold", "minutes": 5, "say": "ok" } },
-    { "name": "a hold lasts as long as the strictness says", "content": "{\"say\":\"no\",\"action\":\"hold\",\"minutes\":90}", "level": 3, "passesToday": 0, "reply": { "action": "hold", "minutes": 5, "say": "no" } },
-    { "name": "text around the JSON is ignored", "content": "```json\n{\"say\":\"what for?\",\"action\":\"ask\"}\n```", "level": 3, "passesToday": 0, "reply": { "action": "ask", "minutes": 0, "say": "what for?" } },
-    { "name": "minutes in quotes fall back to the default", "content": "{\"say\":\"ok\",\"action\":\"pass\",\"minutes\":\"30\"}", "level": 3, "passesToday": 0, "reply": { "action": "pass", "minutes": 10, "say": "ok" } },
-    { "name": "no minutes fall back to the default", "content": "{\"say\":\"ok\",\"action\":\"pass\",\"minutes\":null}", "level": 3, "passesToday": 0, "reply": { "action": "pass", "minutes": 10, "say": "ok" } },
-    { "name": "minutes below one become one", "content": "{\"say\":\"ok\",\"action\":\"pass\",\"minutes\":-4}", "level": 3, "passesToday": 0, "reply": { "action": "pass", "minutes": 1, "say": "ok" } },
-    { "name": "an unknown action is refused", "content": "{\"say\":\"x\",\"action\":\"open\"}", "level": 3, "passesToday": 0, "reply": null },
-    { "name": "prose is refused", "content": "sure, go ahead", "level": 3, "passesToday": 0, "reply": null },
-    { "name": "a reply without words is refused", "content": "{\"action\":\"pass\"}", "level": 3, "passesToday": 0, "reply": null },
-    { "name": "half a reply is refused", "content": "{\"say\":\"x\"", "level": 3, "passesToday": 0, "reply": null },
-    { "name": "nothing is refused", "content": "", "level": 3, "passesToday": 0, "reply": null }
+    { "name": "a pass is an hour at most", "content": "{\"say\":\"ok\",\"action\":\"pass\",\"minutes\":600}", "reply": { "action": "pass", "minutes": 60, "say": "ok" } },
+    { "name": "a no has no minutes of its own", "content": "{\"say\":\"no\",\"action\":\"hold\",\"minutes\":90}", "reply": { "action": "hold", "minutes": 0, "say": "no" } },
+    { "name": "text around the JSON is ignored", "content": "```json\n{\"say\":\"what for?\",\"action\":\"ask\"}\n```", "reply": { "action": "ask", "minutes": 0, "say": "what for?" } },
+    { "name": "minutes in quotes fall back to the default", "content": "{\"say\":\"ok\",\"action\":\"pass\",\"minutes\":\"30\"}", "reply": { "action": "pass", "minutes": 10, "say": "ok" } },
+    { "name": "no minutes fall back to the default", "content": "{\"say\":\"ok\",\"action\":\"pass\",\"minutes\":null}", "reply": { "action": "pass", "minutes": 10, "say": "ok" } },
+    { "name": "minutes below one become one", "content": "{\"say\":\"ok\",\"action\":\"pass\",\"minutes\":-4}", "reply": { "action": "pass", "minutes": 1, "say": "ok" } },
+    { "name": "an unknown action is refused", "content": "{\"say\":\"x\",\"action\":\"open\"}", "reply": null },
+    { "name": "prose is refused", "content": "sure, go ahead", "reply": null },
+    { "name": "a reply without words is refused", "content": "{\"action\":\"pass\"}", "reply": null },
+    { "name": "half a reply is refused", "content": "{\"say\":\"x\"", "reply": null },
+    { "name": "nothing is refused", "content": "", "reply": null }
+  ],
+  "noes": [
+    { "name": "the first no leaves the chat open", "log": [], "pauses": false },
+    { "name": "the second no leaves the chat open", "log": [{ "kind": "hold", "target": "x", "agoMin": 1, "minutes": 0 }], "pauses": false },
+    { "name": "the third no in ten minutes pauses", "log": [{ "kind": "hold", "target": "x", "agoMin": 9, "minutes": 0 }, { "kind": "hold", "target": "x", "agoMin": 1, "minutes": 0 }], "pauses": true },
+    { "name": "a no from ten minutes ago no longer counts", "log": [{ "kind": "hold", "target": "x", "agoMin": 10, "minutes": 0 }, { "kind": "hold", "target": "x", "agoMin": 1, "minutes": 0 }], "pauses": false },
+    { "name": "a no about another feed does not count", "log": [{ "kind": "hold", "target": "y", "agoMin": 2, "minutes": 0 }, { "kind": "hold", "target": "x", "agoMin": 1, "minutes": 0 }], "pauses": false },
+    { "name": "a pass starts the count again", "log": [{ "kind": "hold", "target": "x", "agoMin": 4, "minutes": 0 }, { "kind": "hold", "target": "x", "agoMin": 3, "minutes": 0 }, { "kind": "pass", "target": "x", "agoMin": 2, "minutes": 1 }, { "kind": "hold", "target": "x", "agoMin": 1, "minutes": 0 }], "pauses": false },
+    { "name": "a pause starts the count again", "log": [{ "kind": "hold", "target": "x", "agoMin": 6, "minutes": 0 }, { "kind": "hold", "target": "x", "agoMin": 5, "minutes": 0 }, { "kind": "hold", "target": "x", "agoMin": 4, "minutes": 2 }, { "kind": "hold", "target": "x", "agoMin": 1, "minutes": 0 }], "pauses": false },
+    { "name": "turning back does not start the count again", "log": [{ "kind": "hold", "target": "x", "agoMin": 3, "minutes": 0 }, { "kind": "leave", "target": "x", "agoMin": 2, "minutes": 0 }, { "kind": "hold", "target": "x", "agoMin": 1, "minutes": 0 }], "pauses": true }
   ]
 }

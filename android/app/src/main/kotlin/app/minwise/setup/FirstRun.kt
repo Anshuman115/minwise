@@ -89,7 +89,7 @@ fun FirstRun() {
                 Divide(52.dp)
                 ChoiceRow(plan == Plan.ALWAYS, { state.plan = Plan.ALWAYS }) {
                     Text("Always", style = Type.strong, color = Mw.colors.text)
-                    Note("Open only when you check in and get a pass")
+                    Note("Open only while you have a pass")
                 }
                 Divide(52.dp)
                 ChoiceRow(plan == Plan.LIMIT, { state.plan = Plan.LIMIT }) {
@@ -146,7 +146,7 @@ private fun StepPage(
                     Arrangement.spacedBy(4.dp),
                 ) {
                     repeat(SetupState.STEPS) {
-                        Box(Modifier.weight(1f).height(3.dp).background(if (it <= step) c.faceInk else c.faceMuted.copy(alpha = .28f), Mw.tape))
+                        Box(Modifier.weight(1f).height(3.dp).background(if (it <= step) c.faceInk else c.faceMuted.copy(alpha = .28f), Mw.control))
                     }
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {

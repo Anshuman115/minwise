@@ -5,6 +5,9 @@ import { change, update, type Data, type LogEntry } from './store';
 const DAY_MS = 86_400_000;
 const KEEP_DAYS = 120;
 const WHY_LENGTH = 80;
+/** This many noes within this time pause the chat. */
+const NOES = 3;
+const NOES_WITHIN_MS = 10 * MIN;
 
 type State = Pick<Data, 'live' | 'log'>;
 type Happening = Omit<LogEntry, 'at'>;
@@ -31,16 +34,21 @@ function withoutSession(state: State, now: number): State {
 export const givePass = (target: string, minutes: number, why?: string): Promise<void> => act((s, now) =>
   next(s, now, { passes: { ...s.live.passes, [target]: now + minutes * MIN }, holds: { ...s.live.holds, [target]: 0 } }, { kind: 'pass', target, minutes, why }));
 
-export const hold = (target: string, minutes: number, why: string): Promise<void> => act((s, now) =>
-  next(s, now, { holds: { ...s.live.holds, [target]: now + minutes * MIN } }, { kind: 'hold', target, minutes, why }));
+/** Whether one more no pauses the chat. A pass or a pause starts the count again. */
+export function pauses(log: LogEntry[], target: string, now: number): boolean {
+  const recent = log.filter(e => e.target === target && e.at > now - NOES_WITHIN_MS);
+  const fresh = recent.findLastIndex(e => e.kind === 'pass' || (e.kind === 'hold' && e.minutes > 0)) + 1;
+  return recent.slice(fresh).filter(e => e.kind === 'hold').length >= NOES - 1;
+}
+
+export const refuse = (target: string, pauseMin: number, why: string): Promise<void> => act((s, now) => {
+  const minutes = pauses(s.log, target, now) ? pauseMin : 0;
+  return next(s, now, minutes ? { holds: { ...s.live.holds, [target]: now + minutes * MIN } } : {}, { kind: 'hold', target, minutes, why });
+});
 
 export const turnBack = (target: string): Promise<void> => act((s, now) => next(s, now, {}, { kind: 'leave', target, minutes: 0 }));
 
-export const openEverything = (target: string, minutes: number): Promise<void> => act((s, now) =>
-  next(withoutSession(s, now), now, { emergencyUntil: now + minutes * MIN }, { kind: 'emergency', target, minutes }));
-
 export const endPass = (target: string): Promise<void> => change('live', l => ({ ...l, passes: { ...l.passes, [target]: 0 } }));
-export const endEmergency = (): Promise<void> => only({ emergencyUntil: 0 });
 export const startSession = (plan: Plan, targets: string[]): Promise<void> => only({ session: { ...plan, targets, startedAt: Date.now() } });
 export const endSession = (): Promise<void> => act(withoutSession);
 export const settleSession = (): Promise<void> => act((s, now) =>

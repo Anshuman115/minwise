@@ -47,7 +47,6 @@ data class Tokens(
     val tapeEdge: Color,
     val onTape: Color,
     val case: Color,
-    val caseRaised: Color,
     val faceInk: Color,
     val faceMuted: Color,
 )
@@ -58,7 +57,7 @@ private fun tokens() = Tokens(
     line = colorResource(R.color.line), text = colorResource(R.color.text), muted = colorResource(R.color.muted),
     stop = colorResource(R.color.stop), stopGround = colorResource(R.color.stop_ground), control = colorResource(R.color.control),
     tape = colorResource(R.color.tape), tapeEdge = colorResource(R.color.tape_edge), onTape = colorResource(R.color.on_tape),
-    case = colorResource(R.color.case_face), caseRaised = colorResource(R.color.case_raised),
+    case = colorResource(R.color.case_face),
     faceInk = colorResource(R.color.face_ink), faceMuted = colorResource(R.color.face_muted),
 )
 
@@ -108,9 +107,11 @@ object Type {
 
 object Mw {
     val colors: Tokens @Composable get() = LocalTokens.current
-    val panel = RoundedCornerShape(6.dp)
-    val control = RoundedCornerShape(4.dp)
-    val tape = RoundedCornerShape(2.dp)
+    /** For the boxes around things. */
+    val panel = RoundedCornerShape(10.dp)
+
+    /** For what you press or type in. */
+    val control = RoundedCornerShape(6.dp)
 
     val ease = CubicBezierEasing(.2f, .8f, .2f, 1f)
 

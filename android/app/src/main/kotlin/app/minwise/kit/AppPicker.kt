@@ -2,7 +2,6 @@ package app.minwise.kit
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -33,9 +32,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -79,7 +76,8 @@ private fun LazyListScope.group(title: String, apps: List<AppInfo>, picked: List
         val c = Mw.colors
         Text(
             title,
-            Modifier.fillMaxWidth().background(c.case).padding(horizontal = 12.dp, vertical = 8.dp).semantics { heading() },
+            Modifier.fillMaxWidth().background(c.ground).padding(bottom = 4.dp).clip(Mw.control).background(c.case)
+                .padding(horizontal = 12.dp, vertical = 8.dp).semantics { heading() },
             style = Type.label, color = c.faceInk,
         )
     }
@@ -88,20 +86,10 @@ private fun LazyListScope.group(title: String, apps: List<AppInfo>, picked: List
         val on = app.id in picked
         Row(
             Modifier.fillMaxWidth().toggleable(on, role = Role.Checkbox) { toggle(app.id) }
-                .heightIn(min = 60.dp).padding(horizontal = 8.dp, vertical = 8.dp),
+                .heightIn(min = 60.dp).padding(horizontal = 12.dp, vertical = 8.dp),
             Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
         ) {
-            Box(Modifier.size(42.dp).drawWithCache {
-                val notch = 6.dp.toPx()
-                val corners = Path().apply {
-                    for (x in listOf(0f, size.width)) for (y in listOf(0f, size.height)) {
-                        moveTo(x, y + if (y == 0f) notch else -notch)
-                        lineTo(x, y)
-                        lineTo(x + if (x == 0f) notch else -notch, y)
-                    }
-                }
-                onDrawBehind { drawPath(corners, if (on) c.text else c.line, style = Stroke(1.dp.toPx())) }
-            }, Alignment.Center) { AppIcon(app.id, 32.dp) }
+            AppIcon(app.id, 36.dp)
             Column(Modifier.weight(1f)) {
                 Text(app.name, style = Type.strong, color = c.text)
                 if (FeedApp.of(app.id) != null) Note("Can close only the feeds")

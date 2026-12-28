@@ -1,6 +1,7 @@
 package app.minwise.keeper
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,13 +15,17 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PageSize
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -71,7 +76,6 @@ import app.minwise.kit.Panel
 import app.minwise.kit.QuietButton
 import app.minwise.kit.SwitchRow
 import app.minwise.kit.TapIcon
-import app.minwise.kit.TapeBar
 import app.minwise.kit.Type
 import app.minwise.kit.VoiceBody
 import app.minwise.kit.VoiceCase
@@ -86,12 +90,14 @@ fun KeeperScreen(data: AppData, onSettings: () -> Unit) {
     val gatekeeper = Gatekeeper.keeper
     Page("Keeper", actions = { TapIcon(Icons.Settings, "Settings", onSettings) }) {
         val chosen = gatekeeper.level(k.level)
-        Column(Modifier.fillMaxWidth().clip(Mw.panel).background(c.case).padding(12.dp)) {
+        Column(Modifier.fillMaxWidth().clip(Mw.panel).background(c.case).padding(16.dp)) {
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Strictness", style = Type.title, color = c.faceInk)
-                    Note("For the AI. Up to 1 h a pass.", Modifier.padding(top = 4.dp), c.faceMuted)
-                    Note("${chosen.passesPerDay} ${if (chosen.passesPerDay == 1) "pass" else "passes"} a day. A no holds for ${span(chosen.holdMin)}.", color = c.faceMuted)
+                    Note(
+                        "How good a reason the AI wants. You can argue with a no. Three within 10 min pause the chat for ${span(chosen.pauseMin)}.",
+                        Modifier.padding(top = 4.dp), c.faceMuted,
+                    )
                 }
                 Case(false, Modifier.width(72.dp))
             }
@@ -111,7 +117,7 @@ fun KeeperScreen(data: AppData, onSettings: () -> Unit) {
                     ) {
                         Box(
                             Modifier.width(if (selected) 40.dp else 26.dp).height(if (selected) 28.dp else 20.dp)
-                                .padding(top = 2.dp).background(if (selected) c.faceInk else c.case, Mw.tape)
+                                .padding(top = 2.dp).background(if (selected) c.faceInk else c.case, Mw.control)
                                 .drawBehind {
                                     val ink = if (selected) c.case else c.faceMuted
                                     for (i in 1..3) {
@@ -206,7 +212,7 @@ private fun VoiceShelf(config: KeeperConfig) {
         }
         Text(
             "\"${keeper.greeting(config.copy(persona = voice.id), "Instagram")}\"",
-            Modifier.fillMaxWidth().background(c.case).padding(12.dp), style = Type.strong, color = c.faceInk,
+            Modifier.padding(top = 12.dp).fillMaxWidth().background(c.case).padding(16.dp), style = Type.strong, color = c.faceInk,
         )
     }
 }
@@ -289,7 +295,7 @@ private fun AiSection(k: KeeperConfig) {
     val c = Mw.colors
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
-    var result by remember { mutableStateOf<String?>(null) }
+    var result by remember { mutableStateOf<Tested?>(null) }
     fun set(ai: Ai) {
         result = null
         KeeperEdits.change { it.copy(ai = ai) }
@@ -299,16 +305,16 @@ private fun AiSection(k: KeeperConfig) {
     Panel {
         SwitchRow(
             "Let an AI decide", k.aiOn, { on -> KeeperEdits.change { it.copy(aiOn = on) } },
-            about = "Off, you hold a button to open an app, for 1 min to 1 h. Nothing is sent.",
+            about = "Off, you hold a button to open an app. Nothing is sent.",
         )
     }
     if (!k.aiOn) return
     Note(
-        "Each check in sends what you write, the app's name, the time, your passes today, your goals and your notes to the address below. " +
+        "Each time you ask, Minwise sends what you write, the app's name, the time, your passes today, your goals and your notes to the address below. " +
             "Nothing else leaves the phone. Without an answer, nothing opens.",
         Modifier.padding(vertical = 16.dp),
     )
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         StoredField(k.ai.url, "Address", "https://api.example.com/v1", keyboard = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false)) {
             set(k.ai.copy(url = it))
         }
@@ -320,21 +326,29 @@ private fun AiSection(k: KeeperConfig) {
             set(k.ai.copy(key = it))
         }
     }
-    Row(Modifier.padding(top = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-        LineButton("Test connection", {
-            busy = true
-            result = null
-            scope.launch {
-                result = testAi(k)
-                busy = false
-            }
-        }, enabled = !busy && k.canTest())
-        if (busy) TapeBar(1f, 1f, 12.dp, Modifier.width(48.dp))
-    }
+    LineButton(if (busy) "Asking the model" else "Test connection", {
+        busy = true
+        result = null
+        scope.launch {
+            result = testAi(k)
+            busy = false
+        }
+    }, Modifier.padding(top = 16.dp), enabled = k.canTest(), busy = busy)
     result?.let {
-        Text(
-            it, Modifier.padding(top = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
-            style = Type.body, color = c.text,
-        )
+        val ink = if (it.ok) c.text else c.stop
+        // The button sits at the end of a long page, so its answer would land below the screen.
+        val view = remember { BringIntoViewRequester() }
+        LaunchedEffect(it) { view.bringIntoView() }
+        Row(
+            Modifier.bringIntoViewRequester(view).padding(top = 12.dp, bottom = 16.dp).fillMaxWidth().clip(Mw.panel).background(if (it.ok) c.surface else c.stopGround)
+                .border(1.dp, if (it.ok) c.line else c.stop, Mw.panel).padding(16.dp).semantics { liveRegion = LiveRegionMode.Polite },
+            Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(if (it.ok) Icons.Check else Icons.Close, null, Modifier.size(20.dp), tint = ink)
+            Column(Modifier.weight(1f)) {
+                Text(if (it.ok) "Connected" else "Not connected", style = Type.strong, color = ink)
+                Text(it.said, style = Type.body, color = c.text)
+            }
+        }
     }
 }

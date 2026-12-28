@@ -99,7 +99,7 @@ fun AppData.reason(verdict: Verdict): String {
         Why.SESSION -> "A focus session is running."
         Why.LIMIT -> "The daily limit of ${span(rule?.limitMin ?: 0)} is used up" + (if (name.isEmpty()) "." else " ($name).")
         Why.SCHEDULE -> if (name.isEmpty()) "One of your rules closes it now." else "Your rule \"$name\" closes it now."
-        Why.PASS, Why.EMERGENCY, null -> ""
+        Why.PASS, null -> ""
     }
 }
 

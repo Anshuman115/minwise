@@ -41,8 +41,8 @@ val LEVELS = 1..5
 data class Level(
     val level: Int,
     val name: String,
-    val passesPerDay: Int,
-    val holdMin: Int,
+    /** How long the chat pauses after three noes in ten minutes. */
+    val pauseMin: Int,
 )
 
 @Serializable
@@ -68,7 +68,7 @@ enum class Action { ASK, PASS, HOLD }
 
 data class Turn(val mine: Boolean, val text: String)
 
-/** One check in: the app's name, why it is closed, passes used today and the local time in words. */
+/** What the model needs to know: the app's name, why it is closed, passes taken today and the local time in words. */
 data class Ask(val app: String, val because: String, val passesToday: Int, val time: String)
 
 data class Reply(val say: String, val action: Action, val minutes: Int, val remember: String?)
@@ -116,22 +116,22 @@ class Keeper(json: String) {
 
     fun systemPrompt(keeper: KeeperConfig, ask: Ask): String {
         val persona = persona(keeper.persona)
-        val caps = level(keeper.level)
+        val level = level(keeper.level)
         return fill(
             data.system,
             mapOf(
                 "name" to keeper.name, "app" to ask.app, "because" to ask.because,
                 "persona" to "${persona.name}. ${persona.about}", "time" to ask.time,
-                "level" to caps.level, "levelName" to caps.name, "used" to ask.passesToday,
-                "perDay" to caps.passesPerDay, "maxPass" to data.maxPass,
+                "level" to level.level, "levelName" to level.name, "used" to ask.passesToday,
+                "next" to ask.passesToday + 1, "maxPass" to data.maxPass,
                 "goals" to keeper.goals.trim().ifEmpty { "none given" },
                 "memory" to keeper.memory.joinToString("; ").ifEmpty { "none" },
             ),
         )
     }
 
-    /** Turns model output into a reply that can never exceed the limits the user set. Throws when it cannot be read. */
-    fun parseReply(content: String, keeper: KeeperConfig, passesToday: Int): Reply {
+    /** Turns model output into a reply. A pass is never longer than an hour, whatever the model says. Throws when it cannot be read. */
+    fun parseReply(content: String): Reply {
         val from = content.indexOf('{')
         val to = content.lastIndexOf('}')
         require(from in 0 until to) { UNREADABLE }
@@ -139,18 +139,12 @@ class Keeper(json: String) {
         val say = json.string("say")?.trim()
         val action = json.string("action").let { word -> Action.entries.find { it.name.lowercase() == word } }
         require(!say.isNullOrEmpty() && action != null) { UNREADABLE }
-        val caps = level(keeper.level)
-        val allowed = if (action == Action.PASS && passesToday >= caps.passesPerDay) Action.HOLD else action
         val wanted = (json["minutes"] as? JsonPrimitive)?.takeIf { !it.isString }?.doubleOrNull
             ?.takeIf { it.isFinite() }?.let(::jsRound) ?: data.defaultMinutes
         return Reply(
             say = say,
-            action = allowed,
-            minutes = when (allowed) {
-                Action.PASS -> wanted.coerceIn(1, data.maxPass)
-                Action.HOLD -> caps.holdMin
-                Action.ASK -> 0
-            },
+            action = action,
+            minutes = if (action == Action.PASS) wanted.coerceIn(1, data.maxPass) else 0,
             remember = json.string("remember")?.trim()?.take(NOTE_LENGTH)?.ifEmpty { null },
         )
     }

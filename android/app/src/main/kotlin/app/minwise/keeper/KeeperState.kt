@@ -31,15 +31,17 @@ fun KeeperConfig.canTest(): Boolean = ai.url.isNotBlank() && ai.model.isNotBlank
 
 fun KeeperConfig.isUnencrypted(): Boolean = ai.url.trim().startsWith("http://", ignoreCase = true)
 
-/** One real check in with the connected model, so a good result means the Gate will work. Says what came of it. */
-suspend fun testAi(keeper: KeeperConfig): String = try {
+data class Tested(val ok: Boolean, val said: String)
+
+/** One real question to the connected model, so a good result means the Gate will work. */
+suspend fun testAi(keeper: KeeperConfig): Tested = try {
     val reply = AiClient.answer(
         keeper, listOf(Turn(mine = true, text = "I need to tell Sam when dinner is, 5 minutes.")),
         Ask("Instagram", "this is a test of the connection", 0, "Monday 12:00"),
     )
-    "Connected. It said: \"${reply.say}\""
+    Tested(true, "It answered: \"${reply.say}\"")
 } catch (e: IOException) {
-    AiClient.failure(e)
+    Tested(false, AiClient.failure(e))
 } catch (e: IllegalArgumentException) {
-    AiClient.failure(e)
+    Tested(false, AiClient.failure(e))
 }

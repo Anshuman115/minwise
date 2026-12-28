@@ -24,11 +24,17 @@ import kotlinx.serialization.Serializable
 const val DEFAULT_GOAL = 90
 const val KEEP_DAYS = 120L
 
+/** This many noes within this time pause the chat. */
+private const val NOES = 3
+private const val NOES_WITHIN_MS = 10 * MIN
+
 @Serializable
 enum class EventKind {
     @SerialName("pass") PASS,
+    /** A no from the AI. One with minutes paused the chat, one without left it open. */
     @SerialName("hold") HOLD,
     @SerialName("leave") LEAVE,
+    /** Written before version 1.2.0. Data that holds one could not be read without it. */
     @SerialName("emergency") EMERGENCY,
     @SerialName("session") SESSION,
 }
@@ -108,23 +114,24 @@ fun AppData.withPass(target: String, minutes: Int, why: String?, now: Long): App
     events = events + Event(now, EventKind.PASS, target, minutes, why),
 )
 
-fun AppData.withHold(target: String, minutes: Int, why: String?, now: Long): AppData = copy(
-    live = live.copy(holds = live.holds + (target to now + minutes * MIN)),
-    events = events + Event(now, EventKind.HOLD, target, minutes, why),
-)
+/** Whether one more no pauses the chat. A pass or a pause starts the count again. */
+fun AppData.pauses(target: String, now: Long): Boolean {
+    val recent = events.filter { it.target == target && it.at > now - NOES_WITHIN_MS }
+    val fresh = recent.indexOfLast { it.kind == EventKind.PASS || it.kind == EventKind.HOLD && it.minutes > 0 } + 1
+    return recent.drop(fresh).count { it.kind == EventKind.HOLD } >= NOES - 1
+}
+
+fun AppData.withRefusal(target: String, pauseMin: Int, why: String?, now: Long): AppData {
+    val minutes = if (pauses(target, now)) pauseMin else 0
+    return copy(
+        live = if (minutes > 0) live.copy(holds = live.holds + (target to now + minutes * MIN)) else live,
+        events = events + Event(now, EventKind.HOLD, target, minutes, why),
+    )
+}
 
 fun AppData.withLeave(target: String, now: Long): AppData = copy(events = events + Event(now, EventKind.LEAVE, target))
 
 fun AppData.withoutPass(target: String): AppData = copy(live = live.copy(passes = live.passes - target))
-
-fun AppData.withEmergency(minutes: Int, now: Long): AppData = withoutSession(now).let {
-    it.copy(
-        live = it.live.copy(emergencyUntil = now + minutes * MIN),
-        events = it.events + Event(now, EventKind.EMERGENCY, minutes = minutes),
-    )
-}
-
-fun AppData.withoutEmergency(): AppData = copy(live = live.copy(emergencyUntil = 0))
 
 fun AppData.withSession(session: Session, now: Long): AppData =
     withoutSession(now).let { it.copy(live = it.live.copy(session = session)) }

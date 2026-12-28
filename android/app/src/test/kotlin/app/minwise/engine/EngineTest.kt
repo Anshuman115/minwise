@@ -1,5 +1,9 @@
 package app.minwise.engine
 
+import app.minwise.data.AppData
+import app.minwise.data.Event
+import app.minwise.data.EventKind
+import app.minwise.data.pauses
 import java.io.File
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -25,6 +29,7 @@ class EngineTest {
         val addresses: List<AddressCase>,
         val snoozes: List<SnoozeCase>,
         val replies: List<ReplyCase>,
+        val noes: List<NoCase>,
     )
 
     @Serializable
@@ -61,7 +66,13 @@ class EngineTest {
     private data class SnoozeCase(val heldSeconds: Double, val minutes: Int)
 
     @Serializable
-    private data class ReplyCase(val name: String, val content: String, val level: Int, val passesToday: Int, val reply: Read?)
+    private data class ReplyCase(val name: String, val content: String, val reply: Read?)
+
+    @Serializable
+    private data class NoCase(val name: String, val log: List<Logged>, val pauses: Boolean)
+
+    @Serializable
+    private data class Logged(val kind: EventKind, val target: String, val agoMin: Int, val minutes: Int)
 
     @Serializable
     private data class Read(val action: String, val minutes: Int, val say: String)
@@ -144,9 +155,18 @@ class EngineTest {
     fun replies() {
         assertTrue(vectors.replies.isNotEmpty())
         for (v in vectors.replies) {
-            fun read() = keeper.parseReply(v.content, KeeperConfig(level = v.level), v.passesToday)
+            fun read() = keeper.parseReply(v.content)
             if (v.reply == null) assertThrows(v.name, IllegalArgumentException::class.java) { read() }
             else assertEquals(v.name, v.reply, read().let { Read(it.action.name.lowercase(), it.minutes, it.say) })
+        }
+    }
+
+    @Test
+    fun noes() {
+        assertTrue(vectors.noes.isNotEmpty())
+        for (v in vectors.noes) {
+            val events = v.log.map { Event(-it.agoMin * MIN, it.kind, it.target, it.minutes) }
+            assertEquals(v.name, v.pauses, AppData(events = events).pauses("x", 0))
         }
     }
 }

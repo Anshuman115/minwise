@@ -47,14 +47,14 @@ function pick() {
     *{box-sizing:border-box}
     :host{${cssVars()}}
     #box{--corner:linear-gradient(var(--tape),var(--tape));position:fixed;display:none;outline:1px solid var(--tape);background:var(--corner) left top/12px 3px no-repeat,var(--corner) right top/12px 3px no-repeat,var(--corner) left bottom/12px 3px no-repeat,var(--corner) right bottom/12px 3px no-repeat}
-    form{font:425 14px/1.4 ${PAGE_FONT};pointer-events:auto;position:fixed;left:50%;bottom:16px;translate:-50% 0;width:min(600px,calc(100vw - 24px));padding:12px 16px;border-radius:6px;background:var(--face);color:var(--face-ink);display:grid;gap:10px;box-shadow:0 8px 28px #0007;color-scheme:dark}
+    form{font:425 14px/1.4 ${PAGE_FONT};pointer-events:auto;position:fixed;left:50%;bottom:16px;translate:-50% 0;width:min(600px,calc(100vw - 24px));padding:16px;border-radius:10px;background:var(--face);color:var(--face-ink);display:grid;gap:10px;box-shadow:0 8px 28px #0007;color-scheme:dark}
     form::before{content:'';height:8px;background:repeating-linear-gradient(90deg,var(--face-line) 0 1px,transparent 1px 8px) 0 0/100% 4px no-repeat,repeating-linear-gradient(90deg,var(--face-line) 0 1px,transparent 1px 40px)}
     header,.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
     header svg{flex:none}p{margin:0;font-size:17px;font-weight:730;font-stretch:90%}
     label{display:grid;gap:4px;flex:1 1 180px;color:var(--face-muted)}
-    input,select,button{font:inherit;color:inherit;min-height:44px;border-radius:4px}
-    input,select{width:100%;padding:0 8px;background:var(--face-recess);color:var(--face-ink);border:1px solid var(--face-line)}
-    button{cursor:pointer;padding:2px 9px;background:var(--face-button);font-weight:620;border:1px solid transparent}
+    input,select,button{font:inherit;color:inherit;min-height:44px;border-radius:6px}
+    input,select{width:100%;padding:0 12px;background:var(--face-recess);color:var(--face-ink);border:1px solid var(--face-line)}
+    button{cursor:pointer;padding:2px 14px;background:var(--face-button);font-weight:620;border:1px solid transparent}
     button:hover:enabled{border-color:var(--face-muted)}button[type=submit]{background:var(--tape);color:var(--on-tape)}
     :is(button,input,select):focus-visible{outline:2px solid var(--face-ink);outline-offset:2px}
     button:disabled{opacity:.48;cursor:default}[hidden]{display:none!important}

@@ -28,7 +28,7 @@ object AiClient {
     /** A failure whose message is written for the user. */
     class Refused(message: String) : IOException(message)
 
-    /** One real check in with the model. Throws [IOException] or [IllegalArgumentException] with a reason. */
+    /** One answer from the model. Throws [IOException] or [IllegalArgumentException] with a reason. */
     suspend fun answer(keeper: KeeperConfig, turns: List<Turn>, ask: Ask): Reply {
         val gatekeeper = Gatekeeper.keeper
         gatekeeper.refusal(keeper.ai.url)?.let { throw Refused(it) }
@@ -49,7 +49,7 @@ object AiClient {
         }.toString()
         val text = withTimeoutOrNull(TIMEOUT_MS.toLong()) { runInterruptible(Dispatchers.IO) { post(keeper, body) } }
             ?: throw Refused("No answer within ${TIMEOUT_MS / 1000} seconds. Check the address.")
-        return gatekeeper.parseReply(contentOf(text), keeper, ask.passesToday)
+        return gatekeeper.parseReply(contentOf(text))
     }
 
     /** Why there is no answer, in words for the user. */

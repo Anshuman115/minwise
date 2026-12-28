@@ -4,15 +4,16 @@ import {
   DAY_MIN, flipIn, focusedMin, inWindows, MIN, MY_HOURS, nextCheckMs, opensAt, phaseAt, verdict,
   type Live, type Phase, type Rule, type Verdict, type Window,
 } from '../src/engine';
+import { pauses } from '../src/actions';
 import { fromBackup, toBackup } from '../src/backup';
 import { parseReply, refusal, snoozeMinutes } from '../src/keeper';
 import { everythingUnder, onlyPath } from '../src/picked';
-import { defaults } from '../src/store';
+import { defaults, type LogEntry } from '../src/store';
 
 const windowsOf = (w: string | Window[]): Window[] => (typeof w === 'string' ? MY_HOURS : w);
 const rulesOf = (rules: object[]): Rule[] =>
   (rules as (Rule & { windows: string | Window[] })[]).map(r => ({ ...r, windows: windowsOf(r.windows) }));
-const liveOf = (state: object): Live => ({ passes: {}, holds: {}, emergencyUntil: 0, session: null, ...state });
+const liveOf = (state: object): Live => ({ passes: {}, holds: {}, session: null, ...state });
 
 describe('shared vectors', () => {
   for (const v of vectors.windows) test(`window: ${v.name}`, () => {
@@ -42,9 +43,13 @@ describe('shared vectors', () => {
   for (const v of vectors.addresses) test(`address: ${v.address}`, () => expect(refusal(v.address) === null).toBe(v.ok));
   for (const v of vectors.snoozes) test(`snooze: ${v.heldSeconds} s`, () => expect(snoozeMinutes(v.heldSeconds)).toBe(v.minutes));
   for (const v of vectors.replies) test(`reply: ${v.name}`, () => {
-    const read = () => parseReply(v.content, { ...defaults().keeper, level: v.level }, v.passesToday);
+    const read = () => parseReply(v.content);
     if (v.reply) expect(read()).toMatchObject(v.reply);
     else expect(read).toThrow();
+  });
+  for (const v of vectors.noes) test(`one more no: ${v.name}`, () => {
+    const log = v.log.map(e => ({ kind: e.kind as LogEntry['kind'], target: e.target, minutes: e.minutes, at: -e.agoMin * MIN }));
+    expect(pauses(log, 'x', 0)).toBe(v.pauses);
   });
 });
 

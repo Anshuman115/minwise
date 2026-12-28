@@ -23,11 +23,11 @@ class ModelTest {
     }
 
     @Test
-    fun anEmergencyPassEndsTheSessionAndKeepsItsMinutes() {
-        val data = AppData(live = Live(session = Session(listOf("x"), now - 12 * MIN, 25))).withEmergency(60, now)
-        assertNull(data.live.session)
-        assertEquals(now + 60 * MIN, data.live.emergencyUntil)
-        assertEquals(listOf(EventKind.SESSION to 12, EventKind.EMERGENCY to 60), data.events.map { it.kind to it.minutes })
+    fun dataWithAnEmergencyPassFromAnOlderVersionStillReads() {
+        val old = """{"goalMin":45,"live":{"emergencyUntil":${now + MIN}},"events":[{"at":$now,"kind":"emergency","minutes":60}]}"""
+        val data = Store.json.decodeFromString<AppData>(old)
+        assertEquals(45, data.goalMin)
+        assertEquals(60, data.events.single().minutes)
     }
 
     @Test

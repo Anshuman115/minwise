@@ -38,7 +38,6 @@ import app.minwise.data.moment
 import app.minwise.data.opening
 import app.minwise.data.span
 import app.minwise.data.time
-import app.minwise.data.withoutEmergency
 import app.minwise.data.withoutPass
 import app.minwise.engine.Close
 import app.minwise.engine.DAY_MIN
@@ -99,7 +98,7 @@ fun TodayScreen(data: AppData, onSettings: () -> Unit, onRules: () -> Unit) {
         Heading("This week")
         Week(today.week, today.goal)
         Text(today.comparison, Modifier.padding(top = 16.dp), style = Type.body, color = Mw.colors.text)
-        Counts(today.passes, today.holds, today.daysWithinGoal)
+        Counts(today.passes, today.noes, today.daysWithinGoal)
     }
 }
 
@@ -175,10 +174,6 @@ private fun ClosedNow(closed: ClosedNow, now: Long) {
     val c = Mw.colors
     val context = LocalContext.current
     Heading("Closed now")
-    if (closed.emergencyUntil != null) {
-        OpenRow("Everything is open until ${moment(closed.emergencyUntil, now)}.", "End now") { Store.update { it.withoutEmergency() } }
-        return
-    }
     if (closed.groups.isEmpty() && closed.passes.isEmpty()) {
         Text(
             if (closed.next == null) "Nothing is closed, and no rule is due in the next day." else "Nothing. The next hours start ${opening(closed.next, now)}.",
@@ -191,7 +186,7 @@ private fun ClosedNow(closed: ClosedNow, now: Long) {
             if (i > 0) Divide()
             val ids = group.apps
             val names = list(ids.map { rememberAppName(it) }, 3)
-            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 if (ids.size == 1) AppIcon(ids[0], 28.dp)
                 Column(Modifier.weight(1f)) {
                     if (ids.size > 1) Box(Modifier.padding(bottom = 8.dp)) { AppIcons(ids, 32.dp) }
@@ -201,11 +196,11 @@ private fun ClosedNow(closed: ClosedNow, now: Long) {
                             group.inSession -> "Closed for your session"
                             group.opens == null -> "Closed all day, every day"
                             else -> "Until ${moment(group.opens, now)}"
-                        } + if (ids.size > 1 && !group.inSession) ". Open the app to check in." else "",
+                        } + if (ids.size > 1 && !group.inSession) ". Start the app to ask for a pass." else "",
                     )
                 }
                 if (ids.size == 1 && !group.inSession) {
-                    LineButton("Check in", { context.startActivity(GateActivity.direct(context, ids[0])) })
+                    LineButton("Open for a while", { context.startActivity(GateActivity.direct(context, ids[0])) })
                 }
             }
         }
@@ -262,11 +257,12 @@ private fun Week(days: List<Day>, goal: Int) {
 }
 
 @Composable
-private fun Counts(passes: Int, holds: Int, days: Int) {
+private fun Counts(passes: Int, noes: Int, days: Int) {
+    Spacer(Modifier.height(16.dp))
     Divide(0.dp)
-    Row(Modifier.padding(top = 8.dp).fillMaxWidth()) {
+    Row(Modifier.padding(top = 16.dp).fillMaxWidth()) {
         Count(passes, if (passes == 1) "pass today" else "passes today", Modifier.weight(1f))
-        Count(holds, if (holds == 1) "hold today" else "holds today", Modifier.weight(1f))
+        Count(noes, if (noes == 1) "time the AI said no" else "times the AI said no", Modifier.weight(1f))
         Count(days, if (days == 1) "day within goal" else "days within goal in a row", Modifier.weight(1f))
     }
 }

@@ -3,11 +3,10 @@ import { h, render, type ComponentChild, type ComponentChildren } from 'preact';
 import {
   ArrowUp, Check, ChevronLeft, Crosshair, Globe, ListChecks, Lock, MessageSquare, Plus, Ruler, Settings, Timer, Trash2, X, type IconNode,
 } from 'lucide';
-import { endEmergency } from '../actions';
 import { clockAt, opensAt, verdict } from '../engine';
 import { siteById, sitesOn as onIn, type Site } from '../sites';
 import { defaults, follow, usageNow, type Data, type Usage } from '../store';
-import { countdown, moment } from '../words';
+import { moment } from '../words';
 
 const icons = {
   up: ArrowUp, check: Check, back: ChevronLeft, pick: Crosshair, sites: Globe, rules: ListChecks, lock: Lock, keeper: MessageSquare,
@@ -50,11 +49,7 @@ export function todayUse() {
   return { total, scale: Math.max(data.value.prefs.goalMin, total) * 1.1 };
 }
 
-export function EmergencyNotice() {
-  const left = data.value.live.emergencyUntil - now.value;
-  if (left <= 0) return null;
-  return <div class="notice row"><span class="grow">Everything is open for {countdown(left)}.</span><button class="btn" onClick={() => void endEmergency()}>End it now</button></div>;
-}
+export const Spinner = () => <span class="spinner" aria-hidden="true" />;
 
 export function Fav({ of }: { of: Site }) {
   return <img class="fav" alt="" src={`${chrome.runtime.getURL('_favicon/')}?pageUrl=${encodeURIComponent(`https://${of.hosts[0]}`)}&size=32`} />;

@@ -20,12 +20,11 @@ type Session = Plan & { targets: string[]; startedAt: number };
 export type Live = {
   passes: Record<string, number>;
   holds: Record<string, number>;
-  emergencyUntil: number;
   session: Session | null;
 };
 
 type Clock = { now: number; day: number; minute: number };
-type Why = 'emergency' | 'session' | 'pass' | 'schedule' | 'limit' | null;
+type Why = 'session' | 'pass' | 'schedule' | 'limit' | null;
 export type Verdict = { close: Close; why: Why; by: string | null };
 
 export const MIN = 60_000;
@@ -120,7 +119,6 @@ const usedSeconds = (rule: Rule, usage: Record<string, number>): number =>
   rule.targets.reduce((sum, t) => sum + (usage[t] ?? 0), 0);
 
 export function verdict(target: string, rules: Rule[], usage: Record<string, number>, live: Live, at: Clock): Verdict {
-  if (live.emergencyUntil > at.now) return { close: 'none', why: 'emergency', by: null };
   const { session } = live;
   if (session?.targets.includes(target) && phaseAt(session, at.now).phase === 'focus') {
     return { close: 'all', why: 'session', by: null };
@@ -162,7 +160,6 @@ export function nextCheckMs(target: string, rules: Rule[], usage: Record<string,
   const until = (t: number | undefined) => {
     if (t !== undefined && t > at.now) waits.push(t - at.now);
   };
-  until(live.emergencyUntil);
   until(live.passes[target]);
   for (const rule of rules) {
     if (!rule.on || !rule.targets.includes(target) || rule.limitMin === null) continue;

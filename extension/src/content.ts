@@ -5,7 +5,7 @@ import { loadPageFont, PAGE_FONT } from './page-font';
 import { regionOn, regionsOf, siteForHost, type Region } from './sites';
 import { follow, usageNow, type Data } from './store';
 import { cssVars } from './tokens';
-import { moment, span } from './words';
+import { moment, reason, span } from './words';
 import { caseDrawing } from './ui/case';
 
 type State = Pick<Data, 'rules' | 'sites' | 'live' | 'today' | 'prefs'>;
@@ -92,15 +92,14 @@ function cover(on: boolean) {
 
 const NOTE_CSS = `
 :host{all:initial;display:block;width:100%;contain:content}
-section{color-scheme:light dark;${cssVars()};box-sizing:border-box;max-width:520px;margin:32px auto;padding:0 12px;font:425 16px/1.5 ${PAGE_FONT};color:var(--text)}
-.plate{box-sizing:border-box;padding:16px 20px 20px;border-block:1px solid var(--line);display:grid;gap:4px;justify-items:start;background:var(--ground)}
-.meter{display:flex;align-items:center;width:100%;margin:0 0 8px}
-.case{display:block;flex:none;width:62px;margin-right:-6px;z-index:1}
-i{display:block;position:relative;align-self:flex-end;margin-bottom:10px;height:15px;width:0;background:repeating-linear-gradient(90deg,transparent 0 39px,var(--on-tape) 39px 40px) 0 1px/100% 9px no-repeat,repeating-linear-gradient(90deg,transparent 0 7px,var(--tape-minor) 7px 8px) 0 1px/100% 5px no-repeat,linear-gradient(var(--tape-upper),var(--tape-light) 8%,var(--tape-high) 15%,var(--tape) 46%,var(--tape-low) 84%,var(--tape-lower))}
+section{color-scheme:light dark;${cssVars()};box-sizing:border-box;max-width:min(520px,100% - 24px);margin:24px auto;padding:24px;border:1px solid var(--line);border-radius:10px;display:grid;gap:8px;justify-items:start;background:var(--ground);font:425 16px/1.5 ${PAGE_FONT};color:var(--text)}
+.meter{display:flex;align-items:center;width:100%;margin:0 0 4px}
+.case{flex:none;width:62px;margin-right:-6px;z-index:1}
+i{position:relative;align-self:flex-end;margin-bottom:10px;height:15px;width:0;background:repeating-linear-gradient(90deg,transparent 0 39px,var(--on-tape) 39px 40px) 0 1px/100% 9px no-repeat,repeating-linear-gradient(90deg,transparent 0 7px,var(--tape-minor) 7px 8px) 0 1px/100% 5px no-repeat,linear-gradient(var(--tape-upper),var(--tape-light) 8%,var(--tape-high) 15%,var(--tape) 46%,var(--tape-low) 84%,var(--tape-lower))}
 i::after{content:'';position:absolute;inset:-3px -5px -3px auto;width:6px;background:linear-gradient(90deg,var(--steel-seam),var(--steel) 60%,var(--steel-edge) 60% 85%,var(--steel-seam) 85%);border-radius:1px}
 h2{margin:0;font-size:24px;line-height:1.12;font-weight:825;font-stretch:79%;letter-spacing:-.025em}
-p{margin:0;color:var(--muted)}p:empty{display:none}
-button{all:unset;box-sizing:border-box;cursor:pointer;margin-top:8px;padding:0 14px;height:44px;border-radius:4px;background:var(--tape);color:var(--on-tape);font-size:14px;font-weight:620}
+p{margin:0;color:var(--muted)}p:empty{display:none}.line{margin-top:8px;color:var(--text)}
+button{all:unset;box-sizing:border-box;cursor:pointer;margin-top:12px;padding:0 16px;height:44px;border-radius:6px;background:var(--tape);color:var(--on-tape);font-size:14px;font-weight:620}
 button:hover{background:var(--tape-hover)}button:active{background:var(--tape-press)}
 button:focus-visible{outline:2px solid var(--text);outline-offset:3px}
 ::selection{background:var(--text);color:var(--ground)}`;
@@ -108,33 +107,15 @@ button:focus-visible{outline:2px solid var(--text);outline-offset:3px}
 function buildNote(region: Region): NonNullable<typeof note> {
   const host = document.createElement('minwise-note');
   const shadow = host.attachShadow({ mode: 'closed' });
-  const css = document.createElement('style');
-  css.textContent = NOTE_CSS;
-  const section = document.createElement('section');
-  const box = document.createElement('div');
-  box.className = 'plate';
-  const meter = document.createElement('div');
-  meter.className = 'meter';
-  meter.setAttribute('aria-hidden', 'true');
-  meter.innerHTML = caseDrawing(true);
-  const tape = document.createElement('i');
-  meter.append(tape);
-  const head = document.createElement('h2');
-  head.textContent = `${region.title} closed`;
-  const text = document.createElement('p');
-  const line = document.createElement('p');
-  if (state.prefs.showLines && state.prefs.lines.length) {
-    line.textContent = state.prefs.lines[Math.floor(Math.random() * state.prefs.lines.length)]!;
-  }
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.textContent = 'Check in';
-  button.addEventListener('click', openGate);
-  box.append(meter, head, text, line, button);
-  section.append(box);
-  shadow.append(css, section);
+  shadow.innerHTML = `<style>${NOTE_CSS}</style><section><div class="meter" aria-hidden="true">${caseDrawing(true)}<i></i></div><h2></h2><p></p><p class="line"></p><button>Open for a while</button></section>`;
+  const [text, line] = shadow.querySelectorAll('p');
+  // Titles and lines are the user's own text, so they never go through innerHTML.
+  shadow.querySelector('h2')!.textContent = region.says ?? `${region.id === 'home' ? `Your ${site()!.title} feed` : region.title} is closed`;
+  const { lines, showLines } = state.prefs;
+  if (showLines && lines.length) line!.textContent = lines[Math.floor(Math.random() * lines.length)]!;
+  shadow.querySelector('button')!.onclick = openGate;
   loadPageFont();
-  return { host, region, text, tape };
+  return { host, region, text: text!, tape: shadow.querySelector('i')! };
 }
 
 let regions: Region[] = [];
@@ -156,8 +137,8 @@ function place() {
   if (note.host.nextElementSibling !== anchor) anchor.before(note.host);
   if (note.text.textContent === caption.text) return;
   note.text.textContent = caption.text;
-  // Eight pixels a minute, so the ticks on the tape are real minutes.
-  note.tape.style.width = `min(${caption.usedMin * 8}px, calc(100% - 65px))`;
+  // Eight pixels a minute past the stub that always shows, so the ticks on the tape are real minutes.
+  note.tape.style.width = `min(${24 + caption.usedMin * 8}px, calc(100% - 65px))`;
 }
 
 function apply() {
@@ -174,7 +155,9 @@ function apply() {
   if (regions.length) {
     const opens = opensAt(here.id, state.rules, usage, state.live, at);
     const usedMin = Math.round(usage[here.id]! / 60);
-    const text = `${opens ? `Opens ${moment(opens, at.now)}.` : 'Closed all the time.'}${usedMin ? ` You were here ${span(usedMin)} today.` : ''}`;
+    const why = v.why === 'limit' ? reason(v, state.rules, here.title) : `Your rule keeps it closed${opens ? '' : ' all day'}.`;
+    const rest = here.custom ? 'The rest of the site still works.' : `Search and ${here.items ?? 'posts'} you open still work.`;
+    const text = `${why}${opens ? ` It opens ${moment(opens, at.now)}.` : ''} ${rest}${usedMin && v.why !== 'limit' ? ` You were here ${span(usedMin)} today.` : ''}`;
     caption = { text, usedMin };
   }
   const css = regions.flatMap(r => r.hide).map(s => `${s}{display:none!important}`).join('\n');

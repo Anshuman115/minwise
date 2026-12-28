@@ -12,6 +12,7 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -108,7 +109,7 @@ private fun Context.mayBeRestricted(): Boolean =
 @Composable
 fun ServiceOff(onFix: () -> Unit) {
     val c = Mw.colors
-    Column(Modifier.padding(top = 16.dp).fillMaxWidth().clip(Mw.panel).background(c.stopGround).padding(16.dp)) {
+    Column(Modifier.padding(top = 16.dp).fillMaxWidth().clip(Mw.panel).background(c.stopGround).border(1.dp, c.stop, Mw.panel).padding(16.dp)) {
         Text("Minwise is off", style = Type.strong, color = c.text)
         Text("Nothing is closed until you turn on its accessibility access.", style = Type.small, color = c.text)
         MainButton("Turn on", onFix, Modifier.padding(top = 12.dp))
@@ -150,7 +151,7 @@ fun AccessList(access: Access) {
 @Composable
 private fun AccessRow(icon: ImageVector, title: String, about: String, on: Boolean, needed: Boolean = false, onFix: () -> Unit) {
     val c = Mw.colors
-    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), Arrangement.spacedBy(12.dp)) {
+    Row(Modifier.fillMaxWidth().padding(16.dp), Arrangement.spacedBy(12.dp)) {
         Icon(icon, null, Modifier.padding(top = 2.dp).size(20.dp), tint = if (!on && needed) c.stop else c.muted)
         Column(Modifier.weight(1f)) {
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {

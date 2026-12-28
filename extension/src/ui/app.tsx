@@ -7,7 +7,7 @@ import { change, newId, type LogEntry } from '../store';
 import { DAY_NAMES, span, timeText } from '../words';
 import { FocusPage } from './focus';
 import { KeeperPage } from './keeperpage';
-import { Choice, data, EmergencyNotice, Fav, Icon, Mark, minutesOf, mount, now, SitePick, sitesOn, statusOf, Toasts, todayUse, usage } from './kit';
+import { Choice, data, Fav, Icon, Mark, minutesOf, mount, now, SitePick, sitesOn, statusOf, Toasts, todayUse, usage } from './kit';
 import { Rules } from './rules';
 import { SettingsPage } from './settings';
 import { enable, Sites } from './sitespage';
@@ -52,7 +52,6 @@ function Today() {
         </div>
         <Tape value={total} max={most} goal={goal} labels housed label={`${span(total)} used, goal ${span(goal)}`} />
       </section>
-      <EmergencyNotice />
       <div class="today-grid">
         <div class="today-ledger">
           <section class="stack">
@@ -125,7 +124,7 @@ function Welcome() {
         <SitePick from={builtin} value={picked} set={setPicked} />
         <section class="stack">
           <h2>When?</h2>
-          <Choice label="When feeds close" value={start} set={setStart} of={[['always', 'All the time'], ['during', 'At set hours'], ['limit', 'After 30 min a day']]} />
+          <Choice label="When feeds close" value={start} set={setStart} of={[['always', 'All the time'], ['during', 'At set hours'], ['limit', 'After 30 min']]} />
         </section>
         {refused && <p class="notice bad" role="alert">The browser did not give access, so nothing was closed. Minwise only runs on the sites you pick here.</p>}
         <div class="row wrap">

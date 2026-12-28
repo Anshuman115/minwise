@@ -1,6 +1,6 @@
 <resources>
     <string name="app_name">Minwise</string>
-    <string name="check_in">Check in</string>
+    <string name="open_for_a_while">Open for a while</string>
     <string name="guard_name">Minwise</string>
     <string name="guard_about">Closes the feeds and apps in your rules. To do that, Minwise sees which app is in front and finds the feed on screen by the names of its parts. It does not read or keep what you type, your messages or your passwords, and nothing about your screen leaves this phone.</string>
     <string name="guard_summary">Closes the feeds and apps in your rules</string>

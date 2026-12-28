@@ -8,7 +8,8 @@ export type Usage = Record<string, number>;
 type Today = { key: string; usage: Usage };
 export type LogEntry = {
   at: number;
-  kind: 'pass' | 'hold' | 'leave' | 'emergency' | 'session';
+  /** A hold with no minutes is a no that left the chat open. Logs from before version 1.2.0 also hold "emergency". */
+  kind: 'pass' | 'hold' | 'leave' | 'session';
   target: string;
   minutes: number;
   why?: string;
@@ -31,7 +32,7 @@ export type Data = {
 export const defaults = (): Data => ({
   rules: [],
   sites: structuredClone(emptySites),
-  live: { passes: {}, holds: {}, emergencyUntil: 0, session: null },
+  live: { passes: {}, holds: {}, session: null },
   today: { key: dayKey(), usage: {} },
   days: {},
   log: [],

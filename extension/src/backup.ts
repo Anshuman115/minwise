@@ -40,9 +40,9 @@ const isRule = shape<Rule>({
   windows: arr(isWindow), limitMin: (v): v is number | null => v === null || int(1, DAY_MIN)(v),
 });
 const isRegion = shape<Region>({
-  id: str, title: str, path: opt(path), hide: arr(selector), quiet: opt(bool), first: opt(bool), off: opt(bool),
+  id: str, title: str, says: opt(str), path: opt(path), hide: arr(selector), quiet: opt(bool), first: opt(bool), off: opt(bool),
 });
-const isSite = shape<Site>({ id: str, title: str, hosts: arr(host), regions: arr(isRegion), custom: opt(bool) });
+const isSite = shape<Site>({ id: str, title: str, hosts: arr(host), regions: arr(isRegion), custom: opt(bool), items: opt(str) });
 const isPreset = shape<Preset>({ id: str, name: str, focusMin: int(1, 240), breakMin: int(0, 60), rounds: int(1, 12), targets: arr(str) });
 const isWeb = shape<NonNullable<Backup['web']>>({
   rules: arr(isRule), presets: arr(isPreset), showLines: bool, lines: arr(str),

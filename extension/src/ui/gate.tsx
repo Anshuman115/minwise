@@ -1,31 +1,17 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { givePass, hold, openEverything, passesToday, turnBack } from '../actions';
+import { givePass, passesToday, refuse, turnBack } from '../actions';
 import { phaseAt } from '../engine';
-import { answerOnline, failure, greeting, personaOf, quick, snoozeMinutes, usesAi, withNote, type Reply, type Turn } from '../keeper';
+import { answerOnline, failure, greeting, levelOf, personaOf, quick, snoozeMinutes, usesAi, withNote, type Reply, type Turn } from '../keeper';
 import { gateSite, TURNED_BACK } from '../messages';
 import { readKey } from '../secret';
 import { change } from '../store';
 import { countdown, reason, span } from '../words';
-import { data, Icon, mount, now, opening, site, statusOf } from './kit';
+import { data, Icon, mount, now, opening, site, Spinner, statusOf } from './kit';
 import { Case, Pull } from './tape';
 
 const target = gateSite();
 /** A site can see this page's address and put it in a frame of its own. It only opens on the site it is about. */
 const framer = location.ancestorOrigins[0];
-
-function Emergency() {
-  const [open, setOpen] = useState(false);
-  const [min, setMin] = useState<number | null>(null);
-  if (!open) return <button class="btn plain" onClick={() => setOpen(true)}>Emergency pass</button>;
-  return (
-    <div class="emergency row wrap" role="group" aria-label="Emergency pass">
-      {min === null
-        ? [30, 60, 240, 1440].map(m => <button key={m} class="btn" onClick={() => setMin(m)}>{span(m)}</button>)
-        : <button class="btn main" onClick={() => void openEverything(target, min)}>Open everything for {span(min)}</button>}
-      <button class="btn plain" onClick={() => { setOpen(false); setMin(null); }}>Cancel</button>
-    </div>
-  );
-}
 
 /** Opens without a reason, for as long as the button was held. */
 function Snooze() {
@@ -93,15 +79,16 @@ function Gate() {
     const mine = said.trim();
     if (!mine || busy) return;
     setText('');
+    setProblem('');
     await ask([...turns, { from: 'you', text: mine }]);
     field.current?.focus();
   };
 
+  /** Also tries again after a failure, which stays in view until there is an answer. */
   const ask = async (next: Turn[]) => {
     setTurns(next);
     setBusy(true);
     setOffer(null);
-    setProblem('');
     let reply: Reply;
     try {
       reply = await answerOnline(keeper, await readKey(), next, {
@@ -112,6 +99,7 @@ function Gate() {
     } finally {
       setBusy(false);
     }
+    setProblem('');
     setTurns([...next, { from: 'keeper', text: reply.say }]);
     const { remember } = reply;
     if (remember) await change('keeper', k => withNote(k, remember));
@@ -119,7 +107,7 @@ function Gate() {
       setOffer(reply);
       setMinutes(reply.minutes);
     } else if (reply.action === 'hold') {
-      await hold(target, reply.minutes, next.at(-1)!.text);
+      await refuse(target, levelOf(keeper.level).pauseMin, next.at(-1)!.text);
     }
   };
 
@@ -144,12 +132,12 @@ function Gate() {
           <p class="muted">Left in this round.</p>
         </div>
       ) : !ai ? <Snooze /> : (
-        <div class="talk" ref={talk} role="log" aria-label={`Check in with ${keeper.name}`}>
+        <div class="talk" ref={talk} role="log" aria-label={`Chat with ${keeper.name}`}>
           {turns.map((t, i) => <p key={i} class={`say ${t.from}`}>{t.text}</p>)}
-          {busy && <p class="say" aria-label={`${keeper.name} is writing`}><span class="dots"><i /><i /><i /></span></p>}
-          {problem && !busy && (
+          {busy && !problem && <p class="say" aria-label={`${keeper.name} is writing`}><span class="dots"><i /><i /><i /></span></p>}
+          {problem && (
             <div class="notice row wrap" role="alert"><span class="grow">{problem} Nothing opens without an answer.</span>
-              <button class="btn" onClick={() => void ask(turns)}>Try again</button></div>
+              <button class="btn" disabled={busy} onClick={() => void ask(turns)}>{busy ? <><Spinner />Trying again</> : 'Try again'}</button></div>
           )}
           {offer && !held && (
             <div class="offer graphite">
@@ -160,7 +148,7 @@ function Gate() {
           {held && (
             <div class="hold">
               <Case of="side-locked" />
-              <div><span class="num big" role="timer">{countdown(holdUntil - now.value)}</span><p>You can ask again after this.</p></div>
+              <div><span class="num big" role="timer">{countdown(holdUntil - Date.now())}</span><p>A short pause after three times no. Then you can go on.</p></div>
             </div>
           )}
         </div>
@@ -177,7 +165,6 @@ function Gate() {
         )}
         <div class="gatefoot">
           <button class="btn" onClick={leave}>{session ? 'Back to focus' : 'Not now'}</button>
-          <Emergency />
         </div>
       </footer>
     </div>

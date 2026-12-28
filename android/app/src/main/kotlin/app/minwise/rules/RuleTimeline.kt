@@ -18,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.onFocusChanged
@@ -86,7 +87,7 @@ internal fun RuleTimeline(window: Window, except: Boolean, onChange: (Window) ->
     fun position(minute: Int, size: Float) = gutter + (size - gutter * 2).coerceAtLeast(1f) * minute / DAY_MIN
 
     Box(
-        modifier.fillMaxWidth().height(84.dp).onSizeChanged { width = it.width }
+        modifier.fillMaxWidth().height(84.dp).clip(Mw.panel).onSizeChanged { width = it.width }
             .drawWithCache {
                 val ticks = Path()
                 for (hour in 0..24) {

@@ -26,9 +26,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -92,15 +89,15 @@ fun RulesScreen(data: AppData, onSettings: () -> Unit, onOpen: (String?) -> Unit
         }
         MainButton("New rule", { onOpen(null) }, Modifier.padding(bottom = 16.dp))
         Panel {
-            data.rules.forEach { rule ->
-                Divide(0.dp)
+            data.rules.forEachIndexed { i, rule ->
+                if (i > 0) Divide()
                 val closed = remember(rule) {
                     if (!rule.on || rule.timing == When.ALWAYS && rule.limitMin != null) emptyList()
                     else stretches { minute -> WEEK.any { rule.scheduled(it, minute) } }
                 }
                 val title = rule.name.ifBlank { "Untitled rule" }
                 Column(Modifier.fillMaxWidth().clickable(onClickLabel = "Edit", role = Role.Button) { onOpen(rule.id) }
-                    .padding(top = 8.dp, bottom = 12.dp)) {
+                    .padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(title, Modifier.weight(1f), style = Type.title, color = if (rule.on) c.text else c.muted)
                         MwSwitch(rule.on, { on -> Rules.setOn(rule.id, on) }, Modifier.semantics { contentDescription = title })
@@ -229,13 +226,13 @@ private fun WindowEditor(w: Window, index: Int, onChange: (Window) -> Unit, onRe
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     Panel(Modifier.padding(top = 12.dp)) {
         val end = w.end % DAY_MIN
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.fillMaxWidth().padding(start = 8.dp, top = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             TimeButton(w.start, "Start", Modifier.weight(1f)) { onAdjust(); editing = "start" }
             Text("to", style = Type.label, color = Mw.colors.muted)
             TimeButton(end, "End", Modifier.weight(1f)) { onAdjust(); editing = "end" }
             TapIcon(Icons.Close, "Remove hours ${index + 1}", onRemove, tint = Mw.colors.muted)
         }
-        if (w.end <= w.start) Note("next day", Modifier.align(Alignment.End).padding(end = 48.dp))
+        if (w.end <= w.start) Note("next day", Modifier.align(Alignment.End).padding(top = 4.dp, end = 56.dp))
         Days(w.days) { onChange(w.copy(days = it)) }
     }
     editing?.let { which ->
@@ -261,21 +258,16 @@ private fun TimeButton(minute: Int, label: String, modifier: Modifier, onClick: 
 @Composable
 private fun Days(days: List<Int>, onChange: (List<Int>) -> Unit) {
     val c = Mw.colors
-    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), Arrangement.spacedBy(2.dp)) {
+    Row(Modifier.fillMaxWidth().padding(8.dp), Arrangement.spacedBy(4.dp)) {
         WEEK.forEach { day ->
             val on = day in days
             Box(
-                Modifier.weight(1f).clip(Mw.tape)
+                Modifier.weight(1f).clip(Mw.control).background(if (on) c.text else c.sunken)
                     .toggleable(on, role = Role.Checkbox) { onChange((if (on) days - day else days + day).sorted()) }
                     .semantics { contentDescription = DAY_NAMES[day] }
-                    .heightIn(min = 48.dp)
-                    .drawBehind {
-                        if (!on) return@drawBehind
-                        val mark = Size(16.dp.toPx(), 2.dp.toPx())
-                        drawRect(c.text, Offset((size.width - mark.width) / 2, size.height - 10.dp.toPx()), mark)
-                    },
+                    .heightIn(min = 44.dp),
                 Alignment.Center,
-            ) { Text(DAY_NAMES[day].take(1), Modifier.clearAndSetSemantics {}, style = Type.label, color = if (on) c.text else c.muted) }
+            ) { Text(DAY_NAMES[day].take(1), Modifier.clearAndSetSemantics {}, style = Type.label, color = if (on) c.ground else c.muted) }
         }
     }
 }

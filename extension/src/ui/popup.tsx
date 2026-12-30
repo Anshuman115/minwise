@@ -1,5 +1,5 @@
 import { endPass } from '../actions';
-import { tellPage } from '../messages';
+import { runsIn, tellPage, tellWorker } from '../messages';
 import { originsOf, siteAt, siteForHost, withSites } from '../sites';
 import { change } from '../store';
 import { countdown, reason, span } from '../words';
@@ -8,6 +8,7 @@ import { data, Fav, Icon, Mark, minutesOf, mount, now, opening, sitePair, sitesO
 
 const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
 const url = tab?.url?.startsWith('http') ? new URL(tab.url) : null;
+const running = tab?.id !== undefined && await runsIn(tab.id);
 const page = (hash: string) => () => void chrome.tabs.create({ url: `app.html#${hash}` }).then(() => close());
 
 function Here({ url, tabId }: { url: URL; tabId: number }) {
@@ -26,6 +27,20 @@ function Here({ url, tabId }: { url: URL; tabId: number }) {
         <h2>{next.title}</h2>
         <p class="muted small">Minwise does not run on this site.</p>
         <button class="btn main" onClick={add}>Add this site</button>
+      </section>
+    );
+  }
+  if (!running) {
+    const start = async () => {
+      await chrome.permissions.request({ origins: originsOf(known) });
+      await tellWorker({ type: 'start' });
+      close();
+    };
+    return (
+      <section class="box">
+        <h2>{known.title}</h2>
+        <p>Minwise is not running on this page, so nothing is closed.</p>
+        <button class="btn main" onClick={start}>Start it</button>
       </section>
     );
   }

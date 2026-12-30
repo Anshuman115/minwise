@@ -8,7 +8,8 @@ import { span } from './words';
 
 const SCRIPT = 'sites';
 
-async function syncScripts() {
+/** Puts the page script on the chosen sites. `again` also starts it in open pages when the list has not changed. */
+async function syncScripts(again: boolean) {
   const origins = sitesOn((await load('sites')).sites).flatMap(originsOf);
   const allowed = await Promise.all(origins.map(o => chrome.permissions.contains({ origins: [o] })));
   const matches = origins.filter((_, i) => allowed[i]);
@@ -17,6 +18,7 @@ async function syncScripts() {
     if (existing) await chrome.scripting.unregisterContentScripts({ ids: [SCRIPT] });
     return;
   }
+  if (existing && !again && [...existing.matches ?? []].sort().join() === [...matches].sort().join()) return;
   const script = { id: SCRIPT, matches, js: ['content.js'], runAt: 'document_start' as const, persistAcrossSessions: true };
   if (existing) await chrome.scripting.updateContentScripts([script]);
   else await chrome.scripting.registerContentScripts([script]);
@@ -31,7 +33,7 @@ async function syncScripts() {
 
 /** Overlapping runs would race on the one registration, so they queue. */
 let syncing = Promise.resolve();
-const sync = () => (syncing = syncing.then(syncScripts).catch(console.error));
+const sync = (again = false) => (syncing = syncing.then(() => syncScripts(again)).catch(console.error));
 
 /** Shows the minutes left and wakes for the next one, so the badge stays right and the phase change lands on time. */
 async function syncSession() {
@@ -63,8 +65,11 @@ async function wake(before: string) {
   await syncSession();
 }
 
+// Every time the worker starts, not only after an install: a browser can lose the registration, and then nothing closes.
+void sync();
+
 chrome.runtime.onInstalled.addListener(({ reason }) => {
-  void sync();
+  void sync(true);
   void syncSession();
   if (reason === 'install') void chrome.tabs.create({ url: 'app.html' });
 });
@@ -84,6 +89,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
 
 chrome.runtime.onMessage.addListener((message: ToWorker, sender) => {
   if (message.type === 'use') void addUse(message.site, message.seconds);
+  else if (message.type === 'start') void sync(true);
   else if (sender.tab?.id !== undefined) {
     // Going back could land on another closed page of the same site.
     void chrome.tabs.update(sender.tab.id, { url: 'chrome://newtab/' });

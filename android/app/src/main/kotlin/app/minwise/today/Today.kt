@@ -107,7 +107,7 @@ fun TodayScreen(data: AppData, onSettings: () -> Unit, onRules: () -> Unit) {
         Heading("Last seven days")
         Week(today.week, today.goal)
         Text(today.comparison, Modifier.padding(top = 24.dp), style = Type.body, color = Mw.colors.text)
-        Counts(today.passes, today.noes, today.daysWithinGoal)
+        Counts(today.passes, today.noes)
     }
 }
 
@@ -315,13 +315,12 @@ private fun Fit(text: String, color: Color, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun Counts(passes: Int, noes: Int, days: Int) {
+private fun Counts(passes: Int, noes: Int) {
     Spacer(Modifier.height(24.dp))
     Divide()
     Row(Modifier.padding(top = 16.dp).fillMaxWidth()) {
         Count(passes, if (passes == 1) "pass today" else "passes today", Modifier.weight(1f))
         Count(noes, if (noes == 1) "time the AI said no" else "times the AI said no", Modifier.weight(1f))
-        Count(days, if (days == 1) "day within goal" else "days within goal in a row", Modifier.weight(1f))
     }
 }
 

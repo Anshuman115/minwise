@@ -3,7 +3,6 @@ package app.minwise.today
 import app.minwise.data.AppData
 import app.minwise.engine.Rule
 import java.time.LocalDate
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -13,14 +12,6 @@ class StatsTest {
         goalMin = 30, rules = listOf(Rule("r", targets = listOf("com.reddit.frontpage"))),
         days = minutes.withIndex().associate { (back, m) -> today.minusDays(back.toLong()).toString() to mapOf("com.reddit.frontpage" to m * 60, "gone" to 9999) },
     )
-
-    @Test
-    fun daysInARowStopAtTheFirstDayOver() {
-        assertEquals(2, used(10, 30, 31, 5).daysWithinGoal(today))
-        assertEquals(4, used(10, 30, 0, 5).daysWithinGoal(today))
-        assertEquals(0, used(99, 1).daysWithinGoal(today))
-        assertEquals(0, AppData().daysWithinGoal(today))
-    }
 
     @Test
     fun theWeekIsComparedOnFullDays() {

@@ -48,7 +48,6 @@ data class TodayState(
     val passes: Int,
     /** How often the AI said no. */
     val noes: Int,
-    val daysWithinGoal: Int,
 )
 
 fun AppData.today(now: Long): TodayState {
@@ -70,7 +69,6 @@ fun AppData.today(now: Long): TodayState {
         comparison = comparison(date),
         passes = countToday(EventKind.PASS, now),
         noes = countToday(EventKind.HOLD, now),
-        daysWithinGoal = daysWithinGoal(date),
     )
 }
 

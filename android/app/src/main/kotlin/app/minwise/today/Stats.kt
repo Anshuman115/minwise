@@ -14,17 +14,6 @@ fun AppData.week(today: LocalDate): List<Day> = (6L downTo 0).map { today.minusD
 
 private val AppData.firstDay: LocalDate? get() = days.keys.minOrNull()?.let(LocalDate::parse)
 
-fun AppData.daysWithinGoal(today: LocalDate): Int {
-    val first = firstDay ?: return 0
-    var day = today
-    var count = 0
-    while (day >= first && minutesOn(day) <= goalMin) {
-        count++
-        day = day.minusDays(1)
-    }
-    return count
-}
-
 fun AppData.comparison(today: LocalDate): String {
     val first = firstDay ?: return "Your first day is being measured. Last week shows up here once there is one."
     fun average(from: Long, to: Long): Int = (from..to).sumOf { minutesOn(today.minusDays(it)) } / (to - from + 1).toInt()

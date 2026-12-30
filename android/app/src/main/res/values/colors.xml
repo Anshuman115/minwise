@@ -1,21 +1,17 @@
 <resources>
-    <!-- DESIGN.md, Tokens. kit/Theme.kt hands them to Compose. The metal of the tape is in kit/Tape.kt. -->
-    <color name="ground">#EEECE4</color>
-    <color name="surface">#F8F6EF</color>
-    <color name="sunken">#DBD8CB</color>
-    <color name="control">#E4E0D3</color>
-    <color name="line">#C6C1B3</color>
-    <color name="text">#22231D</color>
-    <color name="muted">#5D5C50</color>
-    <color name="stop">#A32C22</color>
-    <color name="stop_ground">#F2DCD4</color>
-
-    <!-- The same in both themes. -->
-    <color name="tape">#FFC928</color>
-    <color name="tape_edge">#B78013</color>
-    <color name="on_tape">#262016</color>
-    <color name="case_face">#262821</color>
-    <color name="face_ink">#F2F0E5</color>
-    <color name="face_muted">#C8C6B8</color>
-    <color name="icon_hook">#E0E1D7</color>
+    <!-- DESIGN.md, Tokens. kit/Theme.kt hands them to Compose. The colours of the sky are in kit/Sky.kt. -->
+    <color name="ground">#F6F5F1</color>
+    <color name="raised">#FFFFFF</color>
+    <color name="glass">#B0FFFFFF</color>
+    <color name="press">#FFFFFF</color>
+    <color name="line">#22142030</color>
+    <color name="edge">#85142030</color>
+    <color name="text">#142030</color>
+    <color name="muted">#435364</color>
+    <color name="fill">#142030</color>
+    <color name="on_fill">#F6F5F1</color>
+    <color name="warm">#A35211</color>
+    <color name="cool">#2B689F</color>
+    <color name="stop">#A53A26</color>
+    <color name="stop_ground">#F7E4DE</color>
 </resources>

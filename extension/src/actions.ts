@@ -1,6 +1,6 @@
 /** Everything that can happen to the live state, each with its log entry, in one write. Mirrored by android Model.kt. */
-import { dayKey, focusedMin, MIN, phaseAt, sessionMs, type Live, type Plan } from './engine';
-import { change, update, type Data, type LogEntry } from './store';
+import { clockAt, dayKey, focusedMin, MIN, phaseAt, sessionMs, type Live, type Plan } from './engine';
+import { change, update, type Data, type LogEntry, type Usage } from './store';
 
 const DAY_MS = 86_400_000;
 const KEEP_DAYS = 120;
@@ -56,8 +56,9 @@ export const settleSession = (): Promise<void> => act((s, now) =>
 
 export const addUse = (site: string, seconds: number): Promise<void> => update(['today', 'days'], ({ today, days }) => {
   const key = dayKey();
-  const used = today.key === key ? today.usage : {};
-  const patch = { today: { key, usage: { ...used, [site]: (used[site] ?? 0) + seconds } } };
+  const { usage, quarters = {} } = today.key === key ? today : { usage: {} as Usage };
+  const quarter = Math.floor(clockAt().minute / 15);
+  const patch = { today: { key, usage: { ...usage, [site]: (usage[site] ?? 0) + seconds }, quarters: { ...quarters, [quarter]: (quarters[quarter] ?? 0) + seconds } } };
   if (today.key === key) return patch;
   const oldest = dayKey(new Date(Date.now() - KEEP_DAYS * DAY_MS));
   return { ...patch, days: Object.fromEntries(Object.entries({ ...days, [today.key]: today.usage }).filter(([day]) => day >= oldest)) };

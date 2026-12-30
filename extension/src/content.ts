@@ -1,12 +1,11 @@
 /** Runs only on sites the user added. Hides feeds, places the closed note, covers closed sites, counts time. */
 import { clockAt, nextCheckMs, opensAt, verdict, type Verdict } from './engine';
 import { gatePage, tellWorker, TURNED_BACK, type ToPage } from './messages';
-import { loadPageFont, PAGE_FONT } from './page-font';
+import { loadPageFonts, PAGE_FONT, PAGE_SERIF } from './page-font';
 import { regionOn, regionsOf, siteForHost, type Region } from './sites';
 import { follow, usageNow, type Data } from './store';
 import { cssVars } from './tokens';
 import { moment, reason, span } from './words';
-import { caseDrawing } from './ui/case';
 
 type State = Pick<Data, 'rules' | 'sites' | 'live' | 'today' | 'prefs'>;
 
@@ -19,7 +18,7 @@ let href = '';
 let entry: { region: string; path: string } | null = null;
 
 const style = document.createElement('style');
-let note: { host: HTMLElement; region: Region; text: HTMLElement; tape: HTMLElement } | null = null;
+let note: { host: HTMLElement; region: Region; text: HTMLElement } | null = null;
 let gate: HTMLIFrameElement | null = null;
 let covered = false;
 
@@ -90,36 +89,36 @@ function cover(on: boolean) {
   }
 }
 
+/** A closed sky: a few stars and the horizon, with no light on it. */
+const STARS = [[8, 24], [17, 62], [29, 18], [38, 48], [52, 26], [63, 58], [71, 16], [84, 44], [93, 22]]
+  .map(([x, y], i) => `radial-gradient(circle at ${x}% ${y}px,light-dark(#0000,#d6e4f6${i % 2 ? '66' : 'aa'}) .6px,#0000 1.2px)`).join();
 const NOTE_CSS = `
 :host{all:initial;display:block;width:100%;contain:content}
-section{color-scheme:light dark;${cssVars()};box-sizing:border-box;max-width:min(520px,100% - 24px);margin:24px auto;padding:24px;border:1px solid var(--line);border-radius:10px;display:grid;gap:8px;justify-items:start;background:var(--ground);font:425 16px/1.5 ${PAGE_FONT};color:var(--text)}
-.meter{display:flex;align-items:center;width:100%;margin:0 0 4px}
-.case{flex:none;width:62px;margin-right:-6px;z-index:1}
-i{position:relative;align-self:flex-end;margin-bottom:10px;height:15px;width:0;background:repeating-linear-gradient(90deg,transparent 0 39px,var(--on-tape) 39px 40px) 0 1px/100% 9px no-repeat,repeating-linear-gradient(90deg,transparent 0 7px,var(--tape-minor) 7px 8px) 0 1px/100% 5px no-repeat,linear-gradient(var(--tape-upper),var(--tape-light) 8%,var(--tape-high) 15%,var(--tape) 46%,var(--tape-low) 84%,var(--tape-lower))}
-i::after{content:'';position:absolute;inset:-3px -5px -3px auto;width:6px;background:linear-gradient(90deg,var(--steel-seam),var(--steel) 60%,var(--steel-edge) 60% 85%,var(--steel-seam) 85%);border-radius:1px}
-h2{margin:0;font-size:24px;line-height:1.12;font-weight:825;font-stretch:79%;letter-spacing:-.025em}
-p{margin:0;color:var(--muted)}p:empty{display:none}.line{margin-top:8px;color:var(--text)}
-button{all:unset;box-sizing:border-box;cursor:pointer;margin-top:12px;padding:0 16px;height:44px;border-radius:6px;background:var(--tape);color:var(--on-tape);font-size:14px;font-weight:620}
-button:hover{background:var(--tape-hover)}button:active{background:var(--tape-press)}
+section{color-scheme:light dark;${cssVars()};box-sizing:border-box;position:relative;overflow:hidden;isolation:isolate;max-width:min(520px,100% - 24px);margin:24px auto;padding:116px 28px 28px;border-radius:24px;box-shadow:inset 0 0 0 1px var(--line);text-align:center;background:${STARS},linear-gradient(light-dark(#b9cde0,#05070c),light-dark(#e3e9ed,#0b1420) 92px);font:400 15px/22px ${PAGE_FONT};color:var(--text)}
+section::before{content:'';position:absolute;z-index:-1;left:50%;top:78px;width:1800px;height:1800px;margin-left:-900px;border-radius:50%;background:var(--ground);box-shadow:0 0 0 1px light-dark(#2842604d,#bed4ec38),0 0 36px 2px light-dark(#fff,#46709e80)}
+h2{margin:0;font:300 26px/32px ${PAGE_SERIF};text-wrap:balance}
+p{margin:8px 0 0;color:var(--muted);text-wrap:pretty}p:empty{display:none}.line{margin-top:16px;color:var(--text)}
+button{all:unset;box-sizing:border-box;cursor:pointer;margin-top:20px;padding:0 24px;height:48px;border-radius:18px;background:var(--fill);color:var(--on-fill);font-weight:600}
+button:hover{opacity:.9}button:active{opacity:.8}
 button:focus-visible{outline:2px solid var(--text);outline-offset:3px}
-::selection{background:var(--text);color:var(--ground)}`;
+::selection{background:var(--fill);color:var(--on-fill)}`;
 
 function buildNote(region: Region): NonNullable<typeof note> {
   const host = document.createElement('minwise-note');
   const shadow = host.attachShadow({ mode: 'closed' });
-  shadow.innerHTML = `<style>${NOTE_CSS}</style><section><div class="meter" aria-hidden="true">${caseDrawing(true)}<i></i></div><h2></h2><p></p><p class="line"></p><button>Open for a while</button></section>`;
+  shadow.innerHTML = `<style>${NOTE_CSS}</style><section><h2></h2><p></p><p class="line"></p><button>Open for a while</button></section>`;
   const [text, line] = shadow.querySelectorAll('p');
   // Titles and lines are the user's own text, so they never go through innerHTML.
   shadow.querySelector('h2')!.textContent = region.says ?? `${region.id === 'home' ? `Your ${site()!.title} feed` : region.title} is closed`;
   const { lines, showLines } = state.prefs;
   if (showLines && lines.length) line!.textContent = lines[Math.floor(Math.random() * lines.length)]!;
   shadow.querySelector('button')!.onclick = openGate;
-  loadPageFont();
-  return { host, region, text: text!, tape: shadow.querySelector('i')! };
+  loadPageFonts();
+  return { host, region, text: text! };
 }
 
 let regions: Region[] = [];
-let caption = { text: '', usedMin: 0 };
+let caption = '';
 
 function place() {
   const region = regions.find(r => !r.quiet && r.hide.length);
@@ -135,10 +134,7 @@ function place() {
     note = buildNote(region);
   }
   if (note.host.nextElementSibling !== anchor) anchor.before(note.host);
-  if (note.text.textContent === caption.text) return;
-  note.text.textContent = caption.text;
-  // Eight pixels a minute past the stub that always shows, so the ticks on the tape are real minutes.
-  note.tape.style.width = `min(${24 + caption.usedMin * 8}px, calc(100% - 65px))`;
+  if (note.text.textContent !== caption) note.text.textContent = caption;
 }
 
 function apply() {
@@ -157,8 +153,7 @@ function apply() {
     const usedMin = Math.round(usage[here.id]! / 60);
     const why = v.why === 'limit' ? reason(v, state.rules, here.title) : `Your rule keeps it closed${opens ? '' : ' all day'}.`;
     const rest = here.custom ? 'The rest of the site still works.' : `Search and ${here.items ?? 'posts'} you open still work.`;
-    const text = `${why}${opens ? ` It opens ${moment(opens, at.now)}.` : ''} ${rest}${usedMin && v.why !== 'limit' ? ` You were here ${span(usedMin)} today.` : ''}`;
-    caption = { text, usedMin };
+    caption = `${why}${opens ? ` It opens ${moment(opens, at.now)}.` : ''} ${rest}${usedMin && v.why !== 'limit' ? ` You were here ${span(usedMin)} today.` : ''}`;
   }
   const css = regions.flatMap(r => r.hide).map(s => `${s}{display:none!important}`).join('\n');
   if (style.textContent !== css) style.textContent = css;

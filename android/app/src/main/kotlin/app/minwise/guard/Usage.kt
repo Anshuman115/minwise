@@ -6,7 +6,10 @@ import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.os.Build
 import android.os.Process
+import app.minwise.data.DayLine
+import app.minwise.data.QUARTERS
 import app.minwise.data.Store
+import app.minwise.data.addSpan
 import app.minwise.data.dayOf
 import app.minwise.data.startMs
 import app.minwise.data.targets
@@ -20,12 +23,19 @@ class Use(val at: Long, val kind: Kind, val app: String? = null, val screen: Str
     enum class Kind { SHOWN, GONE, ALL_GONE }
 }
 
-fun tally(log: Sequence<Use>, until: Long, zone: ZoneId): Map<LocalDate, Map<String, Int>> {
+/** Seconds by day and app. [onSpan] also hears each stretch an app was in front. */
+fun tally(
+    log: Sequence<Use>,
+    until: Long,
+    zone: ZoneId,
+    onSpan: (from: Long, to: Long) -> Unit = { _, _ -> },
+): Map<LocalDate, Map<String, Int>> {
     class Open(val since: Long, val screens: MutableSet<String?>)
 
     val open = HashMap<String, Open>()
     val millis = HashMap<LocalDate, HashMap<String, Long>>()
     fun close(app: String, since: Long, end: Long) {
+        onSpan(since, end)
         var from = since
         while (from < end) {
             val day = dayOf(from, zone)
@@ -89,7 +99,9 @@ object Usage {
                 else -> null
             }
         }
-        val counted = tally(log, now, zone)
+        val today = dayOf(now)
+        val quarters = IntArray(QUARTERS)
+        val counted = tally(log, now, zone) { from, to -> quarters.addSpan(from, to, today, zone) }
         if (counted.isEmpty()) return@withContext
         Store.update { data ->
             // The system forgets events after some days, so a day it knows less about than Minwise keeps its count.
@@ -98,7 +110,9 @@ object Usage {
                 val kept = data.days[key].orEmpty()
                 key to if (day == dayOf(now)) kept + apps else kept + apps.filter { (app, s) -> s > (kept[app] ?: 0) }
             }
-            data.copy(days = data.days + fresh)
+            // The log has when as well as how long, so it also draws today again.
+            val line = if (today in counted) DayLine(today.toString(), quarters.map { it / 1000 }) else data.line
+            data.copy(days = data.days + fresh, line = line)
         }
     }
 }

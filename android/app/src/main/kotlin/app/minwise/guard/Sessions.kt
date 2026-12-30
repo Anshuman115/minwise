@@ -92,7 +92,7 @@ object Sessions {
 
     private fun base(context: Context, channel: String) = Notification.Builder(context, channel)
         .setSmallIcon(R.drawable.ic_note)
-        .setColor(context.getColor(R.color.tape))
+        .setColor(context.getColor(R.color.cool))
         .setContentIntent(
             PendingIntent.getActivity(
                 context, 0, MainActivity.atFocus(context), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,

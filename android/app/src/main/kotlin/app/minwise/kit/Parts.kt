@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
@@ -26,12 +28,16 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -48,36 +54,53 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.max
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import app.minwise.data.Apps
+import app.minwise.engine.DAY_MIN
 import app.minwise.engine.MIN
+import app.minwise.engine.Stretch
 import kotlinx.coroutines.delay
 
-private val WIDTH = 640.dp
+/** The widest a column of rows gets. */
+val WIDTH = 640.dp
+
+/** The room the floating bar takes at the bottom of a page, the system's own below it included. None without a bar. */
+val LocalBarSpace = staticCompositionLocalOf { 0.dp }
 
 @Composable
 fun rememberNow(step: Long = MIN): State<Long> {
@@ -92,51 +115,110 @@ fun rememberNow(step: Long = MIN): State<Long> {
     }
 }
 
+/** A scrolling page: a [header] with its own sky across the width, then rows on the land. */
 @Composable
 fun Page(
-    title: String,
-    onBack: (() -> Unit)? = null,
-    actions: @Composable RowScope.() -> Unit = {},
+    header: @Composable () -> Unit,
     bottom: (@Composable ColumnScope.() -> Unit)? = null,
-    showHeader: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val insets = WindowInsets.statusBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
-    Column(Modifier.fillMaxSize().background(Mw.colors.ground).windowInsetsPadding(insets).imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-        if (showHeader) Row(
-            Modifier.widthIn(max = WIDTH).fillMaxWidth().heightIn(min = 64.dp)
-                .padding(start = if (onBack == null) 16.dp else 4.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (onBack != null) TapIcon(Icons.Back, "Back", onBack)
-            Text(
-                title,
-                Modifier.weight(1f).padding(start = if (onBack == null) 0.dp else 8.dp).semantics { heading() },
-                style = Type.head, color = Mw.colors.text,
+    val c = Mw.colors
+    val scroll = rememberScrollState()
+    val sides = WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)
+    val system = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val end = if (bottom == null) max(LocalBarSpace.current, system) else 0.dp
+    Column(Modifier.fillMaxSize().background(c.ground).windowInsetsPadding(sides).imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.weight(1f)) {
+            Column(Modifier.fillMaxSize().verticalScroll(scroll), horizontalAlignment = Alignment.CenterHorizontally) {
+                header()
+                Column(
+                    Modifier.widthIn(max = WIDTH).fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 32.dp + end),
+                    content = content,
+                )
+            }
+            // What scrolls up passes behind the clock, not through it.
+            Spacer(
+                Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars)
+                    .drawBehind {
+                        val fade = Brush.verticalGradient(.6f to c.ground, 1f to c.ground.copy(alpha = 0f))
+                        drawRect(fade, alpha = (scroll.value / 48.dp.toPx()).coerceIn(0f, 1f))
+                    },
             )
-            actions()
         }
-        // A page without a way back is a place, and those stand on the navigation bar of the app.
-        val end = if (bottom == null && onBack != null) WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() else 0.dp
-        Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).widthIn(max = WIDTH).fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, top = if (showHeader) 8.dp else 0.dp, bottom = 32.dp + end),
-            content = content,
-        )
         if (bottom != null) {
-            HorizontalDivider(color = Mw.colors.line)
-            Column(
-                Modifier.widthIn(max = WIDTH).fillMaxWidth().background(Mw.colors.surface).windowInsetsPadding(WindowInsets.navigationBars)
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                content = bottom,
-            )
+            HorizontalDivider(color = c.line)
+            Box(Modifier.fillMaxWidth().background(c.raised), Alignment.TopCenter) {
+                Column(
+                    Modifier.widthIn(max = WIDTH).fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars)
+                        .padding(horizontal = 24.dp, vertical = 12.dp),
+                    content = bottom,
+                )
+            }
+        }
+    }
+}
+
+/** The top of a page that names itself over a lit sky: its title in the middle and Settings at the side. */
+@Composable
+fun SkyTitle(title: String, onSettings: () -> Unit) {
+    val top = max(WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 8.dp, 44.dp)
+    Box(Modifier.widthIn(max = WIDTH).fillMaxWidth().padding(top = top - 10.dp)) {
+        Text(
+            title, Modifier.align(Alignment.Center).padding(horizontal = 56.dp).semantics { heading() },
+            style = Type.title, color = Mw.colors.text, textAlign = TextAlign.Center,
+        )
+        TapIcon(Icons.Settings, "Settings", onSettings, Modifier.align(Alignment.CenterEnd).padding(end = 8.dp), tint = Mw.colors.muted)
+    }
+}
+
+/** How far the horizon is below what stands above it: a share of the window, so a short screen keeps room for the rest. */
+@Composable
+fun skyGap(share: Float, least: Dp, most: Dp): Dp {
+    val height = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+    return (height * share).coerceIn(least, most)
+}
+
+/** The short, closed sky over a page of rows, with its title. */
+@Composable
+fun SkyHead(title: String, onBack: (() -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) {
+    SkyBox(Light(), radius = 900.dp) {
+        Column(Modifier.widthIn(max = WIDTH).fillMaxWidth().statusBarsPadding().padding(top = 4.dp, bottom = 16.dp)) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (onBack != null) TapIcon(Icons.Back, "Back", onBack)
+                Spacer(Modifier.weight(1f))
+                actions()
+            }
+            Text(title, Modifier.padding(horizontal = 24.dp).semantics { heading() }, style = Type.head, color = Mw.colors.text)
+        }
+    }
+    Spacer(Modifier.height(32.dp))
+}
+
+/**
+ * A large number, [size] sp high and smaller where it would not fit. Hanken has no tabular figures, so every digit
+ * gets a box of the same width and a countdown never jumps.
+ */
+@Composable
+fun Num(text: String, size: Float, modifier: Modifier = Modifier, color: Color = Mw.colors.text) {
+    fun width(c: Char) = if (c == ':') .26f else .565f
+    BoxWithConstraints(modifier.clearAndSetSemantics { this.text = AnnotatedString(text) }, Alignment.Center) {
+        val density = LocalDensity.current
+        val em = with(density) { size.sp.toPx() }.coerceAtMost(constraints.maxWidth / text.sumOf { width(it).toDouble() }.toFloat())
+        val style = Type.number(with(density) { em.toSp() }.value)
+        Row {
+            text.forEach {
+                Text(
+                    it.toString(), Modifier.width(with(density) { (em * width(it)).toDp() }), color = color, style = style,
+                    textAlign = TextAlign.Center, softWrap = false, overflow = TextOverflow.Visible,
+                )
+            }
         }
     }
 }
 
 @Composable
 fun Heading(text: String, first: Boolean = false) {
-    Text(text, Modifier.fillMaxWidth().padding(top = if (first) 0.dp else 24.dp, bottom = 8.dp).semantics { heading() },
+    Text(text, Modifier.fillMaxWidth().padding(top = if (first) 0.dp else 32.dp, bottom = 8.dp).semantics { heading() },
         style = Type.title, color = Mw.colors.text)
 }
 
@@ -145,29 +227,28 @@ fun Note(text: String, modifier: Modifier = Modifier, color: Color = Mw.colors.m
     Text(text, modifier, style = Type.small, color = color)
 }
 
+/** A box of glass for things that belong together. */
 @Composable
-fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    val c = Mw.colors
-    Column(modifier.fillMaxWidth().clip(Mw.panel).background(c.surface).border(1.dp, c.line, Mw.panel), content = content)
+fun Panel(modifier: Modifier = Modifier, color: Color = Mw.colors.glass, content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier.fillMaxWidth().clip(Mw.box).background(color), content = content)
 }
 
 @Composable
 fun Spinner(color: Color) = CircularProgressIndicator(Modifier.size(16.dp), color, strokeWidth = 2.dp, trackColor = Color.Transparent)
 
 @Composable
-fun Divide(inset: Dp = 16.dp) = HorizontalDivider(Modifier.padding(start = inset), color = Mw.colors.line)
+fun Divide(inset: Dp = 0.dp) = HorizontalDivider(Modifier.padding(start = inset), color = Mw.colors.line)
 
 /** The one primary action of a screen. */
 @Composable
 fun MainButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val c = Mw.colors
-    Control(text, onClick, modifier, enabled, if (enabled) c.onTape else c.muted,
-        if (enabled) c.tape else c.sunken, if (enabled) c.tapeEdge else c.line, minHeight = 48.dp)
+    Control(text, onClick, modifier.alpha(if (enabled) 1f else .38f), enabled, c.onFill, c.fill, Mw.main, minHeight = 54.dp)
 }
 
 /** While [busy] it turns a spinner and takes no taps. */
 @Composable
-fun LineButton(
+fun GlassButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -176,24 +257,23 @@ fun LineButton(
     busy: Boolean = false,
 ) {
     val c = Mw.colors
-    Control(text, onClick, modifier, enabled && !busy, if (enabled) c.text else c.muted,
-        if (enabled) c.control else c.sunken, c.line, icon, busy = busy)
+    Control(text, onClick, modifier.alpha(if (enabled) 1f else .38f), enabled && !busy, c.text, c.glass, Mw.control, icon, busy = busy)
 }
 
 @Composable
-fun QuietButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = Mw.colors.text) {
-    Control(text, onClick, modifier, true, color, Color.Transparent, Color.Transparent)
+fun QuietButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = Mw.colors.muted) {
+    Control(text, onClick, modifier, true, color, Color.Transparent, Mw.control)
 }
 
 @Composable
 private fun Control(
     text: String, onClick: () -> Unit, modifier: Modifier, enabled: Boolean, ink: Color, fill: Color,
-    rule: Color, icon: ImageVector? = null, minHeight: Dp = 44.dp, busy: Boolean = false,
+    shape: RoundedCornerShape, icon: ImageVector? = null, minHeight: Dp = 44.dp, busy: Boolean = false,
 ) {
     var focused by remember { mutableStateOf(false) }
     Row(
-        modifier.heightIn(min = minHeight).clip(Mw.control).background(fill)
-            .border(1.dp, if (focused) ink else rule, Mw.control)
+        modifier.heightIn(min = minHeight).clip(shape).background(fill)
+            .then(if (focused) Modifier.border(2.dp, Mw.colors.text, shape) else Modifier)
             .onFocusChanged { focused = it.isFocused }
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -207,7 +287,7 @@ private fun Control(
             Icon(icon, null, Modifier.size(18.dp), tint = ink)
             Spacer(Modifier.size(8.dp))
         }
-        Text(text, style = Type.label, color = ink, textAlign = TextAlign.Center)
+        Text(text, style = Type.button, color = ink, textAlign = TextAlign.Center)
     }
 }
 
@@ -216,9 +296,15 @@ fun TapIcon(
     icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier,
     tint: Color = Mw.colors.text, enabled: Boolean = true,
 ) {
-    Box(modifier.size(44.dp).clip(Mw.control).clickable(enabled = enabled, role = Role.Button, onClick = onClick), Alignment.Center) {
+    Box(modifier.size(44.dp).clip(CircleShape).clickable(enabled = enabled, role = Role.Button, onClick = onClick), Alignment.Center) {
         Icon(icon, label, Modifier.size(20.dp), tint = if (enabled) tint else tint.copy(alpha = .38f))
     }
+}
+
+/** The round minus and plus beside a number. */
+@Composable
+fun RoundButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    TapIcon(icon, label, onClick, modifier.clip(CircleShape).background(Mw.colors.glass), enabled = enabled)
 }
 
 @Composable
@@ -226,20 +312,14 @@ fun MwSwitch(checked: Boolean, onChange: ((Boolean) -> Unit)?, modifier: Modifie
     val c = Mw.colors
     Box(
         modifier.then(if (onChange == null) Modifier else Modifier.toggleable(checked, role = Role.Switch, onValueChange = onChange))
-            .size(48.dp, 44.dp), Alignment.Center,
+            .size(52.dp, 44.dp), Alignment.Center,
     ) {
-        Canvas(Modifier.size(40.dp, 22.dp)) {
-            val round = CornerRadius(6.dp.toPx())
-            drawRoundRect(if (checked) c.text else c.sunken, cornerRadius = round)
-            drawRoundRect(if (checked) c.text else c.muted, cornerRadius = round, style = Stroke(1.dp.toPx()))
-            val margin = 3.dp.toPx()
-            val side = size.height - margin * 2
-            val x = if (checked) size.width - side - margin else margin
-            drawRoundRect(if (checked) c.ground else c.muted, Offset(x, margin), Size(side, side), CornerRadius(3.dp.toPx()))
-            for (i in 1..3) {
-                val at = x + i * side / 4
-                drawLine(if (checked) c.muted else c.sunken, Offset(at, margin + side / 4), Offset(at, margin + side * .75f), 1.dp.toPx())
-            }
+        Canvas(Modifier.size(44.dp, 26.dp)) {
+            val round = CornerRadius(size.height / 2)
+            if (checked) drawRoundRect(c.fill, cornerRadius = round)
+            else drawRoundRect(c.edge, cornerRadius = round, style = Stroke(1.dp.toPx()))
+            val x = if (checked) size.width - size.height / 2 else size.height / 2
+            drawCircle(if (checked) c.onFill else c.muted, (if (checked) 9.dp else 7.dp).toPx(), Offset(x, size.height / 2))
         }
     }
 }
@@ -252,7 +332,7 @@ fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit, modi
         horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, style = Type.strong, color = Mw.colors.text)
+            Text(title, style = Type.row, color = Mw.colors.text)
             if (about != null) Note(about)
         }
         MwSwitch(checked, null)
@@ -266,7 +346,7 @@ fun ChoiceRow(selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modif
             .heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Dot(selected, Modifier.padding(top = 2.dp))
+        Dot(selected, Modifier.padding(top = 1.dp))
         Column(Modifier.weight(1f), content = content)
     }
 }
@@ -276,34 +356,38 @@ fun Dot(selected: Boolean, modifier: Modifier = Modifier) {
     val c = Mw.colors
     Canvas(modifier.size(20.dp)) {
         val line = 1.dp.toPx()
-        drawCircle(if (selected) c.text else c.muted, (size.width - line) / 2, style = Stroke(line))
-        if (selected) drawCircle(c.text, size.width / 4)
+        if (selected) {
+            drawCircle(c.fill)
+            drawCircle(c.onFill, size.width / 6)
+        } else {
+            drawCircle(c.edge, (size.width - line) / 2, style = Stroke(line))
+        }
     }
 }
 
 @Composable
 fun Tick(checked: Boolean) {
     val c = Mw.colors
+    val shape = RoundedCornerShape(8.dp)
     Box(
-        Modifier.size(24.dp).clip(Mw.control).background(if (checked) c.text else c.surface)
-            .border(1.dp, if (checked) c.text else c.muted, Mw.control),
+        Modifier.size(24.dp).clip(shape).then(if (checked) Modifier.background(c.fill) else Modifier.border(1.dp, c.edge, shape)),
         Alignment.Center,
-    ) { if (checked) Icon(Icons.Check, null, Modifier.size(16.dp), tint = c.ground) }
+    ) { if (checked) Icon(Icons.Check, null, Modifier.size(16.dp), tint = c.onFill) }
 }
 
 @Composable
 fun <T> Segments(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
     val c = Mw.colors
-    Row(modifier.fillMaxWidth().clip(Mw.panel).background(c.sunken).padding(4.dp), Arrangement.spacedBy(4.dp)) {
+    Row(modifier.fillMaxWidth().clip(Mw.control).background(c.glass).padding(3.dp)) {
         options.forEach { (value, label) ->
             val on = value == selected
             Box(
-                Modifier.weight(1f).clip(Mw.control)
-                    .background(if (on) c.text else Color.Transparent)
+                Modifier.weight(1f).clip(RoundedCornerShape(11.dp))
+                    .background(if (on) c.fill else Color.Transparent)
                     .selectable(on, role = Role.RadioButton) { onSelect(value) }
                     .heightIn(min = 44.dp).padding(horizontal = 4.dp, vertical = 8.dp),
                 Alignment.Center,
-            ) { Text(label, style = Type.label, color = if (on) c.ground else c.muted, textAlign = TextAlign.Center) }
+            ) { Text(label, style = Type.label, color = if (on) c.onFill else c.muted, textAlign = TextAlign.Center) }
         }
     }
 }
@@ -311,14 +395,44 @@ fun <T> Segments(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> U
 @Composable
 fun Stepper(label: String, value: Int, text: String, range: IntRange, onValue: (Int) -> Unit) {
     val c = Mw.colors
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(start = 16.dp, end = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, Modifier.weight(1f), style = Type.body, color = c.text)
-        TapIcon(Icons.Minus, "Less, $label", { onValue(value - 1) }, Modifier.background(c.control, Mw.control), enabled = value > range.first)
-        Text(text, Modifier.widthIn(min = 64.dp), style = Type.n20, color = c.text, textAlign = TextAlign.Center)
-        TapIcon(Icons.Plus, "More, $label", { onValue(value + 1) }, Modifier.background(c.control, Mw.control), enabled = value < range.last)
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = Type.title, color = c.text)
+        RoundButton(Icons.Minus, "Less, $label", { onValue(value - 1) }, enabled = value > range.first)
+        Text(text, Modifier.widthIn(min = 72.dp), style = Type.row, color = c.text, textAlign = TextAlign.Center)
+        RoundButton(Icons.Plus, "More, $label", { onValue(value + 1) }, enabled = value < range.last)
+    }
+}
+
+/** A thin track from warm to nothing, for a value that is not minutes on the horizon. */
+@Composable
+fun LineSlider(slide: Slide, modifier: Modifier = Modifier) {
+    val c = Mw.colors
+    val track = remember(c) { Brush.horizontalGradient(listOf(c.warm, c.line)) }
+    SlideArea(slide, 11.dp, modifier.fillMaxWidth().height(44.dp)) {
+        Canvas(Modifier.matchParentSize()) {
+            val mid = size.height / 2
+            drawLine(track, Offset(0f, mid), Offset(size.width, mid), 2.dp.toPx(), StrokeCap.Round)
+            val edge = 11.dp.toPx()
+            val share = ((slide.value - slide.from).toFloat() / (slide.scale - slide.from)).coerceIn(0f, 1f)
+            val at = Offset(edge + (size.width - 2 * edge) * share, mid)
+            drawCircle(c.glass, edge + 6.dp.toPx(), at)
+            drawCircle(c.fill, edge, at)
+        }
+    }
+}
+
+/** The day as a hair line, red under the closed hours. */
+@Composable
+fun DayLine(closed: List<Stretch>, modifier: Modifier = Modifier) {
+    val c = Mw.colors
+    Canvas(modifier.fillMaxWidth().height(6.dp)) {
+        val mid = size.height / 2
+        val width = 2.dp.toPx()
+        drawLine(c.line, Offset(0f, mid), Offset(size.width, mid), width, StrokeCap.Round)
+        closed.forEach {
+            val from = size.width * it.from / DAY_MIN
+            drawLine(c.stop, Offset(from, mid), Offset(size.width * it.to / DAY_MIN, mid), width, StrokeCap.Round)
+        }
     }
 }
 
@@ -339,7 +453,7 @@ fun Field(
     val c = Mw.colors
     var focused by remember { mutableStateOf(false) }
     Column(modifier.fillMaxWidth()) {
-        if (!inlineLabel) Text(label, Modifier.padding(bottom = 4.dp), style = Type.label, color = c.text)
+        if (!inlineLabel) Text(label, Modifier.padding(bottom = 8.dp), style = Type.label, color = c.text)
         BasicTextField(
             value, onValue,
             Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }.semantics { contentDescription = label },
@@ -348,14 +462,14 @@ fun Field(
             keyboardActions = actions, visualTransformation = transform, cursorBrush = SolidColor(c.text),
             decorationBox = { inner ->
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 48.dp).background(c.surface, Mw.control)
-                        .border(if (focused) 2.dp else 1.dp, if (focused) c.text else c.muted, Mw.control)
-                        .padding(start = 12.dp, end = if (trailing == null) 12.dp else 4.dp),
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).background(c.glass, Mw.control)
+                        .border(if (focused) 2.dp else 1.dp, if (focused) c.text else c.edge, Mw.control)
+                        .padding(start = 16.dp, end = if (trailing == null) 16.dp else 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(Modifier.weight(1f).padding(vertical = 10.dp)) {
+                    Box(Modifier.weight(1f).padding(vertical = 12.dp)) {
                         val hint = placeholder ?: label.takeIf { inlineLabel }
-                        if (value.isEmpty() && hint != null) Text(hint, style = Type.body, color = c.muted, maxLines = 1)
+                        if (value.isEmpty() && hint != null) Text(hint, style = Type.body, color = c.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         inner()
                     }
                     trailing?.invoke()
@@ -374,13 +488,12 @@ fun MwDialog(
 ) {
     Dialog(onDismissRequest = onDismiss) {
         Column(
-            Modifier.widthIn(max = 440.dp).fillMaxWidth().clip(Mw.panel).background(Mw.colors.surface)
-                .border(1.dp, Mw.colors.line, Mw.panel).verticalScroll(rememberScrollState()).padding(20.dp),
+            Modifier.widthIn(max = 440.dp).fillMaxWidth().clip(Mw.box).background(Mw.colors.raised)
+                .verticalScroll(rememberScrollState()).padding(24.dp),
         ) {
-            Text(title, Modifier.padding(bottom = 8.dp).semantics { heading() }, style = Type.title, color = Mw.colors.text)
-            Engraving(Modifier.padding(bottom = 12.dp))
+            Text(title, Modifier.padding(bottom = 16.dp).semantics { heading() }, style = Type.title, color = Mw.colors.text)
             content()
-            Row(Modifier.fillMaxWidth().padding(top = 16.dp), Arrangement.End, Alignment.CenterVertically, buttons)
+            Row(Modifier.fillMaxWidth().padding(top = 24.dp), Arrangement.spacedBy(8.dp, Alignment.End), Alignment.CenterVertically, buttons)
         }
     }
 }
@@ -391,15 +504,16 @@ fun AppIcon(id: String, size: Dp, modifier: Modifier = Modifier) {
     val px = with(LocalDensity.current) { 48.dp.roundToPx() }
     val icon by produceState(Apps.cachedIcon(id), id) { if (value == null) value = Apps.icon(context, id, px) }
     val shown = icon
-    if (shown != null) Image(shown, null, modifier.size(size)) else Box(modifier.size(size).clip(Mw.control).background(Mw.colors.sunken))
+    if (shown != null) Image(shown, null, modifier.size(size))
+    else Box(modifier.size(size).clip(RoundedCornerShape(10.dp)).background(Mw.colors.glass))
 }
 
 @Composable
 fun AppIcons(ids: List<String>, size: Dp = 28.dp, max: Int = 5) {
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         val shown = if (ids.size > max) ids.take(max - 1) else ids
         shown.forEach { AppIcon(it, size) }
-        if (ids.size > shown.size) Text("+${ids.size - shown.size}", style = Type.n14, color = Mw.colors.muted)
+        if (ids.size > shown.size) Text("+${ids.size - shown.size}", style = Type.small, color = Mw.colors.muted)
     }
 }
 
@@ -417,7 +531,7 @@ fun AppsRow(ids: List<String>, onClick: () -> Unit, modifier: Modifier = Modifie
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (ids.isEmpty()) {
-            Text("Choose apps", Modifier.weight(1f), style = Type.strong, color = Mw.colors.text)
+            Text("Choose apps", Modifier.weight(1f), style = Type.row, color = Mw.colors.text)
         } else {
             Box(Modifier.weight(1f)) { AppIcons(ids, 32.dp, 6) }
             Text("Change", style = Type.label, color = Mw.colors.muted)

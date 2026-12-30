@@ -7,22 +7,24 @@
 
 A post someone sent you, a search you typed and a direct message stay open. The home feed, Reels and Shorts close, all the time or in the hours you set. When you want in, an AI you connect asks what for and decides. Without one, you hold a button.
 
-![Today in the Chrome extension: 52 minutes used, drawn as a tape measure](docs/chrome-today.webp)
+![Today in the Chrome extension: 38 minutes left, shown as the sun on a horizon](docs/chrome-today.webp)
 
 ![Android: Today, a closed YouTube home feed, a pass at the gate and the hours of a rule](docs/android-light.webp)
 
 ## What it does
 
+The light on the horizon is the time you have left. Drag the sun to choose your minutes.
+
 - **Rules.** Close only the feeds or the whole thing: always, during set hours, or except during set hours. Add a daily limit that several apps or sites share.
 - **Ask an AI.** Say what you need. The AI you connect asks back, says no, or gives a pass of 1 minute to 1 hour. You can argue with a no or give a better reason. Filler such as "hmm" gets nothing. Eight voices, five levels of strictness.
 - **Or hold a button.** Without an AI, the feed is replaced by a line to think about. Hold the button to open it: 5 seconds for 1 minute, longer for more, up to 1 hour.
-- **Focus.** One round or many, with breaks. The tape winds back as time runs out.
+- **Focus.** One round or many, with breaks. The sun goes down as time runs out.
 
 | Asking for a pass | Hours of a rule |
 | --- | --- |
 | ![A pass at the gate](docs/chrome-check-in.webp) | ![The rule editor](docs/chrome-rule.webp) |
 
-![Android in the dark theme: Today, a no at the gate, Focus and the Gatekeeper](docs/android-dark.webp)
+![Android in the dark theme: Today, a pass at the gate, Focus and the Gatekeeper](docs/android-dark.webp)
 
 The screenshots show sample data.
 
@@ -105,10 +107,10 @@ git push origin v1.2.2
 GitHub Actions tests and builds both, signs the APK with the key in the repository secrets, and publishes them.
 
 - `DESIGN.md`: vocabulary, rules and visual system
-- `shared/`: Gatekeeper lines and limits, font, instrument photographs, and test cases that both sides must pass
+- `shared/`: Gatekeeper lines and limits, fonts, and test cases that both sides must pass
 
 ## License
 
-[GPL 3](LICENSE). Other people's work in it is listed in [THIRD_PARTY.md](THIRD_PARTY.md). The photographs of the tape measure are AI generated.
+[GPL 3](LICENSE). Other people's work in it is listed in [THIRD_PARTY.md](THIRD_PARTY.md).
 
 Minwise is not connected to any of the apps or sites named here.

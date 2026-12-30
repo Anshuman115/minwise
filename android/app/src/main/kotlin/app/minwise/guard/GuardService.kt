@@ -275,7 +275,7 @@ class GuardService : AccessibilityService() {
         val seconds = ((now - countedAt) / 1000).toInt()
         if (seconds <= 0) return
         countedAt += seconds * 1000L
-        if (app in Store.now.targets) Store.update { it.withUsage(dayOf(System.currentTimeMillis()), app, seconds) }
+        if (app in Store.now.targets) Store.update { it.withUsage(app, seconds, System.currentTimeMillis()) }
     }
 
     private fun planSave() {

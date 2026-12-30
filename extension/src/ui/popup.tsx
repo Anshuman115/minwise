@@ -3,8 +3,8 @@ import { tellPage } from '../messages';
 import { originsOf, siteAt, siteForHost, withSites } from '../sites';
 import { change } from '../store';
 import { countdown, reason, span } from '../words';
-import { data, Fav, Icon, Mark, mount, now, opening, sitesOn, statusOf, todayUse, usage } from './kit';
-import { Measure, Tape } from './tape';
+import { Air, Digits } from './horizon';
+import { data, dayLeft, Fav, Icon, Mark, mount, now, opening, sitesOn, statusOf, usage } from './kit';
 
 const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
 const url = tab?.url?.startsWith('http') ? new URL(tab.url) : null;
@@ -38,7 +38,7 @@ function Here({ url, tabId }: { url: URL; tabId: number }) {
   };
   return (
     <section class="pop-site stack">
-      <div class="row"><Fav of={known} /><h2 class="grow">{known.title}</h2><Measure value={(usage()[known.id] ?? 0) / 60} className="big"/></div>
+      <div class="row"><Fav of={known} size={28} /><h2 class="grow">{known.title}</h2><span>{span((usage()[known.id] ?? 0) / 60)}</span></div>
       <p class="muted">
         {v.close !== 'none' ? `${reason(v, rules, known.title)}${opens ? ` Opens ${opens}.` : ''}`
           : v.why === 'pass' ? `Open for ${countdown(pass - now.value)} more.`
@@ -55,23 +55,20 @@ function Here({ url, tabId }: { url: URL; tabId: number }) {
 }
 
 function Popup() {
-  const { prefs, live } = data.value;
+  const { live } = data.value;
   const used = usage();
-  const { total, scale: max } = todayUse();
+  const { number, under, light } = dayLeft();
   const top = sitesOn().filter(s => (used[s.id] ?? 0) >= 60).sort((a, b) => used[b.id]! - used[a.id]!).slice(0, 4);
   return (
     <div class="pop">
+      <Air horizon={146} light={light} sun={4} below={42}><p class="reading"><Digits text={number} /><span>{under}</span></p></Air>
       {url && tab?.id !== undefined && <Here url={url} tabId={tab.id} />}
-      <section class="pop-meter stack">
-        <h3>Today, {span(total)} of {span(prefs.goalMin)}</h3>
-        <Tape value={total} max={max} goal={prefs.goalMin} housed="compact" label={`${span(total)} used of a ${span(prefs.goalMin)} goal`} />
-        {top.length > 0 && (
-          <ul class="uses">
-            {top.map(s => <li key={s.id}><span class="name"><Fav of={s} /><span>{s.title}</span></span><Tape value={used[s.id]! / 60} max={max} height={16} /><span class="val">{span(used[s.id]! / 60)}</span></li>)}
-          </ul>
-        )}
-      </section>
-      <footer class="graphite">
+      {top.length > 0 && (
+        <ul class="uses">
+          {top.map(s => <li key={s.id}><Fav of={s} size={24} /><span class="grow">{s.title}</span><span>{span(used[s.id]! / 60)}</span></li>)}
+        </ul>
+      )}
+      <footer>
         <button class="btn plain" onClick={page('today')}><Mark size={20} />Open Minwise</button>
         <button class="btn plain" onClick={live.session ? () => void chrome.tabs.create({ url: 'session.html' }) : page('focus')}><Icon name="focus" size={18} />{live.session ? 'Show session' : 'Focus'}</button>
       </footer>

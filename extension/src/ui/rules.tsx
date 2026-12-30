@@ -3,9 +3,10 @@ import { clockAt, MY_HOURS, scheduled, stretches, type Rule, type Window } from 
 import { regionsOf } from '../sites';
 import { change, newId } from '../store';
 import { DAY_NAMES, describe, hhmm, list, WEEK } from '../words';
+import { DayLine, Range } from './horizon';
 import { HoursScale } from './hours-scale';
 import { Choice, data, Fav, Head, Icon, say, site, SitePick, sitesOn, Switch } from './kit';
-import { Pull, Schedule } from './tape';
+
 
 const OFFICE: Window = { days: [1, 2, 3, 4, 5], start: 540, end: 1020 };
 const minuteOf = (text: string) => Number(text.slice(0, 2)) * 60 + Number(text.slice(3, 5));
@@ -63,9 +64,10 @@ function Editor({ start, isNew }: { start: Rule; isNew: boolean }) {
   };
   return (
     <form class="editor" onSubmit={save}>
-      <Head title={isNew ? 'New rule' : start.name}>
+      <Head slim title={isNew ? 'New rule' : start.name}>
         {!isNew && <button type="button" class="btn plain danger" onClick={remove}><Icon name="bin" size={18} />Delete</button>}
       </Head>
+      <div class="land slim">
       <section class="stack"><h2>Sites</h2><SitePick from={sitesOn()} value={rule.targets} set={targets => edit({ targets })} />
         {!sitesOn().length && <p class="muted">No sites yet. <a href="#sites">Add one first.</a></p>}</section>
       <section class="stack"><h2>What closes</h2>
@@ -84,12 +86,13 @@ function Editor({ start, isNew }: { start: Rule; isNew: boolean }) {
               : `Stays open until this much time is used${rule.targets.length > 1 ? ', shared by all its sites' : ''}. Starts again at midnight.`}</p></div>
           <Switch label="Daily limit" on={rule.limitMin !== null} set={on => edit({ limitMin: on ? 30 : null })} />
         </div>
-        {rule.limitMin !== null && <Pull label="Daily limit" value={rule.limitMin} max={180} onInput={limitMin => edit({ limitMin })} />}
+        {rule.limitMin !== null && <Range label="Daily limit" value={rule.limitMin} min={1} max={180} onInput={limitMin => edit({ limitMin })} />}
       </section>
       <label class="field"><span>Name</span><input type="text" maxLength={40} value={rule.name} placeholder={list(rule.targets.map(t => site(t)?.title ?? t))} onInput={e => edit({ name: e.currentTarget.value })} /></label>
       <div class="bar row wrap">
         <button class="btn main">Save rule</button><a class="btn" href="#rules">Cancel</a>
         <span class={`grow ${error ? 'stop' : 'muted'}`} role={error ? 'alert' : undefined}>{error || describe(rule)}</span>
+      </div>
       </div>
     </form>
   );
@@ -106,20 +109,22 @@ export function Rules({ arg }: { arg?: string }) {
   return (
     <>
       <Head title="Rules"><a class="btn main" href="#rules/new"><Icon name="add" size={18} />New rule</a></Head>
+      <div class="land">
       {rules.length ? (
         <ul class="register rule-register">
           {rules.map(r => (
             <li key={r.id} class={r.on ? '' : 'inactive'}>
               <a class="rule-link" href={`#rules/${r.id}`}>
                 <h3>{r.name}</h3><p class="muted">{describe(r)}</p>
-                <span class="icons">{r.targets.map(site).filter(s => s !== undefined).map(s => <Fav key={s.id} of={s} />)}</span>
+                <span class="icons">{r.targets.map(site).filter(s => s !== undefined).map(s => <Fav key={s.id} of={s} size={24} />)}</span>
               </a>
-              <Schedule shut={r.on ? stretches(m => scheduled(r, day, m)) : []} />
+              <DayLine shut={r.on ? stretches(m => scheduled(r, day, m)) : []} />
               <Switch label={`${r.name} on`} on={r.on} set={on => void change('rules', all => all.map(x => (x.id === r.id ? { ...x, on } : x)))} />
             </li>
           ))}
         </ul>
       ) : <p class="muted">No rules, so nothing closes. A rule says which sites close, when, and after how much time.</p>}
+      </div>
     </>
   );
 }

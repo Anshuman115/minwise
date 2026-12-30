@@ -3,8 +3,8 @@ import {
   allSites, isPicked, originsOf, regionName, regionOn, regionsOf, siteAt, withoutPicked, withoutSite, withPicked, withRegion, withSites, type Site,
 } from '../sites';
 import { change } from '../store';
+import { span } from '../words';
 import { data, Fav, Head, Icon, say, site, sitesOn, Switch, usage } from './kit';
-import { Tape } from './tape';
 
 export async function enable(sites: Site[]): Promise<boolean> {
   if (!(await chrome.permissions.request({ origins: sites.flatMap(originsOf) }))) return false;
@@ -39,8 +39,9 @@ function Detail({ of }: { of: Site }) {
   };
   return (
     <>
-      <Head title={of.title}><button class="btn plain danger" onClick={remove}><Icon name="bin" size={18} />Remove site</button></Head>
-      <section class="switch-bank stack">
+      <Head slim title={of.title}><button class="btn plain danger" onClick={remove}><Icon name="bin" size={18} />Remove site</button></Head>
+      <div class="land slim">
+      <section class="stack">
         <div class="tight"><h2>What counts as a feed</h2><p class="muted">These parts close when a rule closes the feeds.</p></div>
         {regionsOf(sites, of).length > 0 && (
           <ul class="register">
@@ -59,6 +60,7 @@ function Detail({ of }: { of: Site }) {
         <p class="muted">To add a part, open {of.title}, click the Minwise button in the toolbar and choose “Pick a part to close”.</p>
       </section>
       <div><a class="btn" href="#sites"><Icon name="back" size={18} />All sites</a></div>
+      </div>
     </>
   );
 }
@@ -72,7 +74,6 @@ export function Sites({ arg }: { arg?: string }) {
   if (open) return <Detail of={open} />;
   const rest = allSites(sites).filter(s => !sites.on.includes(s.id));
   const used = usage();
-  const max = Math.max(data.value.prefs.goalMin, ...Object.values(used).map(seconds => seconds / 60));
   const turnOn = async (s: Site) => {
     if (await enable([s])) say(`${s.title} added.`);
     else setError(`The browser did not give access to ${s.title}.`);
@@ -87,15 +88,16 @@ export function Sites({ arg }: { arg?: string }) {
   return (
     <>
       <Head title="Sites" />
+      <div class="land">
       {sitesOn().length > 0 ? (
         <ul class="register site-register">
           {sitesOn().map(s => (
             <li key={s.id}>
-              <Fav of={s} />
+              <Fav of={s} size={34} />
               <a class="site-link tight" href={`#sites/${encodeURIComponent(s.id)}`}>
                 <h3>{s.title}</h3><p class="muted small">{regionsOf(sites, s).filter(r => regionOn(sites, s, r)).map(regionName).join(', ') || 'No feed picked. Time is still counted.'}</p>
               </a>
-              <Tape value={(used[s.id] ?? 0) / 60} max={max} height={20} />
+              <span class="muted">{span((used[s.id] ?? 0) / 60)} today</span>
               {allowed && !originsOf(s).every(o => allowed.has(o)) && <button class="btn" onClick={() => turnOn(s)}>Give access</button>}
             </li>
           ))}
@@ -107,6 +109,7 @@ export function Sites({ arg }: { arg?: string }) {
         {error && <p class="stop" role="alert">{error}</p>}
         {rest.length > 0 && <div class="row wrap" style={{ gap: '8px' }}>{rest.map(s => <button type="button" key={s.id} class="btn" onClick={() => turnOn(s)}><Fav of={s} />{s.title}</button>)}</div>}
       </form>
+      </div>
     </>
   );
 }

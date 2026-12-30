@@ -4,12 +4,11 @@ Minwise itself is licensed under the GPL 3, see `LICENSE`. It includes or builds
 
 | Part | Used in | License |
 | --- | --- | --- |
-| Archivo typeface, copyright The Archivo Project Authors | both | SIL Open Font License 1.1, `shared/font/OFL.txt` |
+| Hanken Grotesk typeface, copyright The Hanken Grotesk Project Authors | both | SIL Open Font License 1.1, `shared/font/OFL.txt` |
+| Minwise Serif, a cut-down copy of Source Serif 4, copyright Adobe | both | SIL Open Font License 1.1, `shared/font/OFL.txt` |
 | Lucide icons | both | ISC, some icons MIT |
 | Preact and Preact Signals | extension | MIT |
 | AndroidX, Jetpack Compose, Kotlin, kotlinx.coroutines and kotlinx.serialization | Android app | Apache 2.0, https://www.apache.org/licenses/LICENSE-2.0 |
-
-The photographs of the tape measure in `shared/art/` were generated with Google Flow.
 
 ## preact
 
@@ -137,10 +136,12 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## Archivo
+## Hanken Grotesk and Minwise Serif
 
 ```
-Copyright 2020 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo)
+Copyright 2021 The Hanken Grotesk Project Authors (https://github.com/marcologous/hanken-grotesk)
+Copyright 2014 - 2021 Adobe Systems Incorporated (http://www.adobe.com/), with Reserved Font Name "Source".
+serif.ttf and serif.woff2 are a cut-down copy of Source Serif 4 and carry the name Minwise Serif.
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

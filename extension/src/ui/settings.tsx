@@ -2,8 +2,8 @@ import { useState } from 'preact/hooks';
 import { fromBackup, toBackup } from '../backup';
 import { originsOf } from '../sites';
 import { change, save } from '../store';
+import { Range } from './horizon';
 import { data, Head, say, sitesOn, Switch } from './kit';
-import { Pull } from './tape';
 
 export function SettingsPage() {
   const { prefs } = data.value;
@@ -37,17 +37,18 @@ export function SettingsPage() {
   };
   return (
     <>
-      <Head title="Settings" />
-      <section class="pull-bench graphite stack">
-        <div class="tight"><h2>Daily goal</h2><p class="muted">For all your sites together. It only marks the tape. Rules do the closing.</p></div>
-        <Pull label="Daily goal" value={goal} max={240} min={5} onInput={min => { setGoal(min); setPrefs({ goalMin: min }); }} />
+      <Head slim title="Settings" />
+      <div class="land slim">
+      <section class="stack">
+        <div class="tight"><h2>Daily goal</h2><p class="muted">For all your sites together. Today counts down from it. Rules do the closing.</p></div>
+        <Range label="Daily goal" value={goal} max={240} min={5} onInput={min => { setGoal(min); setPrefs({ goalMin: min }); }} />
       </section>
-      <section class="ruled stack">
+      <section class="stack">
         <div class="row"><div class="grow tight"><h2>Lines on closed feeds</h2><p class="muted">One of these shows where the feed was. One per row.</p></div>
           <Switch label="Lines on closed feeds" on={prefs.showLines} set={showLines => setPrefs({ showLines })} /></div>
         {prefs.showLines && <textarea rows={5} aria-label="Lines" value={prefs.lines.join('\n')} onChange={e => setPrefs({ lines: e.currentTarget.value.split('\n').map(l => l.trim()).filter(Boolean).slice(0, 50) })} />}
       </section>
-      <section class="ruled stack">
+      <section class="stack">
         <div class="tight"><h2>Backup</h2><p class="muted">Rules, sites, presets and Gatekeeper settings in one file. Your AI key and your history stay out of it. Minwise on Android reads the same file and takes the goal and Gatekeeper from it.</p></div>
         <div class="row wrap">
           <button class="btn" onClick={download}>Save backup</button>
@@ -57,6 +58,7 @@ export function SettingsPage() {
         {missing && <div class="notice row wrap"><span class="grow">The browser has not given access to every site in this backup.</span>
           <button class="btn main" onClick={async () => setMissing(!(await chrome.permissions.request({ origins: sitesOn().flatMap(originsOf) })))}>Give access</button></div>}
       </section>
+      </div>
     </>
   );
 }

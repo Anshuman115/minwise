@@ -1,4 +1,4 @@
-/** Builds the public page into site/dist. The tape, colours and Gatekeeper lines come straight from the extension. */
+/** Builds the public page into site/dist. The horizon, colours and Gatekeeper lines come straight from the extension. */
 import { cp, mkdir, rm } from 'node:fs/promises';
 import pkg from '../extension/package.json';
 import { cssVars } from '../extension/src/tokens';
@@ -23,12 +23,12 @@ await Bun.write(`${out}/style.css`, css);
 await Bun.write(`${out}/index.html`, (await text('index.html')).replaceAll('{{version}}', pkg.version));
 
 const copies: [from: string, to: string][] = [
-  ['../shared/art', 'art'],
-  ['../shared/font/archivo.woff2', 'archivo.woff2'],
+  ['../shared/font/hanken.woff2', 'hanken.woff2'],
+  ['../shared/font/serif.woff2', 'serif.woff2'],
   ['../extension/public/icon.svg', 'icon.svg'],
-  ['../docs/android-light.webp', 'android-light.webp'],
   ['../docs/android-dark.webp', 'android-dark.webp'],
-  ['chrome-today.webp', 'chrome-today.webp'],
+  ['chrome-today-dark.webp', 'chrome-today-dark.webp'],
+  ['chrome-today-light.webp', 'chrome-today-light.webp'],
   ['og.png', 'og.png'],
 ];
 for (const [from, to] of copies) await cp(`${here}/${from}`, `${out}/${to}`, { recursive: true });

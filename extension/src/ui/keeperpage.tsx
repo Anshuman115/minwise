@@ -3,8 +3,9 @@ import { answerOnline, failure, fill, levelOf, levels, personaOf, personas, refu
 import { readKey, writeKey } from '../secret';
 import { change, defaults } from '../store';
 import { span } from '../words';
-import { data, Head, Icon, say, Spinner, Switch } from './kit';
-import { Case } from './tape';
+import { Air } from './horizon';
+import { data, Icon, say, Spinner, Switch, wide } from './kit';
+import { levelLight } from './sky';
 
 const edit = (patch: Partial<KeeperConfig>) => void change('keeper', k => ({ ...k, ...patch }));
 
@@ -38,7 +39,7 @@ function Ai() {
     }
   };
   return (
-    <section class="ruled stack">
+    <section class="stack">
       <div class="row">
         <div class="grow tight"><h2>Let an AI decide</h2>
           <p class="muted">{usesAi(keeper) ? `${keeper.name} asks what you need, and only its answer opens a feed.` : 'Off. You hold a button to open a feed, for 1 min to 1 h.'}</p></div>
@@ -67,33 +68,31 @@ export function KeeperPage() {
   const voice = personaOf(keeper.persona);
   return (
     <>
-      <Head title="Gatekeeper" />
-      <section class="voice-bench graphite">
-        <div class="voice-display">
-          <Case of={`voice-${voice.id}`} priority />
-          <div><h2>How it talks</h2><p class="voice" aria-live="polite">{fill(voice.greet, { app: 'YouTube' })}</p></div>
-        </div>
-        <div class="personas" role="radiogroup" aria-label="How it talks">
-          {personas.map(p => (
-            <label key={p.id}><input type="radio" name="persona" checked={p.id === voice.id} onChange={() => edit({ persona: p.id })} />
-              <Case of={`voice-${p.id}`}/><strong>{p.name}</strong><span class="muted small">{p.about}</span>
-            </label>
-          ))}
-        </div>
-      </section>
-      <section class="lock-bench">
-        <div class="tight"><h2>How strict</h2><p class="muted">How good a reason the AI wants. You can argue with a no. Three within 10 minutes pause the chat for {span(level.pauseMin)}.</p></div>
-        <div class="levels" role="radiogroup" aria-label="How strict">
-          {levels.map(l => (
-            <label key={l.level}><input type="radio" name="level" checked={l.level === keeper.level} onChange={() => edit({ level: l.level })} /><i aria-hidden="true" /><strong>{l.name}</strong><span class="muted small">{l.says}</span></label>
-          ))}
-        </div>
-      </section>
+      <Air horizon={wide.value ? 320 : 300} light={levelLight(keeper.level)}>
+        <h1>Gatekeeper</h1>
+        <p class="greeting" aria-live="polite">{fill(voice.greet, { app: 'YouTube' })}</p>
+      </Air>
+      <div class="land slim">
+      <div class="cols">
+        <section>
+          <div class="row"><h2 class="grow">How strict</h2><p>{level.name}. “{level.says}”</p></div>
+          <input type="range" min="1" max={levels.length} value={keeper.level} aria-label="How strict" aria-valuetext={level.name}
+            style={{ '--part': (keeper.level - 1) / (levels.length - 1) }} onInput={e => edit({ level: e.currentTarget.valueAsNumber })} />
+          <div class="ends" aria-hidden="true"><span>{levels[0]!.name}</span><span>{levels.at(-1)!.name}</span></div>
+          <p class="muted small">How good a reason the AI wants. You can argue with a no. Three within 10 minutes pause the chat for {span(level.pauseMin)}.</p>
+        </section>
+        <section>
+          <div class="row"><h2 class="grow">How it talks</h2><p class="muted small">{voice.about}</p></div>
+          <div class="voices" role="radiogroup" aria-label="How it talks">
+            {personas.map(p => <label key={p.id}><input type="radio" name="persona" checked={p.id === voice.id} onChange={() => edit({ persona: p.id })} /><span>{p.name}</span></label>)}
+          </div>
+        </section>
+      </div>
       <label class="field"><span>Its name</span><input type="text" maxLength={24} value={keeper.name} onChange={e => edit({ name: e.currentTarget.value.trim() || defaults().keeper.name })} /></label>
       <label class="field"><span>What are you trying to do?</span><small>The AI reads this when it decides.</small>
         <textarea maxLength={400} value={keeper.goals} placeholder="Finish the thesis draft before March" onChange={e => edit({ goals: e.currentTarget.value.trim() })} /></label>
       {keeper.memory.length > 0 && (
-        <section class="ruled stack"><h2>What it remembers</h2>
+        <section class="stack"><h2>What it remembers</h2>
           <ul class="register">{keeper.memory.map(m => (
             <li key={m}><span class="grow">{m}</span><button class="btn plain icon" aria-label={`Forget: ${m}`} onClick={() => {
               edit({ memory: keeper.memory.filter(x => x !== m) });
@@ -103,6 +102,7 @@ export function KeeperPage() {
         </section>
       )}
       <Ai />
+      </div>
     </>
   );
 }

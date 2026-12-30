@@ -1,7 +1,10 @@
-/** Archivo under a name of its own, for what Minwise draws inside other sites' pages. */
-export const PAGE_FONT = '"Minwise Archivo",sans-serif';
+/** The two typefaces under names of their own, for what Minwise draws inside other sites' pages. */
+export const PAGE_FONT = '"Minwise Sans",sans-serif';
+export const PAGE_SERIF = '"Minwise Serif",serif';
 
-/** A site may refuse the font. The text then stays in the fallback. */
-export const loadPageFont = (): void =>
-  void new FontFace('Minwise Archivo', `url(${chrome.runtime.getURL('archivo.woff2')})`, { weight: '100 900', stretch: '62% 125%' })
-    .load().then(font => document.fonts.add(font), () => undefined);
+/** A site may refuse the fonts. The text then stays in the fallback. */
+export function loadPageFonts(): void {
+  for (const [name, file, weight] of [['Minwise Sans', 'hanken', '200 650'], ['Minwise Serif', 'serif', '300']] as const) {
+    new FontFace(name, `url(${chrome.runtime.getURL(`${file}.woff2`)})`, { weight }).load().then(font => document.fonts.add(font), () => undefined);
+  }
+}

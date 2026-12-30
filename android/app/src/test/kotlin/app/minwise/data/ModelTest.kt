@@ -5,6 +5,8 @@ import app.minwise.engine.Live
 import app.minwise.engine.MIN
 import app.minwise.engine.Rule
 import app.minwise.engine.Session
+import java.time.LocalDate
+import java.time.ZoneOffset
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -35,6 +37,20 @@ class ModelTest {
         val start = now - 60 * MIN
         val data = AppData(live = Live(session = Session(listOf("x"), start, 25))).settled(now).settled(now)
         assertEquals(listOf(Event(start + 25 * MIN, EventKind.SESSION, minutes = 25)), data.events)
+    }
+
+    @Test
+    fun secondsFallIntoTheQuarterOfAnHourTheyWereSpentIn() {
+        val zone = ZoneOffset.UTC
+        val day = LocalDate.of(2026, 12, 26)
+        val midnight = day.startMs(zone)
+        // Two minutes around 00:15, then 100 s that began the evening before.
+        val split = AppData().withUsage("x", 120, midnight + 16 * MIN, zone)
+        assertEquals(listOf(60, 60, 0), split.line.on(day).take(3))
+        val night = split.withUsage("x", 100, midnight + 40_000, zone)
+        assertEquals(listOf(100, 60), night.line.on(day).take(2))
+        assertEquals(220, night.usage(day)["x"])
+        assertEquals("a new day starts empty", 0, night.line.on(day.plusDays(1)).sum())
     }
 
     @Test

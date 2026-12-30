@@ -19,15 +19,15 @@ import app.minwise.engine.stretches
 import app.minwise.engine.usedSeconds
 import java.time.LocalDate
 
-/** Apps that are closed in the same way until the same moment. [opens] is null when only a change to the rules opens them. */
-data class ClosedGroup(val apps: List<String>, val close: Close, val inSession: Boolean, val opens: Long?)
-
-data class ClosedNow(
-    val groups: List<ClosedGroup>,
-    /** Apps opened by a pass, and until when. */
-    val passes: Map<String, Long>,
-    /** With nothing closed: the start of the next hours within a day. */
-    val next: Long?,
+/** One chosen app as Today lists it. [opens] is null when only a change to the rules opens it. */
+data class AppNow(
+    val id: String,
+    val minutes: Int,
+    val close: Close,
+    val inSession: Boolean,
+    val opens: Long?,
+    /** Until when a pass holds it open. */
+    val passUntil: Long?,
 )
 
 data class TodayState(
@@ -36,9 +36,12 @@ data class TodayState(
     val hasTargets: Boolean,
     val minutes: Int,
     val goal: Int,
-    /** Minutes by app, most first, apps under a minute left out. */
-    val perApp: List<Pair<String, Int>>,
-    val closed: ClosedNow,
+    /** Seconds by quarter of an hour. */
+    val line: List<Int>,
+    /** The chosen apps and those of a running session, most used first. */
+    val apps: List<AppNow>,
+    /** With nothing closed and no pass: the start of the next hours within a day. */
+    val next: Long?,
     val closedHours: List<Stretch>,
     val week: List<Day>,
     val comparison: String,
@@ -52,14 +55,16 @@ fun AppData.today(now: Long): TodayState {
     val date = dayOf(now)
     val clock = clockAt(now)
     val used = usage(date)
+    val apps = appsNow(now, used)
     return TodayState(
         date = date,
         minuteOfDay = clock.minute,
         hasTargets = targets.isNotEmpty(),
         minutes = minutesOn(date),
         goal = goalMin,
-        perApp = targets.mapNotNull { id -> used[id]?.takeIf { it >= 60 }?.let { id to it / 60 } }.sortedByDescending { it.second },
-        closed = closedNow(now),
+        line = line.on(date),
+        apps = apps,
+        next = if (apps.all { it.close == Close.NONE && it.passUntil == null }) nextClosing(now) else null,
         closedHours = closedHours(used, clock.day),
         week = week(date),
         comparison = comparison(date),
@@ -69,15 +74,16 @@ fun AppData.today(now: Long): TodayState {
     )
 }
 
-private fun AppData.closedNow(now: Long): ClosedNow {
-    val apps = targets + live.session?.targets.orEmpty()
-    val verdicts = apps.associateWith { verdictFor(it, now) }
-    val groups = apps.filter { verdicts.getValue(it).close != Close.NONE }
-        .groupBy { ClosedGroup(emptyList(), verdicts.getValue(it).close, verdicts.getValue(it).why == Why.SESSION, opensAtFor(it, now)) }
-        .map { (how, ids) -> how.copy(apps = ids) }
-    val passes = live.passes.filterKeys { verdicts[it]?.why == Why.PASS }
-    return ClosedNow(groups, passes, if (groups.isEmpty() && passes.isEmpty()) nextClosing(now) else null)
-}
+private fun AppData.appsNow(now: Long, used: Map<String, Int>): List<AppNow> =
+    (targets + live.session?.targets.orEmpty()).map { id ->
+        val verdict = verdictFor(id, now)
+        val closed = verdict.close != Close.NONE
+        AppNow(
+            id, (used[id] ?: 0) / 60, verdict.close, verdict.why == Why.SESSION,
+            opens = if (closed) opensAtFor(id, now) else null,
+            passUntil = live.passes[id].takeIf { verdict.why == Why.PASS },
+        )
+    }.sortedByDescending { it.minutes }
 
 private fun AppData.nextClosing(now: Long): Long? {
     val rules = rules.filter { it.on && it.limitMin == null && it.targets.isNotEmpty() }

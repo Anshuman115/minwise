@@ -5,7 +5,8 @@ import { emptySites, type SiteSettings } from './sites';
 
 export type Preset = Plan & { id: string; name: string; targets: string[] };
 export type Usage = Record<string, number>;
-type Today = { key: string; usage: Usage };
+/** `quarters` holds the seconds in each quarter of an hour, for the line of the day. Data from before version 1.3.0 has none. */
+type Today = { key: string; usage: Usage; quarters?: Record<string, number> };
 export type LogEntry = {
   at: number;
   /** A hold with no minutes is a no that left the chat open. Logs from before version 1.2.0 also hold "emergency". */
@@ -76,7 +77,9 @@ export function update<K extends keyof Data>(keys: K[], edit: (data: Pick<Data, 
 export const change = <K extends keyof Data>(key: K, edit: (value: Data[K]) => Data[K]): Promise<void> =>
   update([key], data => ({ [key]: edit(data[key]) }) as unknown as Partial<Pick<Data, K>>);
 
-export const usageNow = (today: Today, now = Date.now()): Usage => (today.key === dayKey(new Date(now)) ? today.usage : {});
+const isNow = (today: Today, now: number) => today.key === dayKey(new Date(now));
+export const usageNow = (today: Today, now = Date.now()): Usage => (isNow(today, now) ? today.usage : {});
+export const quartersNow = (today: Today, now = Date.now()): Record<string, number> => (isNow(today, now) && today.quarters) || {};
 
 /** Not randomUUID: the picker also runs on plain http pages, where that does not exist. */
 export const newId = (): string => crypto.getRandomValues(new Uint32Array(1))[0]!.toString(36);

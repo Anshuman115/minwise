@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -22,10 +21,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Text
@@ -42,10 +41,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -56,16 +54,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -79,6 +74,8 @@ import app.minwise.data.clockAt
 import app.minwise.data.countdown
 import app.minwise.data.dateText
 import app.minwise.data.dayOf
+import app.minwise.data.list
+import app.minwise.data.moment
 import app.minwise.data.span
 import app.minwise.data.spanLeft
 import app.minwise.data.targets
@@ -87,31 +84,40 @@ import app.minwise.engine.MIN
 import app.minwise.engine.Session
 import app.minwise.kit.AppIcons
 import app.minwise.kit.AppsRow
-import app.minwise.kit.Blade
 import app.minwise.kit.Divide
-import app.minwise.kit.Engraving
 import app.minwise.kit.Field
+import app.minwise.kit.GlassButton
 import app.minwise.kit.Heading
 import app.minwise.kit.Icons
-import app.minwise.kit.LineButton
+import app.minwise.kit.Light
 import app.minwise.kit.MainButton
 import app.minwise.kit.Mw
 import app.minwise.kit.MwDialog
 import app.minwise.kit.Note
+import app.minwise.kit.Num
 import app.minwise.kit.Page
 import app.minwise.kit.Panel
 import app.minwise.kit.PickerPage
 import app.minwise.kit.QuietButton
+import app.minwise.kit.SkyBox
+import app.minwise.kit.Slide
 import app.minwise.kit.Stepper
+import app.minwise.kit.SkyTitle
 import app.minwise.kit.TapIcon
-import app.minwise.kit.TapePull
+import app.minwise.kit.Tone
 import app.minwise.kit.Type
+import app.minwise.kit.skyGap
+import app.minwise.kit.WIDTH
+import app.minwise.kit.focusLight
+import app.minwise.kit.rememberAppName
 import app.minwise.kit.rememberNow
-import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private const val HOLD_TO_END_MS = 2000
+
+/** What the horizon chooses from. */
+private val DRAGGED = 5..120
 
 @Composable
 fun FocusScreen(data: AppData, onSettings: () -> Unit) {
@@ -132,48 +138,44 @@ fun FocusScreen(data: AppData, onSettings: () -> Unit) {
     val minutes = state.minutes
     val rounds = state.rounds
     val apps = state.apps
-    Page("Focus", actions = { TapIcon(Icons.Settings, "Settings", onSettings) }) {
-        if (!access.service) {
-            ServiceOff { context.openAccessibilitySettings() }
-            Spacer(Modifier.padding(top = 24.dp))
+    Page(header = {
+        val slide = Slide(minutes, DRAGGED, "Focus time", scale = DRAGGED.last, step = { 5 }) { state.minutes = it }
+        val ends = "${DRAGGED.first} min" to span(DRAGGED.last)
+        SkyBox(focusLight(minutes.toFloat()), below = 64.dp, sun = 8.dp, slide = slide, ends = ends) {
+            SkyTitle("Focus", onSettings)
+            Num("$minutes", Type.LARGE, Modifier.padding(top = 8.dp).padding(horizontal = 24.dp))
+            val until = "until ${moment(now + minutes * MIN, now)}"
+            Note(if (rounds > 1) "min a round, $until" else "min, $until")
+            Spacer(Modifier.height(skyGap(.2f, 56.dp, 188.dp)))
         }
-        if (data.presets.isNotEmpty()) {
-            Heading("Presets", first = true)
-            Panel {
-                data.presets.forEachIndexed { i, preset ->
-                    if (i > 0) Divide()
-                    PresetRow(preset, onPick = { state.use(preset) }) { FocusState.deletePreset(preset.id) }
-                }
-            }
-        }
-        Column(Modifier.padding(top = if (data.presets.isEmpty()) 0.dp else 16.dp).clip(Mw.panel).background(c.case).padding(start = 16.dp, top = 12.dp, end = 8.dp, bottom = 8.dp)) {
-            Engraving(onFace = true)
-            TapePull(minutes, { state.minutes = it }, FocusState.MINUTES, "Focus time", tag = if (rounds > 1) "a round" else null, onFace = true)
-        }
-        Panel(Modifier.padding(top = 16.dp)) {
-            Stepper("Rounds", rounds, "$rounds", FocusState.ROUNDS) { state.rounds = it }
-            if (rounds > 1) {
-                Divide()
-                Stepper("Break", state.rest, "${state.rest} min", FocusState.REST) { state.rest = it }
-            }
-            Divide()
-            AppsRow(apps, { picking = true })
-        }
+    }) {
+        if (!access.service) ServiceOff(Modifier.padding(top = 16.dp)) { context.openAccessibilitySettings() }
+        Spacer(Modifier.height(16.dp))
+        Stepper("Rounds", rounds, "$rounds", FocusState.ROUNDS) { state.rounds = it }
+        if (rounds > 1) Stepper("Break", state.rest, "${state.rest} min", FocusState.REST) { state.rest = it }
+        Panel(Modifier.padding(top = 8.dp)) { AppsRow(apps, { picking = true }) }
+        val names = list(apps.map { rememberAppName(it) }, 4)
         Note(
             when {
                 apps.isEmpty() -> "Choose the apps to close while you focus."
-                rounds > 1 -> "They close entirely in every round and open in the breaks. ${span(state.totalMin)} in all."
-                else -> "They close entirely until the session ends. A pass does not open them."
+                rounds > 1 -> "$names close entirely in every round and open in the breaks. ${span(state.totalMin)} in all."
+                apps.size == 1 -> "$names closes entirely until the session ends. A pass does not open it."
+                else -> "$names close entirely until the session ends. A pass does not open them."
             },
-            Modifier.padding(top = 10.dp),
+            Modifier.padding(top = 12.dp),
         )
-        MainButton("Start ${span(minutes)}", state::start, Modifier.padding(top = 20.dp).fillMaxWidth(), enabled = state.canStart)
-
-        if (data.presets.isEmpty()) {
+        MainButton("Start ${span(minutes)}", state::start, Modifier.padding(top = 16.dp).fillMaxWidth(), enabled = state.canStart)
+        if (data.presets.isNotEmpty()) {
             Heading("Presets")
-            Note("Save the setting above to start it with fewer taps next time.")
+            data.presets.forEachIndexed { i, preset ->
+                if (i > 0) Divide()
+                PresetRow(preset, onPick = { state.use(preset) }) { FocusState.deletePreset(preset.id) }
+            }
         }
-        LineButton("Save as preset", { naming = true }, Modifier.padding(top = 12.dp), icon = Icons.Plus, enabled = apps.isNotEmpty())
+        GlassButton("Save as preset", { naming = true }, Modifier.padding(top = 12.dp).align(Alignment.CenterHorizontally), icon = Icons.Plus, enabled = apps.isNotEmpty())
+        if (data.presets.isEmpty()) {
+            Note("Save the setting above to start it with fewer taps next time.", Modifier.padding(top = 8.dp).fillMaxWidth())
+        }
 
         data.events.lastOrNull { it.kind == EventKind.SESSION }?.let {
             Heading("Last session")
@@ -207,12 +209,11 @@ private fun ended(at: Long, now: Long): String {
 @Composable
 private fun PresetRow(preset: Preset, onPick: () -> Unit, onDelete: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClickLabel = "Use", role = Role.Button, onClick = onPick)
-            .padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
+        Modifier.fillMaxWidth().clickable(onClickLabel = "Use", role = Role.Button, onClick = onPick).padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(preset.name, style = Type.strong, color = Mw.colors.text)
+            Text(preset.name, style = Type.row, color = Mw.colors.text)
             Note(if (preset.rounds > 1) "${preset.rounds} rounds of ${span(preset.focusMin)}, ${span(preset.breakMin)} breaks" else span(preset.focusMin))
         }
         AppIcons(preset.targets, 24.dp, 4)
@@ -226,55 +227,42 @@ fun RunningSession(session: Session, onLeave: () -> Unit) {
     val now by rememberNow(1000)
     val view = SessionView(session, now)
     val left = view.phase.leftMs
-    val scale = view.phaseMin.coerceAtLeast(1).toFloat()
-    val progress = animateFloatAsState((left.toFloat() / MIN / scale).coerceIn(0f, 1f), Mw.pull(), label = "rewind")
-    val measurer = rememberTextMeasurer(8)
-    val time = countdown(left)
+    val share = (left.toFloat() / (view.phaseMin.coerceAtLeast(1) * MIN)).coerceIn(0f, 1f)
+    // The sun goes back along the whole horizon as the phase runs.
+    val light = if (view.isDone) Light() else Light(share, .2f + .7f * share, if (view.isBreak) Tone.WARM else Tone.COOL)
     BackHandler(onBack = onLeave)
     FullScreen()
     LaunchedEffect(view.isDone) { if (view.isDone) SessionView.settle() }
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(c.case)) {
-        val compact = maxHeight < 480.dp
-        Spacer(
-            Modifier.matchParentSize().clearAndSetSemantics {
-                contentDescription = "${view.title}. ${spanLeft(left)} left. ${view.about}."
-            }.drawWithCache {
-                val blade = Blade(this, measurer, c, 4.dp.toPx(), 0f, size.height.roundToInt().toFloat(),
-                    size.width - 6.dp.toPx(), scale, sessionPrint = true)
-                onDrawBehind {
-                    blade.draw(this, blade.root + (blade.end - blade.root) * progress.value)
-                }
-            }.drawWithCache {
-                val figure = Type.n72.copy(fontSize = 100.sp, lineHeight = 100.sp)
-                val trial = measurer.measure(time, figure, softWrap = false)
-                val fit = minOf(size.width * .82f / trial.size.width, size.height * .34f / trial.size.height, 3.48f)
-                val timer = measurer.measure(time, figure.copy(fontSize = (100 * fit).sp, lineHeight = (100 * fit).sp), softWrap = false)
-                val at = Offset((size.width - timer.size.width) / 2, size.height * .43f - timer.size.height / 2)
-                onDrawBehind {
-                    val root = 4.dp.toPx()
-                    val edge = root + (size.width - 6.dp.toPx() - root) * progress.value
-                    clipRect(right = edge) { drawText(timer, c.onTape, at) }
-                    clipRect(left = edge) { drawText(timer, c.faceInk, at) }
-                }
-            },
-        )
+    BoxWithConstraints(Modifier.fillMaxSize().background(c.ground)) {
+        val compact = maxHeight < 560.dp
+        val land = if (compact) 112.dp else maxHeight * .34f
+        SkyBox(light, Modifier.fillMaxSize(), below = land, sun = 8.dp) {
+            Spacer(Modifier.weight(.6f))
+            Column(
+                Modifier.semantics(mergeDescendants = true) { contentDescription = "${view.title}. ${spanLeft(left)} left. ${view.about}." },
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(view.title, Modifier.semantics { heading() }, style = Type.title, color = c.text)
+                Num(countdown(left), Type.COUNTING, Modifier.padding(vertical = 8.dp, horizontal = 24.dp))
+                Note(view.about)
+            }
+            Spacer(Modifier.weight(if (compact) .2f else 1f))
+        }
         Column(
             Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing)
-                .widthIn(max = 560.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = if (compact) 8.dp else 16.dp)
-                .clip(Mw.panel).background(c.surface).padding(16.dp),
+                .widthIn(max = 480.dp).fillMaxWidth().padding(horizontal = 24.dp, vertical = if (compact) 8.dp else 24.dp),
         ) {
-            Text(view.title, style = Type.title, color = c.text)
-            Note(view.about, Modifier.padding(bottom = 4.dp))
-            if (session.rounds > 1) Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), Arrangement.spacedBy(4.dp)) {
+            if (session.rounds > 1) Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), Arrangement.spacedBy(8.dp)) {
                 repeat(session.rounds) { i ->
-                    Spacer(Modifier.weight(1f).heightIn(min = 4.dp).drawBehind {
-                        drawRect(c.sunken)
-                        drawRect(c.muted, size = Size(size.width * view.done(i + 1), size.height))
+                    Spacer(Modifier.weight(1f).height(2.dp).drawBehind {
+                        val round = CornerRadius(size.height / 2)
+                        drawRoundRect(c.line, cornerRadius = round)
+                        drawRoundRect(c.cool, size = Size(size.width * view.done(i + 1), size.height), cornerRadius = round)
                     })
                 }
             }
-            HoldButton("End early", "Hold for 2 seconds", Modifier.fillMaxWidth(), SessionView::endEarly)
+            HoldButton("Hold to end", "Hold for 2 seconds", Modifier.fillMaxWidth(), SessionView::endEarly)
         }
     }
 }
@@ -302,9 +290,11 @@ private fun HoldButton(text: String, hint: String, modifier: Modifier = Modifier
     val scope = rememberCoroutineScope()
     val held = remember { Animatable(0f) }
     var hinted by remember { mutableStateOf(false) }
+    var focused by remember { mutableStateOf(false) }
     Box(
-        modifier.clip(Mw.control).background(c.control).border(1.dp, c.line, Mw.control).heightIn(min = 44.dp)
-            .drawBehind { drawRect(c.stop.copy(alpha = 0.22f), size = Size(size.width * held.value, size.height)) }
+        modifier.clip(Mw.main).background(c.glass).heightIn(min = 54.dp)
+            .drawBehind { drawRect(c.stop.copy(alpha = 0.26f), size = Size(size.width * held.value, size.height)) }
+            .then(if (focused) Modifier.border(2.dp, c.text, Mw.main) else Modifier)
             .semantics {
                 role = Role.Button
                 onClick(text) {
@@ -318,6 +308,7 @@ private fun HoldButton(text: String, hint: String, modifier: Modifier = Modifier
                     true
                 } else false
             }
+            .onFocusChanged { focused = it.isFocused }
             .focusable()
             .pointerInput(Unit) {
                 awaitEachGesture {
@@ -342,6 +333,6 @@ private fun HoldButton(text: String, hint: String, modifier: Modifier = Modifier
             },
         Alignment.Center,
     ) {
-        Text(if (hinted) hint else text, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = Type.strong, color = c.text)
+        Text(if (hinted) hint else text, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = Type.button, color = c.text)
     }
 }

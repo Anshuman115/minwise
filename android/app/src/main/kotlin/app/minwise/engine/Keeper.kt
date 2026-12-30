@@ -44,6 +44,8 @@ val LEVELS = 1..5
 data class Level(
     val level: Int,
     val name: String,
+    /** What it says to a request, shown with the name. */
+    val says: String,
     /** How long the chat pauses after three noes in ten minutes. */
     val pauseMin: Int,
 )

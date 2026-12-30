@@ -3,7 +3,6 @@ import pkg from './package.json';
 import { cssVars } from './src/tokens';
 
 const out = `${import.meta.dir}/dist`;
-const art = `${import.meta.dir}/../shared/art`;
 await rm(out, { recursive: true, force: true });
 await mkdir(out, { recursive: true });
 
@@ -25,10 +24,10 @@ const scripts = await bundle(['content.ts', 'picker.ts'], 'iife');
 await bundle(['sw.ts'], 'esm');
 await bundle(['ui/app.tsx', 'ui/popup.tsx', 'ui/gate.tsx', 'ui/session.tsx'], 'esm');
 await cp(`${import.meta.dir}/public`, out, { recursive: true });
-await cp(art, `${out}/art`, { recursive: true, filter: path => path === art || path.endsWith('.webp') });
 await Bun.write(`${out}/style.css`, `:root{${cssVars()}}\n${await Bun.file(`${import.meta.dir}/src/ui/style.css`).text()}`);
 for (const name of ['LICENSE', 'THIRD_PARTY.md']) await cp(`${import.meta.dir}/../${name}`, `${out}/${name}`);
-await cp(`${import.meta.dir}/../shared/font/archivo.woff2`, `${out}/archivo.woff2`);
+const fonts = ['hanken.woff2', 'serif.woff2'];
+for (const font of fonts) await cp(`${import.meta.dir}/../shared/font/${font}`, `${out}/${font}`);
 
 const page = (name: string, title: string) => `<!doctype html>
 <html lang="en" class="${name}">
@@ -37,7 +36,7 @@ const page = (name: string, title: string) => `<!doctype html>
 <meta name="color-scheme" content="light dark">
 <title>${title}</title>
 <link rel="icon" href="icon48.png">
-<link rel="preload" href="archivo.woff2" as="font" type="font/woff2" crossorigin>
+${fonts.map(font => `<link rel="preload" href="${font}" as="font" type="font/woff2" crossorigin>`).join('\n')}
 <link rel="stylesheet" href="style.css">
 <body><div id="root"></div><script type="module" src="${name}.js"></script></body>
 </html>`;
@@ -56,7 +55,7 @@ await Bun.write(`${out}/manifest.json`, JSON.stringify({
   action: { default_popup: 'popup.html', default_title: 'Minwise', default_icon: { 16: 'icon16.png', 32: 'icon32.png' } },
   options_ui: { page: 'app.html', open_in_tab: true },
   icons: { 16: 'icon16.png', 32: 'icon32.png', 48: 'icon48.png', 128: 'icon128.png' },
-  web_accessible_resources: [{ resources: ['gate.html', 'archivo.woff2'], matches: ['*://*/*'], use_dynamic_url: true }],
+  web_accessible_resources: [{ resources: ['gate.html', ...fonts], matches: ['*://*/*'], use_dynamic_url: true }],
 }, null, 2));
 
 const content = scripts.find(s => s.path.endsWith('content.js'))!;

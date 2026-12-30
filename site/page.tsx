@@ -1,7 +1,10 @@
 import { render, type ComponentChild } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { fill, personas, snoozeMinutes } from '../extension/src/keeper';
-import { Case, Hang, Measure, Tape } from '../extension/src/ui/tape';
+import type { Window } from '../extension/src/engine';
+import { fill, levelOf, levels, personaOf, personas, snoozeMinutes } from '../extension/src/keeper';
+import { Air, Digits, Week } from '../extension/src/ui/horizon';
+import { HoursScale } from '../extension/src/ui/hours-scale';
+import { focusLight, levelLight, NIGHT, passLight, PAUSED, sky } from '../extension/src/ui/sky';
 import { countdown, span } from '../extension/src/words';
 
 const GOOD = 'Sam asked about dinner, 10 min to reply';
@@ -12,49 +15,41 @@ const weak = [
   { you: 'just bored', keeper: 'Not now. That was three times no.' },
 ];
 
+const Reading = ({ text, under }: { text: string | number; under: string }) => <p class="reading"><Digits text={text} /><span>{under}</span></p>;
+
+/** Its light comes up behind the app. The words above it decide where the horizon is. */
+function dawn() {
+  const copy = document.querySelector<HTMLElement>('.copy')!;
+  const shape = () => ({ horizon: copy.offsetHeight + 70, reach: 1100, sun: 7 });
+  const view = sky(document.querySelector<HTMLCanvasElement>('.hero > canvas')!, shape());
+  new ResizeObserver(() => view.shape(shape())).observe(copy);
+  view.set({ at: .5, power: .9 });
+}
+
 function Ask() {
-  const [id, setId] = useState('curious');
   const [noes, setNoes] = useState(1);
-  const [passed, setPassed] = useState(false);
-  const voice = personas.find(p => p.id === id)!;
+  const [minutes, setMinutes] = useState(0);
   const paused = noes === weak.length;
-  const restart = () => { setNoes(1); setPassed(false); };
+  const restart = () => { setNoes(1); setMinutes(0); };
   return <>
-    <div class="asker">
-      <Case of={`voice-${id}`} />
-      <div aria-live="polite">
-        <p class="voice">{fill(voice.greet, { app: 'Instagram' })}</p>
-        <p class="muted">{voice.name}. {voice.about}</p>
-      </div>
+    <Air horizon={236} reach={520} sun={8} below={64} light={minutes ? passLight(minutes, 10) : paused ? PAUSED : NIGHT}
+      dial={minutes > 0 && { value: minutes, min: 1, max: 10, label: 'Minutes to open', onInput: setMinutes }}>
+      <h3>Instagram feeds are closed right now.</h3>
+      {minutes > 0 ? <Reading text={minutes} under="min. Drag the sun." /> : paused && <Reading text="2" under="min until you can go on" />}
+    </Air>
+    <div class="exchange" aria-live="polite">
+      {(minutes ? weak.slice(noes - 1, noes) : weak.slice(0, noes)).map((turn, i, all) => <>
+        <p class="you">{turn.you}</p>
+        <p class={`keeper ${minutes || i < all.length - 1 ? 'before' : ''}`}>{turn.keeper}</p>
+      </>)}
+      {minutes > 0 && <><p class="you">{GOOD}</p><p class="keeper">That is clear. Ten minutes to answer Sam.</p></>}
     </div>
-    <div class="exchange">
-      <div class="thread" aria-live="polite">
-        {(passed ? weak.slice(noes - 1, noes) : weak.slice(0, noes)).map(turn => <>
-          <p class="say you">{turn.you}</p>
-          <p class="say">{turn.keeper}</p>
-        </>)}
-        {passed && <>
-          <p class="say you">{GOOD}</p>
-          <p class="say">Fair point, that is clear. Ten minutes to answer Sam.</p>
-          <div class="pass"><Measure value={10} className="big" /><Tape value={10} max={10} height={32} labels label="A pass of 10 minutes" /></div>
-        </>}
-        {paused && <p class="stop pause">Paused. You can ask again in 2 min.</p>}
-      </div>
-      <div class="answers">
-        {passed || paused ? <button class="btn" onClick={restart}>Start over</button> : <>
-          <button class="btn main" onClick={() => setPassed(true)}>{GOOD}</button>
-          <button class="btn" onClick={() => setNoes(noes + 1)}>{weak[noes]!.you}</button>
-        </>}
-      </div>
-      <p class="muted small">Pick a reply. The answers here are examples. In the app, your AI writes them.</p>
-    </div>
-    <div class="personas" role="radiogroup" aria-label="Voice of the Gatekeeper">
-      {personas.map(p => (
-        <label key={p.id}>
-          <input type="radio" name="voice" checked={p.id === id} onChange={() => setId(p.id)} />
-          <Case of={`voice-${p.id}`} /><strong>{p.name}</strong>
-        </label>
-      ))}
+    <div class="answers">
+      {minutes || paused ? <button class="btn" onClick={restart}>Start over</button> : <>
+        <button class="btn main" onClick={() => setMinutes(10)}>{GOOD}</button>
+        <button class="btn" onClick={() => setNoes(noes + 1)}>{weak[noes]!.you}</button>
+      </>}
+      <p class="muted small">Pick a reply. These answers are examples. In the app, your AI writes them.</p>
     </div>
   </>;
 }
@@ -83,33 +78,66 @@ function Hold() {
     return () => clearInterval(timer);
   }, [holding]);
   const minutes = holding ? snoozeMinutes(held) : opened ?? 0;
-  // Short holds would hardly show on a tape of an hour, so it grows with what is pulled out.
-  const max = [10, 30].find(m => minutes < m) ?? 60;
   return <>
-    <Measure value={minutes} className="huge" />
-    <Tape value={minutes} max={max} labels housed label={`${span(minutes)} pulled out`} />
-    <div class="snooze">
-      <button class="btn main"
+    <Air horizon={236} reach={520} sun={8} below={64} light={passLight(holding ? Math.max(minutes, held / 5) : minutes)}>
+      <h3>No AI? Hold the button</h3>
+      {(holding || opened !== null) && <Reading text={minutes} under={minutes ? 'min' : holding ? 'min, keep holding' : 'min, the feed stays closed'} />}
+    </Air>
+    <p class="keeper">What did you come here for?</p>
+    <div class="answers">
+      <button class="btn main hold"
         onPointerDown={e => e.button === 0 && down()} onPointerUp={up} onPointerLeave={up} onPointerCancel={up} onBlur={up}
         onContextMenu={e => e.preventDefault()}
         onKeyDown={e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); down(); } }} onKeyUp={up}
       ><i style={{ transform: `scaleX(${Math.min(1, (held ?? 0) / 5)})` }} /><span>{!holding ? 'Hold to open' : minutes ? `Let go to open for ${span(minutes)}` : 'Keep holding'}</span></button>
-      <p class="muted" role="status">{opened === null ? '' : opened ? `The feed would now be open for ${span(opened)}.` : 'Too short. The feed stays closed.'}</p>
+      <p class="muted small" role="status">{opened ? `The feed would now be open for ${span(opened)}.` : 'Five seconds opens a feed for one minute. Hold longer for more, up to an hour.'}</p>
     </div>
   </>;
 }
 
-const days: [name: string, minutes: number][] = [['Mon', 41], ['Tue', 97], ['Wed', 63], ['Thu', 120], ['Fri', 55], ['Sat', 78], ['Sun', 52]];
-const Week = () => (
-  <div class="week">
-    {days.map(([name, minutes]) => (
-      <div class="day" key={name}>
-        <Hang value={minutes} max={138} goal={90} label={`${name}, ${span(minutes)}`} />
-        <span class="num">{minutes}</span><span>{name}</span>
+function Keeper() {
+  const [id, setId] = useState('calm');
+  const [strict, setStrict] = useState(3);
+  const voice = personaOf(id), level = levelOf(strict);
+  return <>
+    <Air horizon={230} light={levelLight(strict)}><p class="greeting" aria-live="polite">{fill(voice.greet, { app: 'YouTube' })}</p></Air>
+    <div class="cols">
+      <div>
+        <div class="row"><h3 class="grow">How strict</h3><p>{level.name}. “{level.says}”</p></div>
+        <input type="range" min="1" max={levels.length} value={strict} aria-label="How strict" aria-valuetext={level.name}
+          style={{ '--part': (strict - 1) / (levels.length - 1) }} onInput={e => setStrict(e.currentTarget.valueAsNumber)} />
+        <div class="ends" aria-hidden="true"><span>{levels[0]!.name}</span><span>{levels.at(-1)!.name}</span></div>
+        <p class="muted small">Three noes within 10 minutes pause the chat for {span(level.pauseMin)}. There is no daily number of passes.</p>
       </div>
-    ))}
-  </div>
-);
+      <div>
+        <div class="row"><h3 class="grow">How it talks</h3><p class="muted small">{voice.about}</p></div>
+        <div class="voices" role="radiogroup" aria-label="How it talks">
+          {personas.map(p => <label key={p.id}><input type="radio" name="voice" checked={p.id === id} onChange={() => setId(p.id)} /><span>{p.name}</span></label>)}
+        </div>
+      </div>
+    </div>
+  </>;
+}
+
+function Hours() {
+  const [windows, set] = useState<Window[]>([{ days: [0, 1, 2, 3, 4, 5, 6], start: 540, end: 1080 }]);
+  return <HoursScale windows={windows} except={false} edit={(index, patch) => set(all => all.map((w, i) => (i === index ? { ...w, ...patch } : w)))} />;
+}
+
+function Focus() {
+  const [minutes, setMinutes] = useState(25);
+  return (
+    <Air horizon={196} reach={300} sun={8} below={104} light={focusLight(minutes / 120)}
+      dial={{ value: minutes, min: 5, max: 120, step: 5, label: 'Length of a round', onInput: setMinutes }}>
+      <Reading text={minutes} under="min" />
+    </Air>
+  );
+}
+
+const days = Object.entries({ Mon: 41, Tue: 97, Wed: 63, Thu: 120, Fri: 55, Sat: 78, Sun: 52 }).map(([name, minutes]) => ({ name, minutes }));
+
+/** The sun has gone down after this long. */
+const EVENING_MIN = 10;
 
 function Spent() {
   const [seconds, setSeconds] = useState(0);
@@ -117,12 +145,15 @@ function Spent() {
     const timer = setInterval(() => document.visibilityState === 'visible' && setSeconds(s => s + 1), 1000);
     return () => clearInterval(timer);
   }, []);
-  const minutes = seconds / 60;
-  return <>
-    <p class="num clock" role="timer" aria-label="Time on this page">{countdown(seconds * 1000)}</p>
-    <Tape value={minutes} max={[5, 15, 30, 60].find(m => minutes < m) ?? 180} labels housed label="Time on this page" />
-  </>;
+  const left = Math.max(0, 1 - seconds / 60 / EVENING_MIN);
+  return (
+    <Air horizon={400} sun={7} below={40} light={left ? { at: left, power: .2 + .6 * left } : NIGHT}>
+      <h2>This page has an end</h2>
+      <p class="reading long" role="timer" aria-label="Time on this page"><Digits text={countdown(seconds * 1000)} /><span>on this page. The sun sets after {EVENING_MIN} minutes.</span></p>
+    </Air>
+  );
 }
 
-const islands: Record<string, () => ComponentChild> = { ask: Ask, hold: Hold, week: Week, spent: Spent };
+const islands: Record<string, () => ComponentChild> = { ask: Ask, hold: Hold, keeper: Keeper, hours: Hours, week: () => <Week days={days} goal={90} />, focus: Focus, spent: Spent };
 for (const [id, Island] of Object.entries(islands)) render(<Island />, document.getElementById(id)!);
+dawn();

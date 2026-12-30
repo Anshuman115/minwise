@@ -38,6 +38,7 @@ import app.minwise.data.AppData
 import app.minwise.data.Apps
 import app.minwise.data.DAY_NAMES
 import app.minwise.data.list
+import app.minwise.data.span
 import app.minwise.data.summary
 import app.minwise.data.time
 import app.minwise.data.use24Hours
@@ -52,12 +53,13 @@ import app.minwise.engine.scheduled
 import app.minwise.engine.stretches
 import app.minwise.kit.AppIcons
 import app.minwise.kit.AppsRow
-import app.minwise.kit.DayTape
+import app.minwise.kit.DayLine
 import app.minwise.kit.Divide
 import app.minwise.kit.Field
 import app.minwise.kit.Heading
 import app.minwise.kit.Icons
-import app.minwise.kit.LineButton
+import app.minwise.kit.GlassButton
+import app.minwise.kit.LineSlider
 import app.minwise.kit.MainButton
 import app.minwise.kit.Mw
 import app.minwise.kit.MwDialog
@@ -68,27 +70,26 @@ import app.minwise.kit.Panel
 import app.minwise.kit.PickerPage
 import app.minwise.kit.QuietButton
 import app.minwise.kit.Segments
+import app.minwise.kit.SkyHead
+import app.minwise.kit.Slide
 import app.minwise.kit.SwitchRow
 import app.minwise.kit.TapIcon
-import app.minwise.kit.TapePull
 import app.minwise.kit.Type
 
 @Composable
 fun RulesScreen(data: AppData, onSettings: () -> Unit, onOpen: (String?) -> Unit) {
     val c = Mw.colors
-    Page("Rules", actions = {
-        TapIcon(Icons.Settings, "Settings", onSettings)
-    }) {
+    Page(header = { SkyHead("Rules") { TapIcon(Icons.Settings, "Settings", onSettings) } }) {
         if (data.rules.isEmpty()) {
             Text(
                 "A rule closes feeds or whole apps, at the hours you set or once a daily limit is used.",
                 style = Type.body, color = c.text,
             )
-            MainButton("Make a rule", { onOpen(null) }, Modifier.padding(top = 20.dp))
+            MainButton("Make a rule", { onOpen(null) }, Modifier.padding(top = 24.dp).fillMaxWidth())
             return@Page
         }
-        MainButton("New rule", { onOpen(null) }, Modifier.padding(bottom = 16.dp))
-        Panel {
+        MainButton("New rule", { onOpen(null) }, Modifier.padding(bottom = 16.dp).fillMaxWidth())
+        Column {
             data.rules.forEachIndexed { i, rule ->
                 if (i > 0) Divide()
                 val closed = remember(rule) {
@@ -97,14 +98,14 @@ fun RulesScreen(data: AppData, onSettings: () -> Unit, onOpen: (String?) -> Unit
                 }
                 val title = rule.name.ifBlank { "Untitled rule" }
                 Column(Modifier.fillMaxWidth().clickable(onClickLabel = "Edit", role = Role.Button) { onOpen(rule.id) }
-                    .padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp)) {
+                    .padding(top = 8.dp, bottom = 20.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(title, Modifier.weight(1f), style = Type.title, color = if (rule.on) c.text else c.muted)
                         MwSwitch(rule.on, { on -> Rules.setOn(rule.id, on) }, Modifier.semantics { contentDescription = title })
                     }
                     Note(rule.summary(), Modifier.padding(bottom = 8.dp))
                     AppIcons(rule.targets, 24.dp)
-                    DayTape(closed, null, Modifier.padding(top = 8.dp), height = 22.dp)
+                    DayLine(closed, Modifier.padding(top = 14.dp))
                 }
             }
         }
@@ -136,8 +137,11 @@ fun RuleEditor(saved: Rule?, onBack: () -> Unit, onDelete: (Rule) -> Unit) {
     }
 
     Page(
-        if (saved == null) "New rule" else "Edit rule", leave,
-        actions = { if (saved != null) TapIcon(Icons.Trash, "Delete rule", { onDelete(saved) }) },
+        header = {
+            SkyHead(if (saved == null) "New rule" else "Edit rule", leave) {
+                if (saved != null) TapIcon(Icons.Trash, "Delete rule", { onDelete(saved) })
+            }
+        },
         bottom = {
             if (missing != null) Note(missing, Modifier.padding(bottom = 8.dp))
             MainButton("Save rule", save, Modifier.fillMaxWidth(), enabled = missing == null)
@@ -177,7 +181,7 @@ fun RuleEditor(saved: Rule?, onBack: () -> Unit, onDelete: (Rule) -> Unit) {
                 FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     draft.windows.forEachIndexed { i, w ->
                         val label = "${time(w.start)} to ${time(w.end % DAY_MIN)}"
-                        if (i == selected) LineButton(label, { activeHours = i })
+                        if (i == selected) GlassButton(label, { activeHours = i })
                         else QuietButton(label, { activeHours = i })
                     }
                 }
@@ -194,9 +198,9 @@ fun RuleEditor(saved: Rule?, onBack: () -> Unit, onDelete: (Rule) -> Unit) {
                 }
             }
             FlowRow(Modifier.padding(top = 12.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
-                LineButton("Add hours", { activeHours = draft.windows.size; state.addWindow() }, icon = Icons.Plus)
+                GlassButton("Add hours", { activeHours = draft.windows.size; state.addWindow() }, icon = Icons.Plus)
                 if (draft.windows != MY_HOURS) {
-                    LineButton("Use my mornings and evenings", { activeHours = 0; state.useMyHours() })
+                    GlassButton("Use my mornings and evenings", { activeHours = 0; state.useMyHours() })
                 }
             }
         }
@@ -209,7 +213,12 @@ fun RuleEditor(saved: Rule?, onBack: () -> Unit, onDelete: (Rule) -> Unit) {
             )
         }
         draft.limitMin?.let { limit ->
-            TapePull(limit, { state.draft = draft.copy(limitMin = it) }, 1..180, "Daily limit", Modifier.padding(top = 20.dp), tag = "a day")
+            Text("$limit min a day", Modifier.padding(top = 16.dp), style = Type.figure, color = c.text)
+            LineSlider(
+                Slide(limit, 1..180, "Daily limit", from = 1, step = { if (it >= 60) 5 else 1 }, state = { "${span(it)} a day" }) {
+                    state.draft = draft.copy(limitMin = it)
+                },
+            )
         }
     }
 
@@ -249,10 +258,10 @@ private fun WindowEditor(w: Window, index: Int, onChange: (Window) -> Unit, onRe
 @Composable
 private fun TimeButton(minute: Int, label: String, modifier: Modifier, onClick: () -> Unit) {
     Box(
-        modifier.clip(Mw.control).background(Mw.colors.control).clickable(onClickLabel = "Change", role = Role.Button, onClick = onClick)
+        modifier.clip(Mw.control).background(Mw.colors.glass).clickable(onClickLabel = "Change", role = Role.Button, onClick = onClick)
             .semantics { contentDescription = "$label ${time(minute)}" }.heightIn(min = 44.dp).padding(horizontal = 4.dp, vertical = 4.dp),
         Alignment.Center,
-    ) { Text(time(minute), style = Type.n20, color = Mw.colors.text, textAlign = TextAlign.Center) }
+    ) { Text(time(minute), style = Type.title, color = Mw.colors.text, textAlign = TextAlign.Center) }
 }
 
 @Composable
@@ -262,12 +271,12 @@ private fun Days(days: List<Int>, onChange: (List<Int>) -> Unit) {
         WEEK.forEach { day ->
             val on = day in days
             Box(
-                Modifier.weight(1f).clip(Mw.control).background(if (on) c.text else c.sunken)
+                Modifier.weight(1f).clip(Mw.control).background(if (on) c.fill else c.glass)
                     .toggleable(on, role = Role.Checkbox) { onChange((if (on) days - day else days + day).sorted()) }
                     .semantics { contentDescription = DAY_NAMES[day] }
                     .heightIn(min = 44.dp),
                 Alignment.Center,
-            ) { Text(DAY_NAMES[day].take(1), Modifier.clearAndSetSemantics {}, style = Type.label, color = if (on) c.ground else c.muted) }
+            ) { Text(DAY_NAMES[day].take(1), Modifier.clearAndSetSemantics {}, style = Type.label, color = if (on) c.onFill else c.muted) }
         }
     }
 }

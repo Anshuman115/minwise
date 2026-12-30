@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -15,9 +16,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -30,7 +31,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -39,25 +39,27 @@ import androidx.compose.ui.unit.dp
 import app.minwise.access.AccessList
 import app.minwise.access.rememberAccess
 import app.minwise.data.list
+import app.minwise.data.span
 import app.minwise.data.windowText
 import app.minwise.engine.MY_HOURS
 import app.minwise.engine.inWindows
 import app.minwise.engine.stretches
 import app.minwise.kit.AppPicker
-import app.minwise.kit.Case
 import app.minwise.kit.ChoiceRow
-import app.minwise.kit.DayTape
+import app.minwise.kit.DayLine
 import app.minwise.kit.Divide
-import app.minwise.kit.Engraving
-import app.minwise.kit.HeroCase
-import app.minwise.kit.LineButton
+import app.minwise.kit.GlassButton
+import app.minwise.kit.Light
+import app.minwise.kit.LineSlider
 import app.minwise.kit.MainButton
 import app.minwise.kit.Mw
 import app.minwise.kit.Note
 import app.minwise.kit.Panel
 import app.minwise.kit.QuietButton
-import app.minwise.kit.TapePull
+import app.minwise.kit.SkyBox
+import app.minwise.kit.Slide
 import app.minwise.kit.Type
+import app.minwise.kit.WIDTH
 import app.minwise.setup.SetupState.Plan
 
 @Composable
@@ -79,26 +81,27 @@ fun FirstRun() {
         ) {
             Panel {
                 ChoiceRow(plan == Plan.HOURS, { state.plan = Plan.HOURS }) {
-                    Text("My mornings and evenings", style = Type.strong, color = Mw.colors.text)
+                    Text("My mornings and evenings", style = Type.row, color = Mw.colors.text)
                     Note("${list(MY_HOURS.map(::windowText))}, every day")
-                    DayTape(
-                        stretches { inWindows(MY_HOURS, 1, it) }, null,
-                        Modifier.padding(top = 8.dp).clearAndSetSemantics {}, height = 20.dp,
-                    )
+                    DayLine(stretches { inWindows(MY_HOURS, 1, it) }, Modifier.padding(top = 10.dp).clearAndSetSemantics {})
                 }
                 Divide(52.dp)
                 ChoiceRow(plan == Plan.ALWAYS, { state.plan = Plan.ALWAYS }) {
-                    Text("Always", style = Type.strong, color = Mw.colors.text)
+                    Text("Always", style = Type.row, color = Mw.colors.text)
                     Note("Open only while you have a pass")
                 }
                 Divide(52.dp)
                 ChoiceRow(plan == Plan.LIMIT, { state.plan = Plan.LIMIT }) {
-                    Text("After a daily limit", style = Type.strong, color = Mw.colors.text)
+                    Text("After a daily limit", style = Type.row, color = Mw.colors.text)
                     Note("Open until the minutes are used, then closed until midnight")
                 }
             }
             if (plan == Plan.LIMIT) {
-                TapePull(state.limit, { state.limit = it }, 1..180, "Daily limit", Modifier.padding(top = 24.dp), tag = "a day")
+                Text("${state.limit} min a day", Modifier.padding(start = 16.dp, top = 24.dp), style = Type.figure, color = Mw.colors.text)
+                LineSlider(
+                    Slide(state.limit, 1..180, "Daily limit", from = 1, step = { if (it >= 60) 5 else 1 }, state = { "${span(it)} a day" }) { state.limit = it },
+                    Modifier.padding(horizontal = 16.dp),
+                )
             }
             Note("You can change hours, days and limits later in Rules.", Modifier.padding(top = 16.dp))
         }
@@ -135,53 +138,52 @@ private fun StepPage(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val c = Mw.colors
-    BoxWithConstraints(Modifier.fillMaxSize().background(c.ground)
-        .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)).imePadding()) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(c.ground).imePadding()) {
         val wide = maxWidth >= 560.dp && maxHeight < 520.dp
         val tight = maxHeight < 560.dp && !wide
         val hero: @Composable (Modifier) -> Unit = { modifier ->
-            Column(modifier.background(c.case).padding(16.dp)) {
-                Row(
-                    Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "Step ${step + 1} of ${SetupState.STEPS}" },
-                    Arrangement.spacedBy(4.dp),
-                ) {
-                    repeat(SetupState.STEPS) {
-                        Box(Modifier.weight(1f).height(3.dp).background(if (it <= step) c.faceInk else c.faceMuted.copy(alpha = .28f), Mw.control))
+            SkyBox(Light(), modifier, below = if (wide) 72.dp else 0.dp, radius = 900.dp, fade = wide) {
+                Column(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 24.dp, top = 16.dp, end = 24.dp, bottom = if (tight) 8.dp else 16.dp)) {
+                    Row(
+                        Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "Step ${step + 1} of ${SetupState.STEPS}" },
+                        Arrangement.spacedBy(8.dp),
+                    ) {
+                        repeat(SetupState.STEPS) {
+                            Box(Modifier.weight(1f).height(2.dp).background(if (it <= step) c.text else c.line, Mw.control))
+                        }
                     }
+                    Text(
+                        title, Modifier.padding(top = if (tight) 12.dp else 24.dp).semantics { heading() },
+                        style = if (tight) Type.title else Type.head, color = c.text,
+                    )
+                    if (about != null) Text(about, Modifier.padding(top = 8.dp), style = Type.body, color = c.muted)
                 }
-                Row(Modifier.fillMaxWidth().padding(top = 12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                    Text(title, Modifier.weight(1f).semantics { heading() }, style = if (tight) Type.title else Type.head, color = c.faceInk)
-                    if (!wide && (step != 0 || tight)) Case(true, Modifier.width(56.dp))
-                }
-                if (about != null) Text(about, Modifier.padding(top = 8.dp), style = Type.body, color = c.faceMuted)
-                if (step == 0 && !tight) HeroCase(Modifier.align(Alignment.End).width(if (wide) 130.dp else 188.dp).padding(top = 8.dp))
-                else if (wide) Case(true, Modifier.align(Alignment.End).width(65.dp).padding(top = 8.dp))
-                Engraving(Modifier.padding(top = 12.dp), onFace = true)
             }
         }
         val controls: @Composable (Modifier) -> Unit = { modifier ->
-            Column(modifier) {
+            Column(modifier.navigationBarsPadding()) {
                 Column(
                     Modifier.weight(1f).fillMaxWidth().then(if (scrolls) Modifier.verticalScroll(rememberScrollState()) else Modifier)
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                        .padding(horizontal = 24.dp, vertical = 8.dp),
                     content = content,
                 )
-                Divide(0.dp)
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                     QuietButton(skip, onSkip)
-                    if (quiet) LineButton(next, onNext, Modifier.weight(1f)) else MainButton(next, onNext, Modifier.weight(1f), enabled = enabled)
+                    if (quiet) GlassButton(next, onNext, Modifier.weight(1f)) else MainButton(next, onNext, Modifier.weight(1f), enabled = enabled)
                 }
             }
         }
         if (wide) {
-            Row(Modifier.fillMaxSize()) {
-                hero(Modifier.width(284.dp).fillMaxHeight().verticalScroll(rememberScrollState()))
-                controls(Modifier.weight(1f).fillMaxHeight())
+            Row(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout)) {
+                hero(Modifier.width(300.dp).fillMaxHeight())
+                controls(Modifier.weight(1f).fillMaxHeight().statusBarsPadding())
             }
         } else {
-            Column(Modifier.align(Alignment.TopCenter).widthIn(max = 640.dp).fillMaxSize()) {
-                hero(Modifier.fillMaxWidth().clip(Mw.panel))
-                controls(Modifier.weight(1f).fillMaxWidth())
+            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                hero(Modifier.fillMaxWidth())
+                // The land is a circle, so at the sides it starts lower than in the middle.
+                Spacer(Modifier.height(if (tight) 12.dp else 24.dp))
+                controls(Modifier.weight(1f).widthIn(max = WIDTH).fillMaxWidth())
             }
         }
     }

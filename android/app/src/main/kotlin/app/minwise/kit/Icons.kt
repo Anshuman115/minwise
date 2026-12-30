@@ -8,21 +8,26 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
 
-/** Lucide icons (https://lucide.dev, ISC licence), all at one stroke weight. Built on first use. */
+/** Lucide icons (https://lucide.dev, ISC licence), all at one thin stroke. Built on first use. */
 object Icons {
+    /** The sun, with short rays. */
     val Today by icon(
-        "M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z",
-        "m14.5 12.5 2-2",
-        "m11.5 9.5 2-2",
-        "m8.5 6.5 2-2",
-        "m17.5 15.5 2-2",
+        "M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0",
+        "M12 3v1",
+        "M12 20v1",
+        "M3 12h1",
+        "M20 12h1",
+        "m18.364 5.636-.707.707",
+        "m6.343 17.657-.707.707",
+        "m5.636 5.636.707.707",
+        "m17.657 17.657.707.707",
     )
     val Rules by icon(
-        "M13 5h8",
-        "M13 12h8",
-        "M13 19h8",
         "m3 17 2 2 4-4",
         "m3 7 2 2 4-4",
+        "M13 6h8",
+        "M13 12h8",
+        "M13 18h8",
     )
     val Focus by icon(
         "M10 2L14 2",
@@ -30,7 +35,7 @@ object Icons {
         "M4 14a8 8 0 1 0 16 0a8 8 0 1 0 -16 0",
     )
     val Keeper by icon(
-        "M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719",
+        "M7.9 20A9 9 0 1 0 4 16.1L2 22Z",
     )
     val Settings by icon(
         "M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915",
@@ -106,7 +111,7 @@ object Icons {
                 addPath(
                     addPathNodes(it),
                     stroke = SolidColor(Color.Black),
-                    strokeLineWidth = 2f,
+                    strokeLineWidth = 1.6f,
                     strokeLineCap = StrokeCap.Round,
                     strokeLineJoin = StrokeJoin.Round,
                 )

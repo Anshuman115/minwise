@@ -12,7 +12,6 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -40,11 +39,10 @@ import app.minwise.guard.Sessions
 import app.minwise.guard.Usage
 import app.minwise.kit.Divide
 import app.minwise.kit.Icons
-import app.minwise.kit.LineButton
+import app.minwise.kit.GlassButton
 import app.minwise.kit.MainButton
 import app.minwise.kit.Mw
 import app.minwise.kit.Note
-import app.minwise.kit.Panel
 import app.minwise.kit.Type
 
 data class Access(val service: Boolean, val usage: Boolean, val notes: Boolean)
@@ -107,12 +105,12 @@ private fun Context.mayBeRestricted(): Boolean =
     Build.VERSION.SDK_INT >= 33 && packageManager.getInstallSourceInfo(packageName).installingPackageName != "com.android.vending"
 
 @Composable
-fun ServiceOff(onFix: () -> Unit) {
+fun ServiceOff(modifier: Modifier = Modifier, onFix: () -> Unit) {
     val c = Mw.colors
-    Column(Modifier.padding(top = 16.dp).fillMaxWidth().clip(Mw.panel).background(c.stopGround).border(1.dp, c.stop, Mw.panel).padding(16.dp)) {
-        Text("Minwise is off", style = Type.strong, color = c.text)
+    Column(modifier.fillMaxWidth().clip(Mw.box).background(c.stopGround).padding(20.dp)) {
+        Text("Minwise is off", style = Type.row, color = c.text)
         Text("Nothing is closed until you turn on its accessibility access.", style = Type.small, color = c.text)
-        MainButton("Turn on", onFix, Modifier.padding(top = 12.dp))
+        MainButton("Turn on", onFix, Modifier.padding(top = 16.dp))
     }
 }
 
@@ -122,7 +120,7 @@ fun AccessList(access: Access) {
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (!granted) context.openNotificationSettings()
     }
-    Panel {
+    Column {
         AccessRow(Icons.Eye, "Accessibility", "Sees which app is in front and where its feed is, to close it.", access.service, needed = true) {
             context.openAccessibilitySettings()
         }
@@ -137,13 +135,13 @@ fun AccessList(access: Access) {
     }
     if (!access.service && context.mayBeRestricted()) {
         Column(Modifier.padding(top = 16.dp)) {
-            Text("If the switch for Minwise is grey", style = Type.strong, color = Mw.colors.text)
+            Text("If the switch for Minwise is grey", style = Type.row, color = Mw.colors.text)
             Note(
                 "Android locks accessibility for apps installed from a file. Try the switch once, then open App info, " +
                     "tap the menu at the top right and choose \"Allow restricted settings\".",
                 Modifier.padding(top = 2.dp, bottom = 10.dp),
             )
-            LineButton("App info", { context.openAppInfo() })
+            GlassButton("App info", { context.openAppInfo() })
         }
     }
 }
@@ -151,11 +149,11 @@ fun AccessList(access: Access) {
 @Composable
 private fun AccessRow(icon: ImageVector, title: String, about: String, on: Boolean, needed: Boolean = false, onFix: () -> Unit) {
     val c = Mw.colors
-    Row(Modifier.fillMaxWidth().padding(16.dp), Arrangement.spacedBy(12.dp)) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), Arrangement.spacedBy(14.dp)) {
         Icon(icon, null, Modifier.padding(top = 2.dp).size(20.dp), tint = if (!on && needed) c.stop else c.muted)
         Column(Modifier.weight(1f)) {
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                Text(title, Modifier.weight(1f), style = Type.strong, color = c.text)
+                Text(title, Modifier.weight(1f), style = Type.row, color = c.text)
                 if (on) {
                     Icon(Icons.Check, null, Modifier.size(16.dp), tint = c.muted)
                     Text("On", style = Type.label, color = c.muted)
@@ -164,7 +162,7 @@ private fun AccessRow(icon: ImageVector, title: String, about: String, on: Boole
             Note(about)
             if (!on) {
                 val space = Modifier.padding(top = 10.dp)
-                if (needed) MainButton("Turn on", onFix, space) else LineButton("Turn on", onFix, space)
+                if (needed) MainButton("Turn on", onFix, space) else GlassButton("Turn on", onFix, space)
             }
         }
     }

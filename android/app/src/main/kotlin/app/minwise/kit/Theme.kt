@@ -31,95 +31,93 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import app.minwise.R
 
-/** The tokens of DESIGN.md, from res/values/colors.xml. Yellow is only time or the one primary action, red is only closed or held. */
+/** The tokens of DESIGN.md, from res/values/colors.xml. Warm is time, cool is focus, red is only closed or held. */
 @Immutable
 data class Tokens(
     val ground: Color,
-    val surface: Color,
-    val sunken: Color,
+    val raised: Color,
+    val glass: Color,
+    val press: Color,
     val line: Color,
+    val edge: Color,
     val text: Color,
     val muted: Color,
+    val fill: Color,
+    val onFill: Color,
+    val warm: Color,
+    val cool: Color,
     val stop: Color,
     val stopGround: Color,
-    val control: Color,
-    val tape: Color,
-    val tapeEdge: Color,
-    val onTape: Color,
-    val case: Color,
-    val faceInk: Color,
-    val faceMuted: Color,
 )
 
 @Composable
 private fun tokens() = Tokens(
-    ground = colorResource(R.color.ground), surface = colorResource(R.color.surface), sunken = colorResource(R.color.sunken),
-    line = colorResource(R.color.line), text = colorResource(R.color.text), muted = colorResource(R.color.muted),
-    stop = colorResource(R.color.stop), stopGround = colorResource(R.color.stop_ground), control = colorResource(R.color.control),
-    tape = colorResource(R.color.tape), tapeEdge = colorResource(R.color.tape_edge), onTape = colorResource(R.color.on_tape),
-    case = colorResource(R.color.case_face),
-    faceInk = colorResource(R.color.face_ink), faceMuted = colorResource(R.color.face_muted),
+    ground = colorResource(R.color.ground), raised = colorResource(R.color.raised), glass = colorResource(R.color.glass),
+    press = colorResource(R.color.press), line = colorResource(R.color.line), edge = colorResource(R.color.edge),
+    text = colorResource(R.color.text), muted = colorResource(R.color.muted), fill = colorResource(R.color.fill),
+    onFill = colorResource(R.color.on_fill), warm = colorResource(R.color.warm), cool = colorResource(R.color.cool),
+    stop = colorResource(R.color.stop), stopGround = colorResource(R.color.stop_ground),
 )
 
 private val LocalTokens = staticCompositionLocalOf<Tokens> { error("No MinwiseTheme around this") }
 
 @OptIn(ExperimentalTextApi::class)
-private fun archivo(weight: Int, width: Float) = Font(
-    R.font.archivo, FontWeight(weight),
-    variationSettings = FontVariation.Settings(FontVariation.weight(weight), FontVariation.width(width)),
+private fun hanken(weight: Int) = Font(
+    R.font.hanken, FontWeight(weight), variationSettings = FontVariation.Settings(FontVariation.weight(weight)),
 )
 
-private val Words = FontFamily(archivo(425, 100f), archivo(550, 100f), archivo(620, 100f))
-private val Numbers = FontFamily(archivo(850, 70f))
-private val Head = FontFamily(archivo(825, 79f))
-private val Title = FontFamily(archivo(730, 90f))
-private val Print = FontFamily(archivo(800, 74f))
+private val Sans = FontFamily(hanken(200), hanken(300), hanken(400), hanken(500), hanken(550), hanken(600))
+private val Serif = FontFamily(Font(R.font.serif, FontWeight.Light))
 
-/** The seven sizes of DESIGN.md, for words and for numbers that measure time. */
+/** The sizes of DESIGN.md. */
 object Type {
-    private fun words(size: Int, line: Int, weight: Int, tracking: Float = 0f) = TextStyle(
-        fontFamily = Words, fontWeight = FontWeight(weight), fontSize = size.sp, lineHeight = line.sp, letterSpacing = tracking.em,
+    private fun style(family: FontFamily, weight: Int, size: Int, line: Int, tracking: Float = 0f) = TextStyle(
+        fontFamily = family, fontWeight = FontWeight(weight), fontSize = size.sp, lineHeight = line.sp, letterSpacing = tracking.em,
         lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
     )
 
-    private fun numbers(size: Int) = TextStyle(
-        fontFamily = Numbers, fontWeight = FontWeight(850), fontSize = size.sp, lineHeight = size.sp,
-        fontFeatureSettings = "tnum", letterSpacing = (-.035f).em,
+    val tiny = style(Sans, 500, 13, 17)
+    val small = style(Sans, 400, 14, 20)
+    val body = style(Sans, 400, 16, 24)
+    val row = style(Sans, 500, 16, 22)
+    val label = style(Sans, 550, 15, 20)
+    val button = style(Sans, 600, 15, 20)
+    val title = style(Sans, 550, 17, 24)
+
+    /** Page titles, and what the Gatekeeper says. */
+    val head = style(Serif, 300, 30, 36)
+    val wideHead = style(Serif, 300, 38, 44)
+    val speech = style(Serif, 300, 23, 30)
+    val greeting = style(Serif, 300, 27, 35)
+
+    /** Numbers that are not large enough to be drawn by [Num]. */
+    val figure = style(Sans, 300, 28, 34, -.02f)
+
+    /** A large number, [size] sp high. */
+    fun number(size: Float) = TextStyle(
+        fontFamily = Sans, fontWeight = FontWeight(200), fontSize = size.sp, lineHeight = size.sp,
+        lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
     )
 
-    val tiny = words(13, 17, 550)
-    val small = words(14, 20, 550)
-    val label = words(14, 18, 620)
-    val body = words(16, 24, 425)
-    val strong = words(16, 22, 620)
-    val title = words(22, 25, 730, -0.02f).copy(fontFamily = Title)
-    val head = words(38, 39, 825, -0.035f).copy(fontFamily = Head)
-    val print = numbers(11).copy(fontFamily = Print, fontWeight = FontWeight(800), letterSpacing = 0.em)
-
-    val n14 = numbers(14)
-    val n16 = numbers(16)
-    val n20 = numbers(20)
-    val n28 = numbers(28)
-    val n44 = numbers(44)
-    val n56 = numbers(56)
-    val n72 = numbers(72)
+    const val LARGE = 92f
+    const val COUNTING = 74f
 }
 
 object Mw {
     val colors: Tokens @Composable get() = LocalTokens.current
-    /** For the boxes around things. */
-    val panel = RoundedCornerShape(10.dp)
 
     /** For what you press or type in. */
-    val control = RoundedCornerShape(6.dp)
+    val control = RoundedCornerShape(14.dp)
+
+    /** For the main button. */
+    val main = RoundedCornerShape(18.dp)
+
+    /** For boxes. */
+    val box = RoundedCornerShape(24.dp)
 
     val ease = CubicBezierEasing(.2f, .8f, .2f, 1f)
 
-    fun <T> quick(): TweenSpec<T> = tween(160, easing = ease)
-
-    fun <T> pull(): TweenSpec<T> = tween(320, easing = CubicBezierEasing(.3f, 0f, .65f, 1f))
-
-    fun <T> settle(): TweenSpec<T> = tween(180, easing = CubicBezierEasing(.2f, .85f, .3f, 1.16f))
+    fun <T> quick(): TweenSpec<T> = tween(180, easing = ease)
 }
 
 @Composable
@@ -127,33 +125,29 @@ fun MinwiseTheme(content: @Composable () -> Unit) {
     val dark = isSystemInDarkTheme()
     val t = tokens()
     val scheme = (if (dark) darkColorScheme() else lightColorScheme()).copy(
-        primary = t.tape, onPrimary = t.onTape, primaryContainer = t.tape, onPrimaryContainer = t.onTape,
-        // Selected things that are neither time nor the primary action are ink, not yellow.
-        secondary = t.text, onSecondary = t.ground, secondaryContainer = t.sunken, onSecondaryContainer = t.text,
-        tertiary = t.text, onTertiary = t.ground, tertiaryContainer = t.sunken, onTertiaryContainer = t.text,
+        primary = t.fill, onPrimary = t.onFill, primaryContainer = t.fill, onPrimaryContainer = t.onFill,
+        secondary = t.text, onSecondary = t.ground, secondaryContainer = t.raised, onSecondaryContainer = t.text,
+        tertiary = t.text, onTertiary = t.ground, tertiaryContainer = t.raised, onTertiaryContainer = t.text,
         background = t.ground, onBackground = t.text, surface = t.ground, onSurface = t.text,
-        surfaceVariant = t.sunken, onSurfaceVariant = t.muted, surfaceTint = Color.Transparent,
-        surfaceContainerLowest = t.surface, surfaceContainerLow = t.surface, surfaceContainer = t.surface,
-        surfaceContainerHigh = t.surface, surfaceContainerHighest = t.sunken,
-        inverseSurface = t.text, inverseOnSurface = t.ground, inversePrimary = t.tape,
+        surfaceVariant = t.raised, onSurfaceVariant = t.muted, surfaceTint = Color.Transparent,
+        surfaceContainerLowest = t.raised, surfaceContainerLow = t.raised, surfaceContainer = t.raised,
+        surfaceContainerHigh = t.raised, surfaceContainerHighest = t.raised,
+        inverseSurface = t.text, inverseOnSurface = t.ground, inversePrimary = t.fill,
         error = t.stop, onError = t.ground, errorContainer = t.stopGround, onErrorContainer = t.text,
-        outline = t.muted, outlineVariant = t.line,
+        outline = t.edge, outlineVariant = t.line,
     )
     CompositionLocalProvider(
         LocalTokens provides t,
         // Icons and text that name no colour take this one. Without it they are black in the dark theme too.
         LocalContentColor provides t.text,
-        LocalTextSelectionColors provides TextSelectionColors(handleColor = t.text, backgroundColor = t.tape.copy(alpha = 0.4f)),
+        LocalTextSelectionColors provides TextSelectionColors(handleColor = t.text, backgroundColor = t.cool.copy(alpha = 0.35f)),
     ) {
         MaterialTheme(
             colorScheme = scheme,
-            shapes = Shapes(
-                extraSmall = Mw.control, small = Mw.control, medium = Mw.panel, large = Mw.panel, extraLarge = Mw.panel,
-            ),
+            shapes = Shapes(extraSmall = Mw.control, small = Mw.control, medium = Mw.box, large = Mw.box, extraLarge = Mw.box),
             typography = Typography(
-                displayLarge = Type.n72, displayMedium = Type.n44, displaySmall = Type.n44,
-                headlineLarge = Type.head, headlineMedium = Type.head, headlineSmall = Type.title,
-                titleLarge = Type.title, titleMedium = Type.strong, titleSmall = Type.label,
+                headlineLarge = Type.wideHead, headlineMedium = Type.head, headlineSmall = Type.speech,
+                titleLarge = Type.title, titleMedium = Type.row, titleSmall = Type.label,
                 bodyLarge = Type.body, bodyMedium = Type.small, bodySmall = Type.tiny,
                 labelLarge = Type.label, labelMedium = Type.tiny, labelSmall = Type.tiny,
             ),

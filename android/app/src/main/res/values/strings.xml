@@ -4,4 +4,5 @@
     <string name="guard_name">Minwise</string>
     <string name="guard_about">Closes the feeds and apps in your rules. To do that, Minwise sees which app is in front and finds the feed on screen by the names of its parts. It does not read or keep what you type, your messages or your passwords, and nothing about your screen leaves this phone.</string>
     <string name="guard_summary">Closes the feeds and apps in your rules</string>
+    <string name="widget_about">Minutes left today, or left of a running pass</string>
 </resources>

@@ -1,17 +1,18 @@
 import { signal } from '@preact/signals';
 import type { ComponentType } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { clockAt, DAY_MIN, dayKey, MY_HOURS, scheduled, stretches, type Rule, type Stretch } from '../engine';
+import { clockAt, dayKey, MY_HOURS, scheduled, stretches, type Rule, type Stretch, type Verdict } from '../engine';
 import { builtin } from '../sites';
-import { change, newId, type LogEntry } from '../store';
+import { change, newId, quartersNow, type LogEntry } from '../store';
 import { DAY_NAMES, span, timeText } from '../words';
 import { FocusPage } from './focus';
+import { Air, DayCurve, Digits, Measure, Week } from './horizon';
 import { KeeperPage } from './keeperpage';
-import { Choice, data, Fav, Icon, Mark, minutesOf, mount, now, SitePick, sitesOn, statusOf, Toasts, todayUse, usage } from './kit';
+import { Choice, data, dayLeft, Fav, Icon, Mark, minutesOf, mount, now, opening, SitePick, sitesOn, statusOf, Toasts, usage, wide } from './kit';
 import { Rules } from './rules';
 import { SettingsPage } from './settings';
 import { enable, Sites } from './sitespage';
-import { Case, Hang, Measure, Tape } from './tape';
+import { passLight } from './sky';
 
 /** The parts of today in which a rule with hours closes something. Rules closed all day would only hide the others. */
 function closedToday(rules: Rule[], day: number): Stretch[] {
@@ -24,7 +25,8 @@ function Today() {
   const { prefs, days, rules, log, live } = data.value;
   const goal = prefs.goalMin;
   const used = usage();
-  const { total, scale: most } = todayUse();
+  const total = minutesOf(used);
+  const { number, under, light } = dayLeft();
   const at = new Date(now.value);
   const { minute } = clockAt(now.value);
   const shut = useMemo(() => closedToday(rules, at.getDay()), [rules, at.getDay()]);
@@ -39,65 +41,52 @@ function Today() {
   const count = (kind: LogEntry['kind']) => recent.filter(e => e.kind === kind).length;
   const focused = recent.filter(e => e.kind === 'session').reduce((a, e) => a + e.minutes, 0);
   const list = sitesOn().map(s => ({ s, min: (used[s.id] ?? 0) / 60, v: statusOf(s.id) })).sort((a, b) => b.min - a.min);
-  const tallest = Math.max(goal, ...week.map(d => d.min)) * 1.15;
+  const stateOf = (id: string, v: Verdict) => {
+    if (v.close === 'none') return v.why === 'pass' ? `Open until ${timeText(clockAt(live.passes[id]!).minute)}` : 'Open';
+    const opens = opening(id);
+    return `${v.close === 'all' ? 'Closed' : 'Feeds closed'}${opens ? `, opens ${opens}` : ''}`;
+  };
+  const closed = shut.map(([a, b]) => `${timeText(a)} to ${timeText(b)}`).join(', ');
   return (
     <>
-      <section class="meter graphite" aria-label="Time used today">
-        <div class="reading">
-          <div>
-            <h1><span class="vh">Today </span><Measure value={total} className="elapsed"/></h1>
-            <p class="muted">{total <= goal ? `${span(goal - total)} left of ${span(goal)}` : `${span(total - goal)} over ${span(goal)}`}</p>
-          </div>
-          {live.session && <a class="btn main" href="session.html">Show session</a>}
-        </div>
-        <Tape value={total} max={most} goal={goal} labels housed label={`${span(total)} used, goal ${span(goal)}`} />
-      </section>
-      <div class="today-grid">
-        <div class="today-ledger">
-          <section class="stack">
+      <Air horizon={wide.value ? 322 : 276} light={light} sun={wide.value ? 5 : 4}>
+        <p class="muted">{at.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+        <h1 class="reading"><Digits text={number} /><span>{under}</span></h1>
+      </Air>
+      <div class="land">
+        {live.session && <div class="notice row"><p class="grow">A focus session is running.</p><a class="btn" href="session.html">Show session</a></div>}
+        <div class="today-grid">
+          <section>
             <h2>By site</h2>
             {list.length ? (
               <ul class="uses">
-                {list.map(({ s, min, v }) => (
-                  <li key={s.id}>
-                    <span class="name"><Fav of={s} /><span>{s.title}</span>{v.close !== 'none' && <span class="stop" title={v.close === 'all' ? 'Closed now' : 'Feeds closed now'}><Icon name="lock" size={14} /><span class="vh">closed now</span></span>}</span>
-                    <Tape value={min} max={most} height={20} /><span class="val">{span(min)}</span>
-                  </li>
-                ))}
+                {list.map(({ s, min, v }) => <li key={s.id}><Fav of={s} size={34} /><span class="grow"><strong>{s.title}</strong><small>{stateOf(s.id, v)}</small></span><span>{span(min)}</span></li>)}
               </ul>
             ) : <p class="muted">No sites yet. <a href="#sites">Add one</a> and its time shows up here.</p>}
           </section>
-          {shut.length > 0 && (
-            <section class="stack day-scale">
-              <div class="tight"><h2>The day, {timeText(minute)}</h2><p class="muted">Red marks the hours when a rule closes something.</p></div>
-              <Tape value={minute} max={DAY_MIN} height={32} labels shut={shut} label={`Closed ${shut.map(([a, b]) => `${timeText(a)} to ${timeText(b)}`).join(', ')}`} />
-            </section>
-          )}
-        </div>
-        <section class="history">
-          <div class="tight">
+          <section class="stack">
+            <div class="row"><h2 class="grow">Your day</h2><p class="muted small">{total >= 1 ? `${span(total)} in feeds` : 'No time in feeds yet'}</p></div>
+            <DayCurve quarters={quartersNow(data.value.today, now.value)} minute={minute} shut={shut} height={wide.value ? 176 : 96}
+              label={`${span(total)} today.${closed && ` A rule closes something ${closed}.`}`} />
+            {closed && <p class="muted small">Red marks the hours when a rule closes something.</p>}
+          </section>
+          <section class="stack">
             <h2>Last seven days</h2>
-            <p class="muted">{span(weekTotal)} in total{before > 0 ? `, ${span(Math.abs(weekTotal - before))} ${weekTotal <= before ? 'less' : 'more'} than the week before` : ''}. The dashed line is your goal.</p>
-          </div>
-          <div class="week">
-            {week.map(({ d, min }, i) => (
-              <div class={`day ${i === 6 ? 'now' : ''}`} key={i}>
-                <Hang value={min} max={tallest} goal={goal} label={`${span(min)}`} />
-                <span class="num" style={{ fontSize: '20px' }}>{Math.round(min) || '0'}</span>
-                <span>{i === 6 ? 'Today' : DAY_NAMES[d.getDay()]!.slice(0, 3)}</span>
-              </div>
-            ))}
-          </div>
-        </section>
+            <Week goal={goal} days={week.map(({ d, min }, i) => ({ name: i === 6 ? 'Today' : DAY_NAMES[d.getDay()]!, minutes: min }))} />
+            <p class="muted small">{span(weekTotal)} in total{before > 0 ? `, ${span(Math.abs(weekTotal - before))} ${weekTotal <= before ? 'less' : 'more'} than the week before` : ''}. The dashed line is your goal of {span(goal)}.</p>
+          </section>
+        </div>
+        <dl class="facts">
+          <div><dt>turned back at the gate</dt><dd>{count('leave')}</dd></div>
+          <div><dt>passes used</dt><dd>{count('pass')}</dd></div>
+          <div><dt>of focus</dt><dd><Measure value={focused} /></dd></div>
+        </dl>
       </div>
-      <dl class="facts">
-        <div><dt>turned back at the gate</dt><dd class="num">{count('leave')}</dd></div>
-        <div><dt>passes used</dt><dd class="num">{count('pass')}</dd></div>
-        <div><dt>of focus</dt><dd><Measure value={focused}/></dd></div>
-      </dl>
     </>
   );
 }
+
+const DAWN = passLight(30);
 
 function Welcome() {
   const [picked, setPicked] = useState<string[]>(['youtube', 'instagram', 'x', 'reddit']);
@@ -115,12 +104,11 @@ function Welcome() {
   };
   return (
     <main class="welcome">
-      <header class="intro graphite">
+      <Air horizon={300} light={DAWN}>
         <div class="brand"><Mark size={32} /><span>Minwise</span></div>
-        <div class="stack"><h1>Which feeds do you want closed?</h1><p class="muted">Search, messages and direct links on these sites keep working.</p></div>
-        <div class="intro-case"><Case of="hero" priority /></div>
-      </header>
-      <div class="welcome-form">
+        <h1>Which feeds do you want closed?</h1><p class="muted">Search, messages and direct links on these sites keep working.</p>
+      </Air>
+      <div class="land slim">
         <SitePick from={builtin} value={picked} set={setPicked} />
         <section class="stack">
           <h2>When?</h2>
@@ -159,7 +147,7 @@ function App() {
   const Page: ComponentType<{ arg?: string }> = pages[here][2];
   return (
     <div class="shell">
-      <aside class="side graphite">
+      <aside class="side">
         <div class="brand"><Mark /><span>Minwise</span></div>
         <nav aria-label="Main">
           {Object.entries(pages).map(([id, [title, icon]]) => (
@@ -167,7 +155,7 @@ function App() {
           ))}
         </nav>
       </aside>
-      <main class={`deck deck-${here}`} ref={main} tabIndex={-1}><Page key={hash.value} arg={arg} /></main>
+      <main ref={main} tabIndex={-1}><Page key={hash.value} arg={arg} /></main>
       <Toasts />
     </div>
   );

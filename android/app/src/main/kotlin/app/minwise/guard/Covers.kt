@@ -4,7 +4,6 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Canvas
-import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -17,12 +16,14 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import android.view.WindowManager.LayoutParams
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.view.isGone
 import app.minwise.R
 import app.minwise.data.Gatekeeper
+import app.minwise.kit.Light
+import app.minwise.kit.SkyPainter
+import app.minwise.kit.shown
 
 /** The windows Minwise lays over other apps: one cover for a feed, one curtain for a closed app until the Gate is up. */
 class Covers(private val context: Context, private val onCheckIn: () -> Unit) {
@@ -128,25 +129,24 @@ class Covers(private val context: Context, private val onCheckIn: () -> Unit) {
 /** What is closed, when it opens again, a line to think about, and the way in. Plain views, so it is on screen in one frame. */
 @SuppressLint("ViewConstructor")
 private class CoverView(context: Context, onCheckIn: () -> Unit) : LinearLayout(context) {
-    private val font: Typeface = resources.getFont(R.font.archivo)
-    private val line = text(26f, 825, 79, R.color.text)
-    private val until = text(14f, 550, 100, R.color.muted)
-    private val thought = text(16f, 500, 100, R.color.text).apply { text = Gatekeeper.lines.random() }
-    private val steel = ImageView(context).apply {
-        setImageResource(R.drawable.ic_cover_case)
-        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-    }
-    private val engraving = Paint().apply { color = context.getColor(R.color.line); strokeWidth = dp(1).toFloat() }
-    private var hasUntil = false
-    private val button = text(15f, 620, 100, R.color.on_tape).apply {
+    private val sans: Typeface = resources.getFont(R.font.hanken)
+    private val sky = SkyPainter()
+    private val night = Light().shown()
+    private val line = text(30f, 300, R.color.text).apply { typeface = resources.getFont(R.font.serif) }
+    private val until = text(14f, 400, R.color.muted)
+    private val thought = text(16f, 400, R.color.text).apply { text = Gatekeeper.lines.random() }
+
+    /** Where the horizon shows: the top of the column, while there is room for it. */
+    private val gap = View(context)
+    private val button = text(15f, 600, R.color.on_fill).apply {
         setText(R.string.open_for_a_while)
         gravity = Gravity.CENTER
-        minHeight = dp(48)
-        minWidth = dp(136)
-        setPadding(dp(20), 0, dp(20), 0)
+        minHeight = dp(54)
+        minWidth = dp(160)
+        setPadding(dp(24), 0, dp(24), 0)
         background = GradientDrawable().apply {
-            setColor(context.getColor(R.color.tape))
-            cornerRadius = dp(6).toFloat()
+            setColor(context.getColor(R.color.fill))
+            cornerRadius = dp(18).toFloat()
         }
         isClickable = true
         isFocusable = true
@@ -160,52 +160,45 @@ private class CoverView(context: Context, onCheckIn: () -> Unit) : LinearLayout(
         // Consumes every touch, so nothing below can be scrolled or tapped.
         isClickable = true
         isFocusable = false
-        setBackgroundColor(context.getColor(R.color.surface))
-        setPadding(dp(16), dp(4), dp(16), dp(4))
-        addView(steel, LayoutParams(dp(96), dp(80)))
+        setWillNotDraw(false)
+        setPadding(dp(24), dp(4), dp(24), dp(4))
+        addView(gap, LayoutParams(dp(1), dp(64)))
         addView(line, wrap(4))
-        addView(until, wrap(4))
+        addView(until, wrap(8))
         addView(thought, wrap(16))
         addView(button, wrap(12))
     }
 
     fun say(what: String, opens: String?) {
+        val rest = listOfNotNull(opens, "Search, posts and messages still work.").joinToString(" ")
         if (line.text != what) line.text = what
-        if (until.text != opens.orEmpty()) until.text = opens
-        val next = opens != null
-        if (hasUntil != next) {
-            hasUntil = next
-            requestLayout()
-        }
+        if (until.text != rest) until.text = rest
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val room = MeasureSpec.getSize(heightMeasureSpec)
         val fontScale = resources.configuration.fontScale
-        steel.isGone = room < dp(250) * fontScale
+        gap.isGone = room < dp(250) * fontScale
         thought.isGone = room < dp(350) * fontScale
         line.isGone = room < dp(122) * fontScale
-        until.isGone = !hasUntil || room < dp(172) * fontScale
+        until.isGone = room < dp(172) * fontScale
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
+    // A closed sky: stars over the land and no light. Without room for a horizon it is all sky.
     override fun onDraw(canvas: Canvas) {
-        super.onDraw(canvas)
-        if (!steel.isGone) {
-            val y = (steel.top - dp(12)).coerceAtLeast(dp(4)).toFloat()
-            var i = 0
-            for (x in paddingLeft until width - paddingRight step dp(8)) {
-                canvas.drawLine(x.toFloat(), y, x.toFloat(), y + dp(if (i++ % 5 == 0) 9 else 4), engraving)
-            }
-        }
+        val density = resources.displayMetrics.density
+        val horizon = if (gap.isGone) height + 200 * density else gap.bottom - 20 * density
+        val dark = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+        sky.draw(canvas, width.toFloat(), height.toFloat(), horizon, density, dark, night, radiusDp = 900f)
     }
 
     private fun wrap(top: Int) = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(top) }
 
-    private fun text(size: Float, weight: Int, width: Int, color: Int) = TextView(context).apply {
+    private fun text(size: Float, weight: Int, color: Int) = TextView(context).apply {
         textSize = size
-        typeface = font
-        fontVariationSettings = "'wght' $weight, 'wdth' $width"
+        typeface = sans
+        fontVariationSettings = "'wght' $weight"
         setTextColor(context.getColor(color))
         gravity = Gravity.CENTER
     }

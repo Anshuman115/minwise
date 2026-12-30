@@ -58,6 +58,27 @@ data class Preset(
     val targets: List<String> = emptyList(),
 )
 
+/** Seconds in front of the chosen apps on one day, by quarter of an hour. Today draws its line from them. */
+@Serializable
+data class DayLine(val day: String = "", val seconds: List<Int> = emptyList()) {
+    /** The quarters of [date], all empty when these are of another day or none yet. */
+    fun on(date: LocalDate): List<Int> = if (day == date.toString() && seconds.size == QUARTERS) seconds else List(QUARTERS) { 0 }
+}
+
+const val QUARTERS = 96
+private const val QUARTER_MS = 15 * MIN
+
+/** Adds the part of [from] to [to] that falls on [day] to its quarters, in milliseconds. */
+fun IntArray.addSpan(from: Long, to: Long, day: LocalDate, zone: ZoneId) {
+    var at = from
+    while (at < to) {
+        val end = minOf(to, at - at.mod(QUARTER_MS) + QUARTER_MS)
+        val local = Instant.ofEpochMilli(at).atZone(zone)
+        if (local.toLocalDate() == day) this[(local.hour * 60 + local.minute) / 15] += (end - at).toInt()
+        at = end
+    }
+}
+
 /** Everything Minwise knows. One immutable value, one file. */
 @Serializable
 data class AppData(
@@ -70,6 +91,7 @@ data class AppData(
     val events: List<Event> = emptyList(),
     /** Seconds in front, by local day ("2026-12-26") and package. */
     val days: Map<String, Map<String, Int>> = emptyMap(),
+    val line: DayLine = DayLine(),
 )
 
 fun clockAt(now: Long, zone: ZoneId = ZoneId.systemDefault()): Clock {
@@ -154,11 +176,17 @@ fun AppData.settled(now: Long): AppData {
 fun AppData.withRule(rule: Rule): AppData =
     copy(rules = if (rules.any { it.id == rule.id }) rules.map { if (it.id == rule.id) rule else it } else rules + rule)
 
-fun AppData.withUsage(day: LocalDate, target: String, seconds: Int): AppData {
+/** Counts [seconds] of [target] that ended at [until]. */
+fun AppData.withUsage(target: String, seconds: Int, until: Long, zone: ZoneId = ZoneId.systemDefault()): AppData {
     if (seconds <= 0) return this
+    val day = dayOf(until, zone)
     val key = day.toString()
     val used = days[key].orEmpty()
-    return copy(days = days + (key to used + (target to (used[target] ?: 0) + seconds)))
+    val added = IntArray(QUARTERS).apply { addSpan(until - seconds * 1000L, until, day, zone) }
+    return copy(
+        days = days + (key to used + (target to (used[target] ?: 0) + seconds)),
+        line = DayLine(key, line.on(day).mapIndexed { i, s -> s + added[i] / 1000 }),
+    )
 }
 
 fun AppData.trimmed(now: Long): AppData {

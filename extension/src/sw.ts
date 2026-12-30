@@ -3,7 +3,7 @@ import { MIN, phaseAt, type Live } from './engine';
 import type { ToWorker } from './messages';
 import { originsOf, sitesOn } from './sites';
 import { load } from './store';
-import { tokens } from './tokens';
+import { BADGE } from './tokens';
 import { span } from './words';
 
 const SCRIPT = 'sites';
@@ -42,7 +42,7 @@ async function syncSession() {
   await chrome.action.setBadgeText({ text: at?.leftMs ? String(Math.ceil(at.leftMs / MIN)) : '' });
   if (!at) return;
   if (at.phase === 'done') return settleSession();
-  await chrome.action.setBadgeBackgroundColor({ color: tokens.tape });
+  await chrome.action.setBadgeBackgroundColor({ color: BADGE });
   // Named after the phase it was set in, so the wake can tell whether another one has begun.
   await chrome.alarms.create(at.phase, { when: now + (at.leftMs % MIN || MIN) });
 }

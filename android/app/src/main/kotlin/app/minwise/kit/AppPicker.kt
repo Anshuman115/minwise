@@ -5,15 +5,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -32,7 +30,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -73,12 +70,10 @@ fun AppPicker(picked: List<String>, onPicked: (List<String>) -> Unit, modifier: 
 private fun LazyListScope.group(title: String, apps: List<AppInfo>, picked: List<String>, toggle: (String) -> Unit) {
     if (apps.isEmpty()) return
     stickyHeader(title) {
-        val c = Mw.colors
         Text(
             title,
-            Modifier.fillMaxWidth().background(c.ground).padding(bottom = 4.dp).clip(Mw.control).background(c.case)
-                .padding(horizontal = 12.dp, vertical = 8.dp).semantics { heading() },
-            style = Type.label, color = c.faceInk,
+            Modifier.fillMaxWidth().background(Mw.colors.ground).padding(top = 16.dp, bottom = 8.dp).semantics { heading() },
+            style = Type.small, color = Mw.colors.muted,
         )
     }
     items(apps, { it.id }) { app ->
@@ -86,39 +81,34 @@ private fun LazyListScope.group(title: String, apps: List<AppInfo>, picked: List
         val on = app.id in picked
         Row(
             Modifier.fillMaxWidth().toggleable(on, role = Role.Checkbox) { toggle(app.id) }
-                .heightIn(min = 60.dp).padding(horizontal = 12.dp, vertical = 8.dp),
-            Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+                .heightIn(min = 60.dp).padding(vertical = 8.dp),
+            Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
         ) {
             AppIcon(app.id, 36.dp)
             Column(Modifier.weight(1f)) {
-                Text(app.name, style = Type.strong, color = c.text)
+                Text(app.name, style = Type.row, color = c.text)
                 if (FeedApp.of(app.id) != null) Note("Can close only the feeds")
             }
             Tick(on)
         }
-        Divide(0.dp)
+        Divide()
     }
 }
 
 @Composable
 fun PickerPage(picked: List<String>, onPicked: (List<String>) -> Unit, onDone: () -> Unit) {
+    // Under a floating bar the button stays above it.
+    val bar = LocalBarSpace.current
+    val room = if (bar > 0.dp) Modifier.padding(bottom = bar) else Modifier.windowInsetsPadding(WindowInsets.navigationBars)
     Column(
-        Modifier.fillMaxSize().background(Mw.colors.ground).windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)).imePadding(),
+        Modifier.fillMaxSize().background(Mw.colors.ground).then(room).imePadding(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        val c = Mw.colors
-        Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().background(c.case).padding(horizontal = 8.dp)) {
-            Row(Modifier.fillMaxWidth().heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically) {
-                TapIcon(Icons.Back, "Back", onDone, tint = c.faceInk)
-                Text("Choose apps", Modifier.weight(1f).padding(start = 8.dp), style = Type.head, color = c.faceInk)
-            }
-            Engraving(Modifier.padding(horizontal = 8.dp), onFace = true)
-        }
-        AppPicker(picked, onPicked, Modifier.weight(1f).widthIn(max = 640.dp).padding(horizontal = 16.dp, vertical = 8.dp))
-        Divide(0.dp)
+        SkyHead("Choose apps", onDone)
+        AppPicker(picked, onPicked, Modifier.weight(1f).widthIn(max = WIDTH).padding(horizontal = 24.dp))
         MainButton(
             if (picked.isEmpty()) "Done" else "Done, ${picked.size} chosen", onDone,
-            Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            Modifier.widthIn(max = WIDTH).fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
         )
     }
 }

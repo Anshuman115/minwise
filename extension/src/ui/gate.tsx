@@ -1,55 +1,25 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { givePass, passesToday, refuse, turnBack } from '../actions';
-import { clockAt, MIN, phaseAt } from '../engine';
-import { answerOnline, failure, greeting, levelOf, quick, snoozeMinutes, usesAi, withNote, type Reply, type Turn } from '../keeper';
+import { phaseAt } from '../engine';
+import { answerOnline, failure, greeting, holdSeconds, levelOf, quick, usesAi, withNote, type Reply, type Turn } from '../keeper';
 import { gateSite, TURNED_BACK } from '../messages';
 import { readKey } from '../secret';
 import { change } from '../store';
-import { countdown, reason, span, timeText } from '../words';
-import { data, Fav, Icon, mount, now, opening, site, Spinner, statusOf, tall } from './kit';
-import { Air, Digits } from './horizon';
-import { focusLight, NIGHT, passLight, PAUSED } from './sky';
+import { countdown, reason, until } from '../words';
+import { HoldButton } from './hold';
+import { Dial } from './instruments';
+import { data, Fav, Icon, mount, now, opensFor, site, Spinner, statusOf } from './kit';
 
 const target = gateSite();
 /** A site can see this page's address and put it in a frame of its own. It only opens on the site it is about. */
 const framer = location.ancestorOrigins[0];
 
-/** Opens without a reason, for as long as the button was held. */
-function useHold() {
-  const since = useRef(0);
-  const [held, setHeld] = useState<number | null>(null);
-  const seconds = () => (performance.now() - since.current) / 1000;
-  const down = () => {
-    if (since.current) return;
-    since.current = performance.now();
-    setHeld(0);
-  };
-  const up = () => {
-    if (!since.current) return;
-    const minutes = snoozeMinutes(seconds());
-    since.current = 0;
-    setHeld(null);
-    if (minutes) void givePass(target, minutes);
-  };
-  const holding = held !== null;
-  useEffect(() => {
-    if (!holding) return;
-    const timer = setInterval(() => setHeld(seconds()), 100);
-    return () => clearInterval(timer);
-  }, [holding]);
-  return {
-    held, minutes: snoozeMinutes(held ?? 0),
-    button: {
-      onPointerDown: (e: PointerEvent) => e.button === 0 && down(), onPointerUp: up, onPointerLeave: up, onPointerCancel: up, onBlur: up,
-      onContextMenu: (e: Event) => e.preventDefault(),
-      onKeyDown: (e: KeyboardEvent) => (e.key === ' ' || e.key === 'Enter') && down(), onKeyUp: up,
-    },
-  };
-}
+const unit = (minutes: number) => (minutes === 1 ? 'minute' : 'minutes');
 
 function Gate() {
-  const { keeper, live, log, rules, prefs } = data.value;
-  const title = site(target)?.title ?? 'This site';
+  const { keeper, live, log, rules } = data.value;
+  const here = site(target)!;
+  const title = here.title;
   const v = statusOf(target);
   const [chat] = useState(() => crypto.randomUUID());
   const [turns, setTurns] = useState<Turn[]>(() => [{ from: 'keeper', text: greeting(keeper, title), action: 'ask', minutes: 0 }]);
@@ -57,9 +27,7 @@ function Gate() {
   const [text, setText] = useState('');
   const [problem, setProblem] = useState('');
   const [offer, setOffer] = useState<Reply | null>(null);
-  const [minutes, setMinutes] = useState(0);
-  const [line] = useState(() => (prefs.showLines && prefs.lines[Math.floor(Math.random() * prefs.lines.length)]) || '');
-  const hold = useHold();
+  const [minutes, setMinutes] = useState(5);
   const talk = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
 
@@ -67,10 +35,10 @@ function Gate() {
   const held = holdUntil > now.value;
   const ai = usesAi(keeper);
   const session = v.why === 'session' ? live.session : null;
-  const opens = opening(target);
+  const view = session ? 'focus' : !ai ? 'hold' : offer ? 'yes' : held || turns.length > 1 ? 'chat' : 'ask';
 
-  useEffect(() => field.current?.focus(), [held]);
-  useEffect(() => talk.current?.scrollTo({ top: talk.current.scrollHeight }), [turns, busy, offer, problem]);
+  useEffect(() => field.current?.focus(), [view, held, turns]);
+  useEffect(() => talk.current?.scrollTo({ top: talk.current.scrollHeight }), [turns, busy, problem]);
 
   const send = async (said: string) => {
     const mine = said.trim();
@@ -78,7 +46,6 @@ function Gate() {
     setText('');
     setProblem('');
     await ask([...turns, { from: 'you', text: mine }]);
-    field.current?.focus();
   };
 
   /** Also tries again after a failure, which stays in view until there is an answer. */
@@ -114,63 +81,76 @@ function Gate() {
     parent.postMessage(TURNED_BACK, '*');
   };
 
-  const here = site(target)!;
-  const reading = session ? { text: countdown(phaseAt(session, now.value).leftMs), under: 'left in this round', long: true }
-    : held ? { text: countdown(holdUntil - Date.now()), under: 'until you can go on', long: true }
-    : offer ? { text: minutes, under: `min, until ${timeText(clockAt(now.value + minutes * MIN).minute)}` }
-    : hold.held !== null ? { text: hold.minutes, under: hold.minutes ? 'min' : 'min, keep holding' }
-    : null;
-  const light = session ? focusLight(phaseAt(session, now.value).leftMs / MIN / session.focusMin)
-    : held ? PAUSED
-    : offer ? passLight(minutes, offer.minutes)
-    // Before the first minute is earned the light is already coming up.
-    : hold.held !== null ? passLight(Math.max(hold.minutes, hold.held / 5))
-    : NIGHT;
+  const reply = (label: string) => (
+    <form class="ask" onSubmit={e => { e.preventDefault(); void send(text); }}>
+      <input ref={field} type="text" value={text} maxLength={300} aria-label={label} placeholder={label} onInput={e => setText(e.currentTarget.value)} />
+      <button class="send" aria-label="Send" disabled={!text.trim() || busy}><Icon name="up" /></button>
+    </form>
+  );
+  const dial = (max: number) => (
+    <Dial value={minutes} max={max} unit={unit(minutes)} label="Minutes to open" valueText={`${minutes} ${unit(minutes)}`} autoFocus onInput={setMinutes} />
+  );
+  const no = (label: string) => <button class="no" onClick={leave}>{label}</button>;
+  const opens = opensFor(target);
+
   return (
-    <div class="gatepage">
-      <Air horizon={Math.round(Math.max(tall.value < 560 ? 216 : 292, Math.min(396, tall.value * .45)))} light={light} reach={620} sun={8} below={tall.value < 560 ? 44 : 64}
-        dial={!!offer && !held && !session && offer.minutes > 1 && { value: minutes, min: 1, max: offer.minutes, label: 'Minutes to open', onInput: setMinutes }}>
-        <Fav of={here} size={48} />
-        <h1>{reason(v, rules, title)}</h1>
-        {!session && <p class="muted small">{opens ? `Opens ${opens}.` : 'Stays closed until you change the rule.'}</p>}
-        {reading && (
-          <div class="set">
-            {offer && !held && <button class="round" aria-label="One minute less" disabled={minutes <= 1} onClick={() => setMinutes(minutes - 1)}><Icon name="less" /></button>}
-            <p class={`reading ${reading.long ? 'long' : ''}`} role={reading.long ? 'timer' : undefined}><Digits text={reading.text} /><span>{reading.under}</span></p>
-            {offer && !held && <button class="round" aria-label="One minute more" disabled={minutes >= offer.minutes} onClick={() => setMinutes(minutes + 1)}><Icon name="add" /></button>}
-          </div>
-        )}
-      </Air>
-      {ai && !session ? (
-        <div class="talk" ref={talk} role="log" aria-label={`Chat with ${keeper.name}`}>
-          {turns.map((t, i) => <p key={i} class={`${t.from}${turns.some((later, j) => j > i && later.from === 'keeper') ? ' before' : ''}`}>{t.text}</p>)}
-          {busy && !problem && <p class="keeper" aria-label={`${keeper.name} is writing`}><span class="dots"><i /><i /><i /></span></p>}
-          {problem && (
-            <div class="notice bad row wrap" role="alert"><span class="grow">{problem} Nothing opens without an answer.</span>
-              <button class="btn" disabled={busy} onClick={() => void ask(turns)}>{busy ? <><Spinner />Trying again</> : 'Try again'}</button></div>
-          )}
-          {held && <p class="muted">A short pause after three times no. Then you can go on.</p>}
-        </div>
-      ) : <div class="talk">{!session && line && <blockquote class="keeper">{line}</blockquote>}</div>}
-      <footer class="gate-controls">
-        {!session && !ai && (
+    <div class="stage">
+      <div class={`card view-${view}`} role="dialog" aria-modal="true" aria-label={view === 'chat' ? title : undefined} aria-labelledby={view === 'chat' ? undefined : 'question'}>
+        {view === 'focus' && (
           <>
-            <button class="btn main hold" aria-describedby="hold-hint" {...hold.button}><i style={{ transform: `scaleX(${Math.min(1, (hold.held ?? 0) / 5)})` }} /><span>{hold.held === null ? 'Hold to open' : hold.minutes ? `Let go to open for ${span(hold.minutes)}` : 'Keep holding'}</span></button>
-            <p class="muted small" id="hold-hint">The longer you hold, the longer it opens. From 1 min to 1 h.</p>
+            <Fav of={here} size={44} />
+            <h1 id="question">Focus is on</h1>
+            <p class="count" role="timer">{countdown(phaseAt(session!, now.value).leftMs)}</p>
+            <button class="btn main go" onClick={leave}>Back to focus</button>
           </>
         )}
-        {!session && ai && !held && (
+        {view === 'hold' && (
           <>
-            {turns.length === 1 && !busy && <div class="quick">{quick.map(q => <button key={q} class="btn" onClick={() => send(q)}>{q}</button>)}</div>}
-            <form class="ask" onSubmit={e => { e.preventDefault(); void send(text); }}>
-              <input ref={field} type="text" value={text} maxLength={300} aria-label="What do you need?" placeholder={offer ? 'Ask for something else' : 'What do you need, and for how long?'} onInput={e => setText(e.currentTarget.value)} />
-              <button class="btn icon" aria-label="Send" disabled={!text.trim() || busy}><Icon name="up" /></button>
-            </form>
-            {offer && <button class="btn main" onClick={open}>Open for {span(minutes)}</button>}
+            <Fav of={here} size={44} />
+            <h1 id="question">How long do you need?</h1>
+            {dial(60)}
+            <HoldButton seconds={holdSeconds(minutes)} label={`Hold for ${holdSeconds(minutes)} seconds`} onDone={() => void givePass(target, minutes)} />
+            {no('Not now')}
           </>
         )}
-        <button class={session ? 'btn main' : 'btn plain'} onClick={leave}>{session ? 'Back to focus' : 'Not now'}</button>
-      </footer>
+        {view === 'ask' && (
+          <>
+            <Fav of={here} size={44} />
+            <h1 id="question">What do you need on {title}?</h1>
+            {quick.map(q => <button key={q} class="pick" onClick={() => send(q)}>{q}<Icon name="next" /></button>)}
+            {reply('Something else')}
+            {no('Not now')}
+          </>
+        )}
+        {view === 'yes' && (
+          <>
+            <h1 id="question">{offer!.say}</h1>
+            {dial(offer!.minutes)}
+            <button class="btn main go" onClick={open}>Open for {minutes} min</button>
+            {no('Not now')}
+          </>
+        )}
+        {view === 'chat' && (
+          <>
+            <header class="chat-head">
+              <Fav of={here} size={30} /><strong>{title}</strong>
+              <span>{opens === null ? 'Closed' : `Closed until ${until(opens, now.value)}`}</span>
+            </header>
+            <div class="talk" ref={talk} role="log" aria-label={`Chat with ${keeper.name}`}>
+              {turns.map((t, i) => <p key={i} class={`bubble ${t.from}`}>{t.text}</p>)}
+              {busy && !problem && <p class="bubble keeper" aria-label={`${keeper.name} is writing`}><span class="dots"><i /><i /><i /></span></p>}
+              {problem && (
+                <div class="failed" role="alert">
+                  <p>{problem} Nothing opens without an answer.</p>
+                  <button class="btn" disabled={busy} onClick={() => void ask(turns)}>{busy ? <><Spinner />Trying again</> : 'Try again'}</button>
+                </div>
+              )}
+            </div>
+            {held ? <p class="wait">You can go on in {countdown(holdUntil - Date.now())}</p> : reply('Reply')}
+            {no('Leave it closed')}
+          </>
+        )}
+      </div>
     </div>
   );
 }

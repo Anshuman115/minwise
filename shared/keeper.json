@@ -1,23 +1,23 @@
 {
   "levels": [
-    { "level": 1, "name": "Easy", "says": "Alright.", "pauseMin": 1 },
-    { "level": 2, "name": "Open", "says": "If it helps.", "pauseMin": 1 },
-    { "level": 3, "name": "Fair", "says": "What for?", "pauseMin": 2 },
-    { "level": 4, "name": "Firm", "says": "Convince me.", "pauseMin": 3 },
-    { "level": 5, "name": "Strict", "says": "Rarely.", "pauseMin": 5 }
+    { "level": 1, "name": "Easy", "says": "Alright.", "pauseMin": 1, "sample": [{ "you": "Just bored", "minutes": 10 }] },
+    { "level": 2, "name": "Open", "says": "If it helps.", "pauseMin": 1, "sample": [{ "you": "Just bored", "minutes": 3 }, { "you": "Reply to Sam", "minutes": 10 }] },
+    { "level": 3, "name": "Fair", "says": "What for?", "pauseMin": 2, "sample": [{ "you": "Just bored", "minutes": 0 }, { "you": "Reply to Sam", "minutes": 5 }] },
+    { "level": 4, "name": "Firm", "says": "Convince me.", "pauseMin": 3, "sample": [{ "you": "Reply to Sam", "minutes": 0 }, { "you": "He asked about dinner at 8", "minutes": 3 }] },
+    { "level": 5, "name": "Strict", "says": "Rarely.", "pauseMin": 5, "sample": [{ "you": "Reply to Sam", "minutes": 0 }, { "you": "He is outside and needs the door code", "minutes": 2 }] }
   ],
   "maxPass": 60,
   "defaultMinutes": 10,
   "quick": ["Reply to a message", "Look something up", "Just bored"],
   "personas": [
-    { "id": "calm", "name": "Calm", "about": "Quiet and even.", "greet": "{app} is closed right now. What do you need?" },
-    { "id": "straight", "name": "Straight", "about": "No padding.", "greet": "{app} is closed. Reason?" },
-    { "id": "coach", "name": "Coach", "about": "Keeps you on plan.", "greet": "{app} is off the plan right now. What's the play?" },
-    { "id": "dry", "name": "Dry", "about": "Unimpressed, fair.", "greet": "{app} again. Go on then." },
-    { "id": "warm", "name": "Warm", "about": "Kind, still says no.", "greet": "Hey. {app} is closed for now. What's up?" },
-    { "id": "sergeant", "name": "Sergeant", "about": "Loud on the inside.", "greet": "{app} is off limits. State your business." },
-    { "id": "curious", "name": "Curious", "about": "Asks the better question.", "greet": "{app} is closed. What made you reach for it?" },
-    { "id": "future", "name": "Future you", "about": "You, tomorrow morning.", "greet": "It's you, from tomorrow. Why are we opening {app}?" }
+    { "id": "calm", "name": "Calm", "about": "Quiet and even.", "greet": "{app} is closed right now. What do you need?", "no": "Not for that. What would help?", "yes": "Alright. {n} min." },
+    { "id": "straight", "name": "Straight", "about": "No padding.", "greet": "{app} is closed. Reason?", "no": "No. What is the real reason?", "yes": "Fine. {n} min." },
+    { "id": "coach", "name": "Coach", "about": "Keeps you on plan.", "greet": "{app} is off the plan right now. What's the play?", "no": "That is not the plan. What is?", "yes": "That fits. {n} min." },
+    { "id": "dry", "name": "Dry", "about": "Unimpressed, fair.", "greet": "{app} again. Go on then.", "no": "No. Try a real reason.", "yes": "Fine. {n} min." },
+    { "id": "warm", "name": "Warm", "about": "Kind, still says no.", "greet": "Hey. {app} is closed for now. What's up?", "no": "Not this time. What do you need?", "yes": "Of course. {n} min." },
+    { "id": "sergeant", "name": "Sergeant", "about": "Loud on the inside.", "greet": "{app} is off limits. State your business.", "no": "Denied. State a purpose.", "yes": "Granted. {n} min." },
+    { "id": "curious", "name": "Curious", "about": "Asks the better question.", "greet": "{app} is closed. What made you reach for it?", "no": "And what would you look for?", "yes": "Makes sense. {n} min." },
+    { "id": "future", "name": "Future you", "about": "You, tomorrow morning.", "greet": "It's you, from tomorrow. Why are we opening {app}?", "no": "I do not remember needing that. What else?", "yes": "That one helped. {n} min." }
   ],
   "ownNetwork": "^(?:[a-z][a-z0-9-]*|(?:[a-z0-9-]+\\.)+(?:localhost|local|lan|internal|home\\.arpa)|(?:127|10)(?:\\.[0-9]{1,3}){3}|(?:192\\.168|169\\.254|172\\.(?:1[6-9]|2[0-9]|3[01])|100\\.(?:6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7]))(?:\\.[0-9]{1,3}){2}|\\[(?:::1|f[cd][0-9a-f]{2}:[0-9a-f:]+|fe80:[0-9a-f:]+)\\])$",
   "again": "That answer could not be read. Give the same answer again as one JSON object and nothing else: {\"say\": string, \"action\": \"ask\" | \"pass\" | \"hold\", \"minutes\": integer, \"remember\": string or null}.",

@@ -98,8 +98,13 @@ abstract class CopyShared : DefaultTask() {
 androidComponents.onVariants { variant ->
     val name = variant.name.replaceFirstChar { it.uppercase() }
     val font = tasks.register<CopyShared>("copyFont$name") {
-        source.from(shared.file("font/hanken.ttf"), shared.file("font/serif.ttf"))
+        source.from(shared.file("font/bricolage.ttf"))
         into = "font"
+        prefix = ""
+    }
+    val photo = tasks.register<CopyShared>("copyPhoto$name") {
+        source.from(shared.dir("photo").asFileTree)
+        into = "drawable-nodpi"
         prefix = ""
     }
     val keeper = tasks.register<CopyShared>("copyKeeper$name") {
@@ -108,6 +113,7 @@ androidComponents.onVariants { variant ->
         prefix = ""
     }
     variant.sources.res?.addGeneratedSourceDirectory(font, CopyShared::output)
+    variant.sources.res?.addGeneratedSourceDirectory(photo, CopyShared::output)
     variant.sources.assets?.addGeneratedSourceDirectory(keeper, CopyShared::output)
 }
 

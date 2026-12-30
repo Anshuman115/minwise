@@ -10,29 +10,17 @@ import androidx.compose.ui.unit.dp
 
 /** Lucide icons (https://lucide.dev, ISC licence), all at one thin stroke. Built on first use. */
 object Icons {
-    /** The sun, with short rays. */
     val Today by icon(
-        "M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0",
-        "M12 3v1",
-        "M12 20v1",
-        "M3 12h1",
-        "M20 12h1",
-        "m18.364 5.636-.707.707",
-        "m6.343 17.657-.707.707",
-        "m5.636 5.636.707.707",
-        "m17.657 17.657.707.707",
+        "m12 14 4-4",
+        "M3.34 19a10 10 0 1 1 17.32 0",
     )
     val Rules by icon(
-        "m3 17 2 2 4-4",
-        "m3 7 2 2 4-4",
-        "M13 6h8",
-        "M13 12h8",
-        "M13 18h8",
+        "M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1 -2 2H5a2 2 0 0 1 -2 -2v-7a2 2 0 0 1 2 -2",
+        "M7 11V7a5 5 0 0 1 10 0v4",
     )
     val Focus by icon(
-        "M10 2L14 2",
-        "M12 14L15 11",
-        "M4 14a8 8 0 1 0 16 0a8 8 0 1 0 -16 0",
+        "M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0",
+        "M9.5 12a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0",
     )
     val Keeper by icon(
         "M7.9 20A9 9 0 1 0 4 16.1L2 22Z",

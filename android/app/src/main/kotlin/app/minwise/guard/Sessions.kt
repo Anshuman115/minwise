@@ -11,6 +11,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.compose.ui.graphics.toArgb
 import app.minwise.R
 import app.minwise.data.Store
 import app.minwise.data.settled
@@ -19,6 +20,7 @@ import app.minwise.engine.Phase
 import app.minwise.engine.Session
 import app.minwise.engine.Stage
 import app.minwise.engine.phaseAt
+import app.minwise.kit.Look
 import app.minwise.ui.MainActivity
 
 /**
@@ -92,7 +94,7 @@ object Sessions {
 
     private fun base(context: Context, channel: String) = Notification.Builder(context, channel)
         .setSmallIcon(R.drawable.ic_note)
-        .setColor(context.getColor(R.color.cool))
+        .setColor(Look.focus.accent.toArgb())
         .setContentIntent(
             PendingIntent.getActivity(
                 context, 0, MainActivity.atFocus(context), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,

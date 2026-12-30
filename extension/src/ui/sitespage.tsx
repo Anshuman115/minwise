@@ -4,7 +4,7 @@ import {
 } from '../sites';
 import { change } from '../store';
 import { span } from '../words';
-import { data, Fav, Head, Icon, say, site, sitesOn, Switch, usage } from './kit';
+import { data, Fav, Head, Icon, say, site, sitePair, sitesOn, Switch, usage } from './kit';
 
 export async function enable(sites: Site[]): Promise<boolean> {
   if (!(await chrome.permissions.request({ origins: sites.flatMap(originsOf) }))) return false;
@@ -38,30 +38,31 @@ function Detail({ of }: { of: Site }) {
     say(`${of.title} removed.${used ? ' Rules that name it stay as they are.' : ''}`, () => void enable([of]));
   };
   return (
-    <>
-      <Head slim title={of.title}><button class="btn plain danger" onClick={remove}><Icon name="bin" size={18} />Remove site</button></Head>
-      <div class="land slim">
-      <section class="stack">
-        <div class="tight"><h2>What counts as a feed</h2><p class="muted">These parts close when a rule closes the feeds.</p></div>
-        {regionsOf(sites, of).length > 0 && (
-          <ul class="register">
-            {regionsOf(sites, of).map(r => (
-              <li key={r.id}>
-                <span class="grow">{regionName(r)}</span>
-                {isPicked(sites, of, r) && <button class="btn plain icon" aria-label={`Delete ${r.title}`} onClick={async () => {
-                  await change('sites', s => withoutPicked(s, of, r));
-                  say(`${r.title} deleted.`, () => void change('sites', s => withPicked(s, of, r)));
-                }}><Icon name="bin" /></button>}
-                <Switch label={regionName(r)} on={regionOn(sites, of, r)} set={on => void change('sites', s => withRegion(s, of, r, on))} />
-              </li>
-            ))}
-          </ul>
-        )}
-        <p class="muted">To add a part, open {of.title}, click the Minwise button in the toolbar and choose “Pick a part to close”.</p>
-      </section>
-      <div><a class="btn" href="#sites"><Icon name="back" size={18} />All sites</a></div>
+    <div class="page">
+      <Head title={of.title}><button class="btn plain danger" onClick={remove}><Icon name="bin" size={18} />Remove site</button></Head>
+      <div class="tiles forms">
+        <section class="box wide">
+          <h2>What counts as a feed</h2>
+          <p class="muted">These parts close when a rule closes the feeds.</p>
+          {regionsOf(sites, of).length > 0 && (
+            <ul class="register">
+              {regionsOf(sites, of).map(r => (
+                <li key={r.id}>
+                  <span class="grow">{regionName(r)}</span>
+                  {isPicked(sites, of, r) && <button class="btn plain icon" aria-label={`Delete ${r.title}`} onClick={async () => {
+                    await change('sites', s => withoutPicked(s, of, r));
+                    say(`${r.title} deleted.`, () => void change('sites', s => withPicked(s, of, r)));
+                  }}><Icon name="bin" /></button>}
+                  <Switch label={regionName(r)} on={regionOn(sites, of, r)} set={on => void change('sites', s => withRegion(s, of, r, on))} />
+                </li>
+              ))}
+            </ul>
+          )}
+          <p class="muted">To add a part, open {of.title}, click Minwise in the toolbar and choose “Pick a part to close”.</p>
+        </section>
       </div>
-    </>
+      <a class="btn start" href="#sites"><Icon name="back" size={18} />All sites</a>
+    </div>
   );
 }
 
@@ -86,30 +87,28 @@ export function Sites({ arg }: { arg?: string }) {
     void turnOn(next);
   };
   return (
-    <>
+    <div class="page">
       <Head title="Sites" />
-      <div class="land">
-      {sitesOn().length > 0 ? (
-        <ul class="register site-register">
-          {sitesOn().map(s => (
-            <li key={s.id}>
-              <Fav of={s} size={34} />
-              <a class="site-link tight" href={`#sites/${encodeURIComponent(s.id)}`}>
-                <h3>{s.title}</h3><p class="muted small">{regionsOf(sites, s).filter(r => regionOn(sites, s, r)).map(regionName).join(', ') || 'No feed picked. Time is still counted.'}</p>
-              </a>
-              <span class="muted">{span((used[s.id] ?? 0) / 60)} today</span>
-              {allowed && !originsOf(s).every(o => allowed.has(o)) && <button class="btn" onClick={() => turnOn(s)}>Give access</button>}
-            </li>
-          ))}
-        </ul>
-      ) : <p class="muted">Minwise runs only on the sites you add here.</p>}
-      <form class="stack add-site" onSubmit={add}>
+      <ul class="tiles sitelist">
+        {sitesOn().map(s => (
+          <li class="tile" key={s.id} style={sitePair(s.id)}>
+            <a href={`#sites/${encodeURIComponent(s.id)}`}>
+              <span class="head"><Fav of={s} /><h2 class="grow">{s.title}</h2></span>
+              <small class="parts">{regionsOf(sites, s).filter(r => regionOn(sites, s, r)).map(regionName).join(', ') || 'No feed picked. Time is still counted.'}</small>
+              <span class="word">{span((used[s.id] ?? 0) / 60)}</span>
+              <small>today</small>
+            </a>
+            {allowed && !originsOf(s).every(o => allowed.has(o)) && <button class="btn" onClick={() => turnOn(s)}>Give access</button>}
+          </li>
+        ))}
+      </ul>
+      <form class="box" onSubmit={add}>
         <h2>Add a site</h2>
+        {!sitesOn().length && <p class="muted">Minwise runs only on the sites you add here.</p>}
         <div class="row"><input class="grow" type="text" inputMode="url" value={address} placeholder="example.com" aria-label="Site address" aria-invalid={error ? true : undefined} onInput={e => { setAddress(e.currentTarget.value); setError(''); }} /><button class="btn">Add</button></div>
         {error && <p class="stop" role="alert">{error}</p>}
-        {rest.length > 0 && <div class="row wrap" style={{ gap: '8px' }}>{rest.map(s => <button type="button" key={s.id} class="btn" onClick={() => turnOn(s)}><Fav of={s} />{s.title}</button>)}</div>}
+        {rest.length > 0 && <div class="chips">{rest.map(s => <button type="button" key={s.id} class="btn" onClick={() => turnOn(s)}><Fav of={s} size={20} />{s.title}</button>)}</div>}
       </form>
-      </div>
-    </>
+    </div>
   );
 }

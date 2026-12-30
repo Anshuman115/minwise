@@ -4,7 +4,13 @@ export const hhmm = (minute: number): string =>
   `${String(Math.floor(minute / 60) % 24).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
 
 const time = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
-export const timeText = (minute: number): string => time.format((minute % DAY_MIN) * MIN);
+/** "6 pm" and "6:30 pm" on a 12-hour clock, never broken across lines, the clock's own form such as "18:00" otherwise. */
+export function timeText(minute: number): string {
+  const at = (minute % DAY_MIN) * MIN;
+  const parts = Object.fromEntries(time.formatToParts(at).map(p => [p.type, p.value]));
+  if (!parts.dayPeriod) return time.format(at);
+  return `${parts.hour}${parts.minute === '00' ? '' : `:${parts.minute}`}\u00a0${parts.dayPeriod.toLowerCase()}`;
+}
 
 export function span(minutes: number): string {
   const m = Math.round(minutes);
@@ -45,6 +51,15 @@ function hours(windows: Window[]): string {
   return list([...groups].map(([when, times]) => `${list(times)} ${when}`));
 }
 
+/** The days on a line of their own. */
+export function dayText(d: number[]): string {
+  const key = [...d].sort().join('');
+  if (key === '0123456') return 'Every day';
+  if (key === '12345') return 'Monday to Friday';
+  if (key === '06') return 'Weekends';
+  return list(WEEK.filter(n => d.includes(n)).map(n => DAY_NAMES[n]!));
+}
+
 export function describe(rule: Rule): string {
   const what = rule.close === 'all' ? 'Whole site closes' : 'Feeds close';
   const limit = rule.limitMin === null ? '' : ` after ${span(rule.limitMin)} a day`;
@@ -62,6 +77,9 @@ export function moment(then: number, now: number): string {
   if (then < midnight) return at;
   return then < new Date(midnight).setHours(24, 0, 0, 0) ? `tomorrow ${at}` : `on ${DAY_NAMES[day]} ${at}`;
 }
+
+/** The same moment as it follows "until". */
+export const until = (then: number, now: number): string => moment(then, now).replace(/^(at|on) /, '');
 
 export function reason(v: Verdict, rules: Rule[], title: string): string {
   if (v.why === 'session') return `${title} is closed while you focus.`;

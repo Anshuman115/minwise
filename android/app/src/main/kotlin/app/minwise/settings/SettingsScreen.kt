@@ -4,7 +4,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,30 +25,34 @@ import app.minwise.data.AppData
 import app.minwise.data.Store
 import app.minwise.data.dayOf
 import app.minwise.data.span
+import app.minwise.kit.GlassButton
+import app.minwise.kit.Head
 import app.minwise.kit.Heading
 import app.minwise.kit.Icons
-import app.minwise.kit.GlassButton
 import app.minwise.kit.LineSlider
 import app.minwise.kit.Mw
 import app.minwise.kit.Note
 import app.minwise.kit.Page
-import app.minwise.kit.SkyHead
 import app.minwise.kit.Slide
+import app.minwise.kit.Tile
 import app.minwise.kit.Type
 import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsScreen(data: AppData, onBack: () -> Unit) {
     val c = Mw.colors
-    Page(header = { SkyHead("Settings", onBack) }) {
+    Page(header = { Head("Settings", onBack) }) {
         Heading("Daily goal", first = true)
-        Note("The most time you want these apps to take in a day. It closes nothing by itself.")
-        Text(span(data.goalMin), Modifier.padding(top = 16.dp), style = Type.figure, color = c.text)
+        Tile {
+        Text(span(data.goalMin), style = Type.word, color = c.text)
+        Note("The most time you want these apps to take in a day. It closes nothing by itself.", color = c.text.copy(alpha = .82f))
         LineSlider(
             Slide(data.goalMin, 5..240, "Daily goal", from = 5, step = { if (it >= 60) 5 else 1 }) { goal ->
                 Store.update { it.copy(goalMin = goal) }
             },
+            Modifier.padding(top = 8.dp),
         )
+        }
 
         Heading("Access")
         AccessList(rememberAccess())
@@ -57,10 +60,11 @@ fun SettingsScreen(data: AppData, onBack: () -> Unit) {
         BackupSection()
 
         Heading("About")
-        Text("Minwise ${BuildConfig.VERSION_NAME}", style = Type.body, color = Mw.colors.text)
+        Text("Minwise ${BuildConfig.VERSION_NAME}", Modifier.padding(horizontal = 6.dp), style = Type.body, color = Mw.colors.text)
         Note(
             "Your data stays on this phone, unless you let an AI answer. Minwise is free software under the GPL 3. " +
-                "The code is at github.com/Anshuman115/minwise. The typefaces are Hanken Grotesk and Minwise Serif, a cut of Source Serif 4 (OFL), the icons are Lucide (ISC).",
+                "The code is at github.com/Anshuman115/minwise. The typeface is Bricolage Grotesque (OFL), the icons are Lucide (ISC), the photographs are from Unsplash.",
+            Modifier.padding(horizontal = 6.dp),
         )
     }
 }
@@ -81,7 +85,7 @@ private fun BackupSection() {
     Note(
         "Holds your rules, presets, goal and Gatekeeper, not your AI key or your history. The Chrome extension reads the goal and the Gatekeeper from it. " +
             "An import replaces what is here.",
-        Modifier.padding(bottom = 12.dp),
+        Modifier.padding(start = 6.dp, end = 6.dp, bottom = 12.dp),
     )
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         GlassButton("Export", { export.launch("minwise-${dayOf(System.currentTimeMillis())}.json") }, icon = Icons.Export)

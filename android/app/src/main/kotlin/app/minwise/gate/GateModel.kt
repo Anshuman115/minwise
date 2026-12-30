@@ -112,8 +112,8 @@ class GateModel(private val app: Application) : AndroidViewModel(app) {
         problem = AiClient.failure(e)
     }
 
-    /** A pass earned by holding the button. */
-    fun snooze(minutes: Int) = Store.update { it.withPass(target, minutes, null, System.currentTimeMillis()) }
+    /** A pass without a reason, after holding the button. */
+    fun passFor(minutes: Int) = Store.update { it.withPass(target, minutes, null, System.currentTimeMillis()) }
 
     fun takePass() {
         val minutes = chosen

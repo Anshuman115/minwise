@@ -6,7 +6,7 @@ import {
 } from '../src/engine';
 import { pauses } from '../src/actions';
 import { fromBackup, toBackup } from '../src/backup';
-import { answerOnline, parseReply, refusal, sent, snoozeMinutes, type Turn } from '../src/keeper';
+import { answerOnline, holdSeconds, parseReply, refusal, sent, type Turn } from '../src/keeper';
 import { everythingUnder, onlyPath } from '../src/picked';
 import { defaults, type LogEntry } from '../src/store';
 
@@ -41,7 +41,7 @@ describe('shared vectors', () => {
     expect(opensAt(v.target, rulesOf(v.rules), v.usage as Record<string, number>, liveOf(v.state), clockOf(0), clockOf)).toBe(v.opensInMs);
   });
   for (const v of vectors.addresses) test(`address: ${v.address}`, () => expect(refusal(v.address) === null).toBe(v.ok));
-  for (const v of vectors.snoozes) test(`snooze: ${v.heldSeconds} s`, () => expect(snoozeMinutes(v.heldSeconds)).toBe(v.minutes));
+  for (const v of vectors.holds) test(`hold: ${v.minutes} min`, () => expect(holdSeconds(v.minutes)).toBe(v.seconds));
   for (const v of vectors.replies) test(`reply: ${v.name}`, () => {
     const read = () => parseReply(v.content);
     if (v.reply) expect(read()).toMatchObject(v.reply);

@@ -32,12 +32,8 @@ export const quick = data.quick;
 export const personaOf = (id: string): Persona => data.personas.find(p => p.id === id) ?? data.personas[0]!;
 export const levelOf = (level: number): Level => data.levels[level - 1]!;
 
-/** Without an AI, a pass is earned by holding a button: nothing for 5 seconds, then slowly, then faster after a minute. */
-export function snoozeMinutes(heldSeconds: number): number {
-  if (heldSeconds < 5) return 0;
-  const earned = heldSeconds < 60 ? 60 + (heldSeconds - 5) * 5 : 335 + (heldSeconds - 60) * 20;
-  return Math.min(data.maxPass, Math.floor(earned / 60));
-}
+/** Without an AI, a pass is earned by holding a button: the more minutes, the longer the hold. */
+export const holdSeconds = (minutes: number): number => 4 + minutes;
 
 export const usesAi = (keeper: KeeperConfig): boolean => keeper.aiOn && !!keeper.ai.url.trim();
 

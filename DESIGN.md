@@ -11,8 +11,8 @@ Minwise puts a deliberate step between an impulse and a feed. It closes feeds, n
 | Feed | A stream that keeps offering more: home, explore, trending, reels, shorts. |
 | Closed feeds | Only the feeds of a target are covered. Everything you open on purpose still works. |
 | Closed app or site | The whole target is covered. |
-| Gate | Where you ask for a closed target to open: a short chat when an AI is connected, a long press when none is. The button that leads there says "Open for a while". |
-| Pass | 1 to 60 minutes. The AI offers a length and you choose as many of those minutes as you need, or you earn them by holding the button. |
+| Gate | Where you ask for a closed target to open: a short chat when an AI is connected, a dial and a long press when none is. The button that leads there says "Open for a while". |
+| Pass | 1 to 60 minutes. The AI offers a length and you choose as many of those minutes as you need, or you set them on the dial and hold the button for as long as they cost. |
 | Hold | The AI says not now. The chat stays open: you can add detail, change your reason or argue. |
 | Pause | The third hold for a target within 10 minutes stops the chat for 1 to 5 minutes, by strictness. A pass or a pause starts the count again. |
 | Session | Focus time you start yourself. Its targets are closed entirely, and a Pass does not open them. |
@@ -29,72 +29,80 @@ Windows are `{ days, start, end }` in local minutes. `days` uses 0 = Sunday. Sta
 
 ## The idea
 
-A horizon at night. The light on it is the time you still have. More light is more time, and a dark sky means closed. The sun sits on the horizon where the minutes are: drag it to choose, and watch it go back while they run.
+Every place in Minwise is a place: mountains for today, open water for focus, olive ground for rules, a violet room for the Gatekeeper. Each has its own ground, accent and instrument, so no two screens look the same. What they share is the type, the tiles and the controls.
 
-Everything else stays quiet: thin numbers, one serif for what the Gatekeeper says and for page titles, plain rows on dark ground. There are no pictures of objects.
+An instrument shows one quantity and is the thing you drag: a dial for minutes, an arc of ticks for the goal, a strip for the hours of a day. Titles are short sentences that say how things stand.
 
-| Light | Means |
-| --- | --- |
-| Warm | Time left today, minutes you ask for, an open pass, a break |
-| Cool blue | Focus |
-| Ember red, dim, at the far end | Over the daily goal, or the chat is paused |
-| None, with stars | Closed, or nothing left |
+Minwise is dark in both system themes. The photographs and glows are made for that.
 
 ## Screens
 
 | Surface | Composition |
 | --- | --- |
-| Today | Date, the minutes left as the title, "min left today", then the horizon. On the land: Your day as one smooth line with a red rule under the closed hours, then the apps or sites with their logo, state and minutes, then the last seven days as thin stems with the goal as a dashed line. Over the goal the title is the minutes over and the light is ember. |
-| Gate | Logo, "Instagram is closed", when it opens. With an AI: the sky is dark until it gives a pass, then the number, the round minus and plus and the horizon choose from 1 minute up to the length it gave. What you wrote sits in a glass bubble on the right. What the Gatekeeper says is set in the serif with no bubble. Without an AI: holding the button brings the light up, and the number shows what you have earned. A pause shows an ember sky and its countdown. A focus session shows a cool sky and the round's countdown. |
-| Focus | The number, "min, until 18:33", the horizon from 5 to 120 minutes in cool light, then rounds, breaks, what stays closed, presets and one button. |
-| Session | The whole window is the sky, with the countdown large above the horizon. The sun goes back as the round runs. A break is warm. "Hold to end" sits at the bottom. |
-| Gatekeeper | Its greeting in the serif, in the sky. The horizon light follows the strictness: Easy is bright, Strict is almost night. Strictness is a slider with five stops that reads "Fair. “What for?”". Voices are eight plain buttons. No picture for either. |
-| Rules, Sites, Settings and their details | A short, closed sky (no light) with the page title in the serif, then rows on the land. |
-| Rule editor | The hours scale keeps its three grips. Closed hours are red, exceptions are neutral. A daily limit is a slider. |
-| Popup | A short lit sky with the minutes left today, then the current site and what you can do there. |
-| Feed note and cover | A closed sky with stars, what is closed in the serif, one line that says why, until when and what still works, and the button. |
-| Picker | A panel in dark glass. The chosen part has a one pixel outline in the warm light. |
-| Widget | Minutes left today over the horizon. While a pass runs: the minutes left of it. |
-| Icon | The sun on the horizon, warm light in a blue night. |
+| Today | Weekday and settings. Over the mountains: the minute arc, the minutes used, "of 90 minutes", a title such as "Plenty left" or "18 min left", and the next thing that opens. Then tiles: Your day, one for each app or site, This week. |
+| Gate | A card in the middle. The app or page stays in view behind it, blurred and dimmed. It is never full screen and never at the bottom. With an AI: "What do you need on Instagram?", three quick replies and a field. A yes brings the dial, up to the minutes it gave. A no or a question brings a short chat. Without an AI: "How long do you need?", the dial, and a button to hold. |
+| Focus | The water stays behind everything. The dial from 5 to 120 minutes, rounds, breaks, what stays closed, presets. |
+| Session | The countdown, when the break is, one bar with a part for every round and break, "Hold to end". |
+| Rules | A tile for each rule with its hours or its limit, in one line of words. A rule that is off has no glow. |
+| Gatekeeper | A sample chat on the card of the Gate that answers as the chosen strictness and voice would. Five buttons with rising bars for the strictness, chips for the voice. |
+| Settings, sites, setup, editor, popup | The ground of their place, tiles, the same controls. |
+| Feed note and cover | The ground and glow of the Gate: what is closed, until when, what still works, a line to think about, the button. |
+| Widget | The mountains with the minute arc. While a pass runs: the minutes left of it. |
+| Icon | The dial on the glow of the Gate. |
 
-## The horizon
+## Instruments
 
-One drawing, the same numbers in both apps: `extension/src/ui/sky.ts` and `kit/Sky.kt`. It takes where the light is (`at`, 0 to 1), how strong it is (`power`, 0 to 1) and its tone.
+`kit/Draw.kt` and `kit/Slide.kt` in Kotlin, `extension/src/ui/instruments.tsx` in TypeScript. The same drawings and numbers.
 
-- The land is a circle of radius 620 on a phone (4200 on a wide page) whose top is the horizon. The light starts 30 from the left edge and ends 30 from the right (90 on a wide page).
-- Layers from back to front: ground gradient, stars, the thin air that is always there, the light (a ring gradient above the horizon, masked by a circle around the sun), a small bloom, the land, light falling on it, the rim, the lit part of the rim, the sun, grain at 5.5 %.
-- Light power: Today `.22 + .58 × left / goal`, a pass `.2 + .8 × minutes / 60`, focus `.2 + .7 × minutes / longest`, over the goal `.2` at the far end. Strictness 1 to 5: .95, .7, .46, .24, .06 at the middle.
-- In the light theme the light is colour on a pale sky, never a glow added to white. There are no stars.
-- It repaints only while something changes. Values close the gap by `1 − e^(−t/130 ms)`. With reduced motion they jump.
+- **Minute arc.** One tick for each minute of the goal, at most 120 and fewer where they would touch. Used ones are white, the rest white at .34.
+- **Dial.** One turn is 60 minutes, or 120 for focus. Ticks up to the value have the accent, those up to the most you can choose are white at .75, the rest at .2. An arc with a white knob, the number in the middle. Only the ring takes a drag, so a page still scrolls from its middle. It never jumps over the top from one end to the other. Arrows move one step, Page keys 10, Home and End the ends. Each step gives a small tick on a phone, a stronger one every 5.
+- **Strip.** The 24 hours, the closed ones in the accent, a white dot for now.
+- **Dashes.** A daily limit, the used part lit.
+- **Bars.** The last seven days with the goal as a dotted line. Today is white.
+- **Your day.** Both apps keep today's seconds in 96 quarters of an hour. The line is the sum of a bell of 42 minutes for every quarter, `minutes × e^(−((t − middle) / 42)²)`, drawn from midnight to now and scaled to its highest point or 16, whichever is more.
 
-**Dragging.** The horizon is a slider: drag anywhere from 100 above it downwards. Whole minutes up to 60 and steps of 5 for focus. Arrows move one step, Page keys 10, Home and End the ends. Each step gives a small tick on a phone, a stronger one every 5.
-
-**Your day.** Both apps keep today's seconds in 96 quarters of an hour. The line is the sum of a bell of 42 minutes for every quarter, `minutes × e^(−((t − middle) / 42)²)`, drawn from midnight to now and scaled to its highest point or 16, whichever is more. A dot marks now.
+**Holding.** Without an AI, a pass opens after 4 seconds and one more for each minute: 5 seconds for 1 minute, 64 for an hour. Letting go early empties the button. A screen reader opens it at once.
 
 ## Tokens
 
-| Role | Light | Dark |
+| Role | Value |
+| --- | --- |
+| Text, secondary text | `#F3F5F4`, `#B4BFBF` |
+| Fill: the main button and what is selected, on fill | `#F3F5F4`, `#15201F` |
+| Glass: options, bubbles, quiet buttons | `#FFFFFF17`, hovered `#FFFFFF26` |
+| Well: fields | `#00000099` |
+| Line between rows, edge of an off switch | `#FFFFFF24`, `#FFFFFF80` |
+| Error, its ground | `#FFA594`, `#4A2426` |
+
+| Place | Ground | Tile | Bar | Accent |
+| --- | --- | --- | --- | --- |
+| Today, setup, settings, sites | `#16272B` | `#22353A` | `#3A4748` | `#8FE0DC` |
+| Rules | `#1D211B` | `#2B3029` | `#454A3F` | `#C5E58F` |
+| Focus | `#0C2A35` | `#17404E` | `#2B4C58` | `#9ED3F2` |
+| Gatekeeper | `#221B31` | `#2F2742` | `#463D59` | `#B9B0FF` |
+| Gate | `#1B1C2B`, glow `#4A4391` from the top | | | `#B9B0FF`, hold `#7164D6` |
+
+Things in a list take a mark and a glow in turn. Apps and sites start at pink, rules at green and go on with amber, blue, violet, pink, coral.
+
+| | Mark | Glow |
 | --- | --- | --- |
-| Ground, the land | `#F6F5F1` | `#06090E` |
-| Raised: dialogs, toasts, sticky bars | `#FFFFFF` | `#111822` |
-| Glass: rows of options, bubbles, fields | `#FFFFFFB0` | `#DCEBFF14` |
-| Glass, pressed or hovered | `#FFFFFF` | `#DCEBFF24` |
-| Line between rows | `#14203022` | `#DCEBFF1C` |
-| Edge of a field or an off switch | `#14203085` | `#DCEBFF66` |
-| Text | `#142030` | `#EEF3F8` |
-| Secondary text | `#435364` | `#9DB0C4` |
-| Fill: the main button and what is selected | `#142030` | `#F3EFE7` |
-| On fill | `#F6F5F1` | `#0B1018` |
-| Warm light, as text or a mark | `#A35211` | `#FFC08A` |
-| Cool light, as text or a mark | `#2B689F` | `#A9CFF0` |
-| Closed or held | `#A53A26` | `#F0917A` |
-| Closed ground | `#F7E4DE` | `#2A1513` |
+| Pink | `#FF9CC4` | `#7D3F63` |
+| Coral | `#FFA38C` | `#8A4B3C` |
+| Amber | `#FFC877` | `#87602C` |
+| Blue | `#9ED3F2` | `#3D6680` |
+| Green | `#C5E58F` | `#5C7A3A` |
+| Violet | `#B9B0FF` | `#574A91` |
+| Your day, This week | `#8FE0DC`, `#9CC4F5` | `#2F7F83`, `#3B5C86` |
 
-Follow the system theme. Use 4, 8, 12, 16, 24, 32, 48 px/dp. Page gutters are 24 on a phone and 32 to 48 on a wide page. Corners: 14 for what you press or type in, 18 for the main button, 24 for boxes, full circles for the round minus and plus. The bar at the bottom of the phone floats 16 from the edges with a corner of 26. What is selected is filled, never underlined. Boxes are glass without an outline; fields and off switches have the edge. Interactive targets are at least 44 px/dp.
+**Behind the Gate.** `#0E1216` at .55 over a blur of 24. A phone that cannot blur gets the same colour at .93, so nothing behind it can be read. Sound under the Gate pauses.
 
-**Type.** Hanken Grotesk for everything, Minwise Serif (a cut of Source Serif 4 at weight 300) for page titles and the Gatekeeper's words. Body 16/24 at 400, small 14/20, labels and buttons 15/20 at 550 to 600, section titles 17/24 at 550. Serif titles 38/44 on a wide page and 30/36 on a phone, speech 23/30, the greeting 27/35. The large number is weight 200 with −.035 em tracking: 92 on a phone, 128 on a wide page, 74 while it counts down. Hanken has no tabular figures, so each digit of a large number sits in a box .565 em wide and a colon in .26 em.
+**Shape.** Tiles 16, the Gate 30, buttons are pills 56 high, options and fields 15. The bar floats at the bottom of a phone, with a round plus beside it on Today and Rules, and stands at the side of a wide page. No slab lies behind it. What is selected is filled, never underlined. Interactive targets are at least 44 px/dp.
 
-**Motion.** Dragging follows the pointer. The light eases as above. Colours and small moves take 180 ms. Nothing moves while nothing changes, except the countdown once a second. Reduced motion removes travel and keeps every state.
+**Photographs.** Two, in `shared/photo`, each tall and wide. They are darkened for the text on them. The mountains end in the ground of Today.
+
+**Type.** Bricolage Grotesque for everything, weights 300 to 600, drawn for its size with the `opsz` axis. Its default instance is heavy, so always set both axes. Page titles 38/42 at 500, the question of the Gate 28/33 at 500, words on a tile 25/29 at 400, body 16/23, small 14/20, buttons 16 at 600. Large numbers are weight 300 with −.035 em and tabular figures: 88 on Today, 104 for a countdown.
+
+**Motion.** Dragging follows the pointer. Colours and small moves take 180 ms. Nothing moves while nothing changes, except the countdown once a second. Reduced motion removes travel and keeps every state.
 
 ## Copy
 

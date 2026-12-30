@@ -144,19 +144,10 @@
     { "address": "ftp://localhost", "ok": false },
     { "address": "javascript:alert(1)", "ok": false }
   ],
-  "snoozes": [
-    { "heldSeconds": 0, "minutes": 0 },
-    { "heldSeconds": 4.9, "minutes": 0 },
-    { "heldSeconds": 5, "minutes": 1 },
-    { "heldSeconds": 16.9, "minutes": 1 },
-    { "heldSeconds": 17, "minutes": 2 },
-    { "heldSeconds": 59.9, "minutes": 5 },
-    { "heldSeconds": 60, "minutes": 5 },
-    { "heldSeconds": 75, "minutes": 10 },
-    { "heldSeconds": 135, "minutes": 30 },
-    { "heldSeconds": 223.2, "minutes": 59 },
-    { "heldSeconds": 224, "minutes": 60 },
-    { "heldSeconds": 900, "minutes": 60 }
+  "holds": [
+    { "minutes": 1, "seconds": 5 },
+    { "minutes": 8, "seconds": 12 },
+    { "minutes": 60, "seconds": 64 }
   ],
   "replies": [
     { "name": "a pass is an hour at most", "content": "{\"say\":\"ok\",\"action\":\"pass\",\"minutes\":600}", "reply": { "action": "pass", "minutes": 60, "say": "ok" } },

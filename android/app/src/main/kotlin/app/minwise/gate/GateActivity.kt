@@ -2,9 +2,13 @@ package app.minwise.gate
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -13,21 +17,26 @@ import app.minwise.data.Store
 import app.minwise.data.verdictFor
 import app.minwise.data.withLeave
 import app.minwise.engine.Close
+import app.minwise.guard.Hush
+import app.minwise.kit.Look
 import app.minwise.kit.MinwiseTheme
 import app.minwise.ui.MainActivity
 
 /** Stands in front of a closed app. It leaves the app only through a pass, and never back into it otherwise. */
 class GateActivity : ComponentActivity() {
     private val model: GateModel by viewModels()
+    private val hush by lazy { Hush(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         if (!take(intent)) return
+        val blurs = blurBehind()
         setContent {
-            MinwiseTheme {
+            MinwiseTheme(Look.gate) {
                 BackHandler(onBack = ::notNow)
-                GateScreen(model, onOpen = ::openApp, onNotNow = ::notNow, onFocus = ::backToFocus)
+                GateScreen(model, blurs, onOpen = ::openApp, onNotNow = ::notNow, onFocus = ::backToFocus)
             }
         }
     }
@@ -38,8 +47,23 @@ class GateActivity : ComponentActivity() {
         take(intent)
     }
 
+    /** Blurs the app behind the card. False where the phone cannot, or saves power: the card then stands on a darker ground. */
+    private fun blurBehind(): Boolean {
+        if (Build.VERSION.SDK_INT < 31 || !windowManager.isCrossWindowBlurEnabled) return false
+        window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+        window.attributes = window.attributes.apply { blurBehindRadius = (BLUR_DP * resources.displayMetrics.density).toInt() }
+        return true
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // The app behind stays on screen, and would play on.
+        hush.set(true)
+    }
+
     override fun onStop() {
         super.onStop()
+        hush.set(false)
         // Once the user is somewhere else the check in is over. The screen turning off is not somewhere else.
         val awake = getSystemService(PowerManager::class.java).isInteractive
         if (awake && !isChangingConfigurations) finish()
@@ -83,6 +107,7 @@ class GateActivity : ComponentActivity() {
     companion object {
         private const val TARGET = "target"
         private const val OVER = "over"
+        private const val BLUR_DP = 24
 
         /** From the guard, on top of the closed app. */
         fun over(context: Context, target: String): Intent = direct(context, target).putExtra(OVER, true)

@@ -4,43 +4,36 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Canvas
+import android.graphics.Matrix
+import android.graphics.Paint
 import android.graphics.PixelFormat
+import android.graphics.RadialGradient
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.media.AudioFocusRequest
-import android.media.AudioManager
 import android.os.Build
-import android.os.Handler
-import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import android.view.WindowManager.LayoutParams
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.view.isGone
 import app.minwise.R
 import app.minwise.data.Gatekeeper
-import app.minwise.kit.Light
-import app.minwise.kit.SkyPainter
-import app.minwise.kit.shown
+import app.minwise.kit.Look
 
-/** The windows Minwise lays over other apps: one cover for a feed, one curtain for a closed app until the Gate is up. */
+/** The windows Minwise lays over other apps: one cover for a feed, one curtain over a closed app until the Gate is up. */
 class Covers(private val context: Context, private val onCheckIn: () -> Unit) {
     private val windows = context.getSystemService(WindowManager::class.java)
     private var cover: CoverView? = null
     private var curtain: View? = null
-    private val audio = context.getSystemService(AudioManager::class.java)
-    private val main = Handler(Looper.getMainLooper())
-    private val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
-        .setOnAudioFocusChangeListener({ change -> if (change < 0) hushAgain() }, main)
-        .build()
-    private val askFocus = Runnable { audio.requestAudioFocus(focus) }
-    private var hushed = false
-    private var retries = 0
+    private val hush = Hush(context)
     private var look = context.resources.configuration.look()
 
-    /** What is up has read its colours and sizes, so a new theme or font size takes it down. */
+    /** What is up has read its sizes, so a new font size takes it down. */
     fun onConfiguration(now: Configuration) {
         if (now.look() == look) return
         look = now.look()
@@ -49,7 +42,7 @@ class Covers(private val context: Context, private val onCheckIn: () -> Unit) {
     }
 
     fun show(line: String, until: String?, box: Box, silence: Boolean) {
-        hush(silence)
+        hush.set(silence)
         val view = cover
         if (view == null) {
             val fresh = CoverView(context, onCheckIn)
@@ -68,29 +61,13 @@ class Covers(private val context: Context, private val onCheckIn: () -> Unit) {
     fun hide() {
         cover?.let(windows::removeViewImmediate)
         cover = null
-        hush(false)
-    }
-
-    /** Taking the audio focus pauses a player that goes on under its cover. Giving it back lets it play again. */
-    private fun hush(on: Boolean) {
-        if (on == hushed) return
-        hushed = on
-        main.removeCallbacks(askFocus)
-        retries = 0
-        if (on) askFocus.run() else audio.abandonAudioFocusRequest(focus)
-    }
-
-    /** A player that is still starting takes the focus back. A few more tries outlast it, without a fight that never ends. */
-    private fun hushAgain() {
-        if (!hushed || retries == HUSH_TRIES) return
-        retries++
-        main.postDelayed(askFocus, HUSH_AGAIN_MS)
+        hush.set(false)
     }
 
     fun dropCurtain() {
         if (curtain != null) return
         val view = View(context).apply {
-            setBackgroundColor(context.getColor(R.color.ground))
+            setBackgroundColor(Look.gate.ground.toArgb())
             isClickable = true
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
@@ -129,24 +106,21 @@ class Covers(private val context: Context, private val onCheckIn: () -> Unit) {
 /** What is closed, when it opens again, a line to think about, and the way in. Plain views, so it is on screen in one frame. */
 @SuppressLint("ViewConstructor")
 private class CoverView(context: Context, onCheckIn: () -> Unit) : LinearLayout(context) {
-    private val sans: Typeface = resources.getFont(R.font.hanken)
-    private val sky = SkyPainter()
-    private val night = Light().shown()
-    private val line = text(30f, 300, R.color.text).apply { typeface = resources.getFont(R.font.serif) }
-    private val until = text(14f, 400, R.color.muted)
-    private val thought = text(16f, 400, R.color.text).apply { text = Gatekeeper.lines.random() }
-
-    /** Where the horizon shows: the top of the column, while there is room for it. */
-    private val gap = View(context)
-    private val button = text(15f, 600, R.color.on_fill).apply {
+    private val look = Look.gate
+    private val font: Typeface = resources.getFont(R.font.bricolage)
+    private val glow = Paint()
+    private val line = text(28f, 500, look.text)
+    private val until = text(15f, 400, look.text)
+    private val thought = text(16f, 400, look.muted).apply { text = Gatekeeper.lines.random() }
+    private val button = text(16f, 600, look.onFill).apply {
         setText(R.string.open_for_a_while)
         gravity = Gravity.CENTER
-        minHeight = dp(54)
-        minWidth = dp(160)
+        minHeight = dp(56)
+        minWidth = dp(190)
         setPadding(dp(24), 0, dp(24), 0)
         background = GradientDrawable().apply {
-            setColor(context.getColor(R.color.fill))
-            cornerRadius = dp(18).toFloat()
+            setColor(look.fill.toArgb())
+            cornerRadius = dp(28).toFloat()
         }
         isClickable = true
         isFocusable = true
@@ -160,13 +134,12 @@ private class CoverView(context: Context, onCheckIn: () -> Unit) : LinearLayout(
         // Consumes every touch, so nothing below can be scrolled or tapped.
         isClickable = true
         isFocusable = false
-        setWillNotDraw(false)
+        setBackgroundColor(look.ground.toArgb())
         setPadding(dp(24), dp(4), dp(24), dp(4))
-        addView(gap, LayoutParams(dp(1), dp(64)))
         addView(line, wrap(4))
         addView(until, wrap(8))
-        addView(thought, wrap(16))
-        addView(button, wrap(12))
+        addView(thought, wrap(20))
+        addView(button, wrap(24))
     }
 
     fun say(what: String, opens: String?) {
@@ -178,28 +151,28 @@ private class CoverView(context: Context, onCheckIn: () -> Unit) : LinearLayout(
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val room = MeasureSpec.getSize(heightMeasureSpec)
         val fontScale = resources.configuration.fontScale
-        gap.isGone = room < dp(250) * fontScale
         thought.isGone = room < dp(350) * fontScale
-        line.isGone = room < dp(122) * fontScale
-        until.isGone = room < dp(172) * fontScale
+        line.isGone = room < dp(132) * fontScale
+        until.isGone = room < dp(190) * fontScale
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
-    // A closed sky: stars over the land and no light. Without room for a horizon it is all sky.
-    override fun onDraw(canvas: Canvas) {
-        val density = resources.displayMetrics.density
-        val horizon = if (gap.isGone) height + 200 * density else gap.bottom - 20 * density
-        val dark = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-        sky.draw(canvas, width.toFloat(), height.toFloat(), horizon, density, dark, night, radiusDp = 900f)
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        // The light of the Gate, from the top.
+        val shader = RadialGradient(0f, 0f, 1f, look.glow.toArgb(), look.glow.copy(alpha = 0f).toArgb(), Shader.TileMode.CLAMP)
+        shader.setLocalMatrix(Matrix().apply { setScale(w.toFloat(), h * .58f); postTranslate(w / 2f, 0f) })
+        glow.shader = shader
     }
+
+    override fun onDraw(canvas: Canvas) = canvas.drawPaint(glow)
 
     private fun wrap(top: Int) = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(top) }
 
-    private fun text(size: Float, weight: Int, color: Int) = TextView(context).apply {
+    private fun text(size: Float, weight: Int, color: Color) = TextView(context).apply {
         textSize = size
-        typeface = sans
-        fontVariationSettings = "'wght' $weight"
-        setTextColor(context.getColor(color))
+        typeface = font
+        fontVariationSettings = "'wght' $weight, 'opsz' $size"
+        setTextColor(color.toArgb())
         gravity = Gravity.CENTER
     }
 
@@ -215,7 +188,4 @@ private class CoverView(context: Context, onCheckIn: () -> Unit) : LinearLayout(
     }
 }
 
-private fun Configuration.look(): List<Any> = listOf(uiMode and Configuration.UI_MODE_NIGHT_MASK, fontScale, densityDpi)
-
-private const val HUSH_TRIES = 3
-private const val HUSH_AGAIN_MS = 500L
+private fun Configuration.look(): List<Any> = listOf(fontScale, densityDpi)

@@ -1,6 +1,6 @@
 import { cp, mkdir, rm } from 'node:fs/promises';
 import pkg from './package.json';
-import { cssVars } from './src/tokens';
+import { cssVars, declare, places } from './src/tokens';
 
 const out = `${import.meta.dir}/dist`;
 await rm(out, { recursive: true, force: true });
@@ -24,24 +24,26 @@ const scripts = await bundle(['content.ts', 'picker.ts'], 'iife');
 await bundle(['sw.ts'], 'esm');
 await bundle(['ui/app.tsx', 'ui/popup.tsx', 'ui/gate.tsx', 'ui/session.tsx'], 'esm');
 await cp(`${import.meta.dir}/public`, out, { recursive: true });
-await Bun.write(`${out}/style.css`, `:root{${cssVars()}}\n${await Bun.file(`${import.meta.dir}/src/ui/style.css`).text()}`);
+const colours = [`:root{${cssVars()}}`, ...Object.entries(places).map(([name, values]) => `.${name}{${declare(values)}}`)].join('\n');
+await Bun.write(`${out}/style.css`, `${colours}\n${await Bun.file(`${import.meta.dir}/src/ui/style.css`).text()}`);
 for (const name of ['LICENSE', 'THIRD_PARTY.md']) await cp(`${import.meta.dir}/../${name}`, `${out}/${name}`);
-const fonts = ['hanken.woff2', 'serif.woff2'];
-for (const font of fonts) await cp(`${import.meta.dir}/../shared/font/${font}`, `${out}/${font}`);
+const font = 'bricolage.woff2';
+await cp(`${import.meta.dir}/../shared/font/${font}`, `${out}/${font}`);
+for (const photo of ['peak-wide', 'peak', 'water-wide', 'water']) await cp(`${import.meta.dir}/../shared/photo/${photo}.webp`, `${out}/${photo}.webp`);
 
-const page = (name: string, title: string) => `<!doctype html>
-<html lang="en" class="${name}">
+const page = (name: string, classes: string, title: string) => `<!doctype html>
+<html lang="en" class="${classes}">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="dark">
 <title>${title}</title>
 <link rel="icon" href="icon48.png">
-${fonts.map(font => `<link rel="preload" href="${font}" as="font" type="font/woff2" crossorigin>`).join('\n')}
+<link rel="preload" href="${font}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 <body><div id="root"></div><script type="module" src="${name}.js"></script></body>
 </html>`;
-const pages = { app: 'Minwise', popup: 'Minwise', gate: 'Open for a while', session: 'Focus session' };
-for (const [name, title] of Object.entries(pages)) await Bun.write(`${out}/${name}.html`, page(name, title));
+const pages = { app: ['app', 'Minwise'], popup: ['popup', 'Minwise'], gate: ['gate', 'Open for a while'], session: ['session focus', 'Focus session'] } as const;
+for (const [name, [classes, title]] of Object.entries(pages)) await Bun.write(`${out}/${name}.html`, page(name, classes, title));
 
 await Bun.write(`${out}/manifest.json`, JSON.stringify({
   manifest_version: 3,
@@ -55,7 +57,7 @@ await Bun.write(`${out}/manifest.json`, JSON.stringify({
   action: { default_popup: 'popup.html', default_title: 'Minwise', default_icon: { 16: 'icon16.png', 32: 'icon32.png' } },
   options_ui: { page: 'app.html', open_in_tab: true },
   icons: { 16: 'icon16.png', 32: 'icon32.png', 48: 'icon48.png', 128: 'icon128.png' },
-  web_accessible_resources: [{ resources: ['gate.html', ...fonts], matches: ['*://*/*'], use_dynamic_url: true }],
+  web_accessible_resources: [{ resources: ['gate.html', font], matches: ['*://*/*'], use_dynamic_url: true }],
 }, null, 2));
 
 const content = scripts.find(s => s.path.endsWith('content.js'))!;

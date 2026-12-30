@@ -3,7 +3,6 @@ package app.minwise.kit
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.TweenSpec
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.foundation.text.selection.TextSelectionColors
@@ -12,13 +11,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -31,126 +28,136 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import app.minwise.R
 
-/** The tokens of DESIGN.md, from res/values/colors.xml. Warm is time, cool is focus, red is only closed or held. */
+/** The colours of DESIGN.md. Text and controls are the same everywhere, each place has a ground of its own. */
 @Immutable
 data class Tokens(
     val ground: Color,
-    val raised: Color,
-    val glass: Color,
-    val press: Color,
-    val line: Color,
-    val edge: Color,
-    val text: Color,
-    val muted: Color,
-    val fill: Color,
-    val onFill: Color,
-    val warm: Color,
-    val cool: Color,
-    val stop: Color,
-    val stopGround: Color,
+    val tile: Color,
+    /** The floating bar. */
+    val bar: Color,
+    val accent: Color,
+    /** The light that rises in a tile of this place. */
+    val glow: Color,
+    val text: Color = Color(0xFFF3F5F4),
+    val muted: Color = Color(0xFFB4BFBF),
+    val line: Color = Color(0x24FFFFFF),
+    val glass: Color = Color(0x17FFFFFF),
+    val edge: Color = Color(0x80FFFFFF),
+    val well: Color = Color(0x99000000),
+    val fill: Color = Color(0xFFF3F5F4),
+    val onFill: Color = Color(0xFF15201F),
+    val stop: Color = Color(0xFFFFA594),
+    val stopGround: Color = Color(0xFF4A2426),
 )
 
-@Composable
-private fun tokens() = Tokens(
-    ground = colorResource(R.color.ground), raised = colorResource(R.color.raised), glass = colorResource(R.color.glass),
-    press = colorResource(R.color.press), line = colorResource(R.color.line), edge = colorResource(R.color.edge),
-    text = colorResource(R.color.text), muted = colorResource(R.color.muted), fill = colorResource(R.color.fill),
-    onFill = colorResource(R.color.on_fill), warm = colorResource(R.color.warm), cool = colorResource(R.color.cool),
-    stop = colorResource(R.color.stop), stopGround = colorResource(R.color.stop_ground),
-)
+object Look {
+    val today = Tokens(Color(0xFF16272B), Color(0xFF22353A), Color(0xFF3A4748), Color(0xFF8FE0DC), Color(0xFF2F7F83))
+    val rules = Tokens(Color(0xFF1D211B), Color(0xFF2B3029), Color(0xFF454A3F), Color(0xFFC5E58F), Color(0xFF5C7A3A))
+    val focus = Tokens(Color(0xFF0C2A35), Color(0xFF17404E), Color(0xFF2B4C58), Color(0xFF9ED3F2), Color(0xFF3D6680))
+    val keeper = Tokens(Color(0xFF221B31), Color(0xFF2F2742), Color(0xFF463D59), Color(0xFFB9B0FF), Color(0xFF574A91))
+    val gate = Tokens(Color(0xFF1B1C2B), Color(0xFF2F2742), Color(0xFF463D59), Color(0xFFB9B0FF), Color(0xFF4A4391))
+}
+
+/** A bright colour for a mark and the glow behind it. Things in a list take them in turn. */
+@Immutable
+class Hue(val mark: Color, val glow: Color) {
+    companion object {
+        val pink = Hue(Color(0xFFFF9CC4), Color(0xFF7D3F63))
+        val coral = Hue(Color(0xFFFFA38C), Color(0xFF8A4B3C))
+        val amber = Hue(Color(0xFFFFC877), Color(0xFF87602C))
+        val blue = Hue(Color(0xFF9ED3F2), Color(0xFF3D6680))
+        val green = Hue(Color(0xFFC5E58F), Color(0xFF5C7A3A))
+        val violet = Hue(Color(0xFFB9B0FF), Color(0xFF574A91))
+        val teal = Hue(Color(0xFF8FE0DC), Color(0xFF2F7F83))
+        val week = Hue(Color(0xFF9CC4F5), Color(0xFF3B5C86))
+
+        private val apps = listOf(pink, coral, amber, blue, green, violet)
+        private val rules = listOf(green, amber, blue, violet, pink, coral)
+
+        fun app(index: Int) = apps[index.mod(apps.size)]
+        fun rule(index: Int) = rules[index.mod(rules.size)]
+    }
+}
 
 private val LocalTokens = staticCompositionLocalOf<Tokens> { error("No MinwiseTheme around this") }
 
+/** The font is drawn for each size, so a small word is wider and more open than a title. */
 @OptIn(ExperimentalTextApi::class)
-private fun hanken(weight: Int) = Font(
-    R.font.hanken, FontWeight(weight), variationSettings = FontVariation.Settings(FontVariation.weight(weight)),
+private fun bricolage(weight: Int, size: Int) = FontFamily(
+    Font(
+        R.font.bricolage, FontWeight(weight),
+        variationSettings = FontVariation.Settings(FontVariation.weight(weight), FontVariation.Setting("opsz", size.coerceIn(12, 96).toFloat())),
+    ),
 )
-
-private val Sans = FontFamily(hanken(200), hanken(300), hanken(400), hanken(500), hanken(550), hanken(600))
-private val Serif = FontFamily(Font(R.font.serif, FontWeight.Light))
 
 /** The sizes of DESIGN.md. */
 object Type {
-    private fun style(family: FontFamily, weight: Int, size: Int, line: Int, tracking: Float = 0f) = TextStyle(
-        fontFamily = family, fontWeight = FontWeight(weight), fontSize = size.sp, lineHeight = line.sp, letterSpacing = tracking.em,
+    private fun style(weight: Int, size: Int, line: Int, tracking: Float = 0f) = TextStyle(
+        fontFamily = bricolage(weight, size), fontWeight = FontWeight(weight), fontSize = size.sp, lineHeight = line.sp, letterSpacing = tracking.em,
         lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
     )
 
-    val tiny = style(Sans, 500, 13, 17)
-    val small = style(Sans, 400, 14, 20)
-    val body = style(Sans, 400, 16, 24)
-    val row = style(Sans, 500, 16, 22)
-    val label = style(Sans, 550, 15, 20)
-    val button = style(Sans, 600, 15, 20)
-    val title = style(Sans, 550, 17, 24)
+    val tab = style(500, 12, 14)
+    val small = style(400, 14, 20)
+    val body = style(400, 16, 23)
+    val row = style(500, 16, 22)
+    val label = style(500, 15, 20)
+    val button = style(600, 16, 20)
+    val title = style(500, 17, 24)
 
-    /** Page titles, and what the Gatekeeper says. */
-    val head = style(Serif, 300, 30, 36)
-    val wideHead = style(Serif, 300, 38, 44)
-    val speech = style(Serif, 300, 23, 30)
-    val greeting = style(Serif, 300, 27, 35)
+    /** What a tile says. */
+    val word = style(400, 25, 29, -.015f)
 
-    /** Numbers that are not large enough to be drawn by [Num]. */
-    val figure = style(Sans, 300, 28, 34, -.02f)
+    /** The question on the card, and a smaller one for long sentences. */
+    val question = style(500, 28, 33, -.015f)
+    val sentence = style(500, 21, 28, -.01f)
 
-    /** A large number, [size] sp high. */
+    /** Page titles. */
+    val head = style(500, 38, 42, -.015f)
+
+    /** A large number. Its digits share one width, so a countdown never jumps. */
     fun number(size: Float) = TextStyle(
-        fontFamily = Sans, fontWeight = FontWeight(200), fontSize = size.sp, lineHeight = size.sp,
-        lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
+        fontFamily = numbers, fontWeight = FontWeight(300), fontSize = size.sp, lineHeight = size.sp, letterSpacing = (-.035f).em,
+        fontFeatureSettings = "tnum", lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
     )
 
-    const val LARGE = 92f
-    const val COUNTING = 74f
+    private val numbers = bricolage(300, 96)
 }
 
 object Mw {
     val colors: Tokens @Composable get() = LocalTokens.current
 
     /** For what you press or type in. */
-    val control = RoundedCornerShape(14.dp)
+    val control = RoundedCornerShape(15.dp)
 
     /** For the main button. */
-    val main = RoundedCornerShape(18.dp)
+    val main = RoundedCornerShape(28.dp)
 
-    /** For boxes. */
-    val box = RoundedCornerShape(24.dp)
+    val tile = RoundedCornerShape(16.dp)
+    val card = RoundedCornerShape(30.dp)
 
     val ease = CubicBezierEasing(.2f, .8f, .2f, 1f)
 
     fun <T> quick(): TweenSpec<T> = tween(180, easing = ease)
 }
 
+/** Minwise is dark in both system themes: its photographs and glows are drawn for that. */
 @Composable
-fun MinwiseTheme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
-    val t = tokens()
-    val scheme = (if (dark) darkColorScheme() else lightColorScheme()).copy(
-        primary = t.fill, onPrimary = t.onFill, primaryContainer = t.fill, onPrimaryContainer = t.onFill,
-        secondary = t.text, onSecondary = t.ground, secondaryContainer = t.raised, onSecondaryContainer = t.text,
-        tertiary = t.text, onTertiary = t.ground, tertiaryContainer = t.raised, onTertiaryContainer = t.text,
-        background = t.ground, onBackground = t.text, surface = t.ground, onSurface = t.text,
-        surfaceVariant = t.raised, onSurfaceVariant = t.muted, surfaceTint = Color.Transparent,
-        surfaceContainerLowest = t.raised, surfaceContainerLow = t.raised, surfaceContainer = t.raised,
-        surfaceContainerHigh = t.raised, surfaceContainerHighest = t.raised,
-        inverseSurface = t.text, inverseOnSurface = t.ground, inversePrimary = t.fill,
-        error = t.stop, onError = t.ground, errorContainer = t.stopGround, onErrorContainer = t.text,
-        outline = t.edge, outlineVariant = t.line,
+fun MinwiseTheme(look: Tokens = Look.today, content: @Composable () -> Unit) {
+    val scheme = darkColorScheme(
+        primary = look.fill, onPrimary = look.onFill, background = look.ground, onBackground = look.text,
+        surface = look.tile, onSurface = look.text, onSurfaceVariant = look.muted, surfaceTint = Color.Transparent,
+        error = look.stop, onError = look.ground, outline = look.edge, outlineVariant = look.line,
     )
     CompositionLocalProvider(
-        LocalTokens provides t,
-        // Icons and text that name no colour take this one. Without it they are black in the dark theme too.
-        LocalContentColor provides t.text,
-        LocalTextSelectionColors provides TextSelectionColors(handleColor = t.text, backgroundColor = t.cool.copy(alpha = 0.35f)),
+        LocalTokens provides look,
+        LocalContentColor provides look.text,
+        LocalTextSelectionColors provides TextSelectionColors(handleColor = look.text, backgroundColor = look.accent.copy(alpha = 0.35f)),
     ) {
         MaterialTheme(
             colorScheme = scheme,
-            shapes = Shapes(extraSmall = Mw.control, small = Mw.control, medium = Mw.box, large = Mw.box, extraLarge = Mw.box),
-            typography = Typography(
-                headlineLarge = Type.wideHead, headlineMedium = Type.head, headlineSmall = Type.speech,
-                titleLarge = Type.title, titleMedium = Type.row, titleSmall = Type.label,
-                bodyLarge = Type.body, bodyMedium = Type.small, bodySmall = Type.tiny,
-                labelLarge = Type.label, labelMedium = Type.tiny, labelSmall = Type.tiny,
-            ),
+            shapes = Shapes(extraSmall = Mw.control, small = Mw.control, medium = Mw.tile, large = Mw.tile, extraLarge = Mw.card),
+            typography = Typography(bodyLarge = Type.body, bodyMedium = Type.small, labelLarge = Type.label),
             content = content,
         )
     }

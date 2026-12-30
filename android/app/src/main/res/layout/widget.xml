@@ -1,15 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The drawn picture of today. Until the first drawing it shows the icon's night. -->
-<!-- One picture for each theme, with its own id. -->
+<!-- The drawn picture of today. Until the first drawing it shows the icon. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools"
-    tools:ignore="InconsistentLayout"
     android:id="@android:id/background"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
     <ImageView
-        android:id="@+id/widget_day"
+        android:id="@+id/widget_picture"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:background="@drawable/ic_launcher_back"

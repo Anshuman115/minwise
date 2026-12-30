@@ -14,7 +14,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 
-/** Whether times are written 18:30 or 6:30 PM. The app points it at the system's setting when it starts. */
+/** Whether times are written 18:30 or 6:30 pm. The app points it at the system's setting when it starts. */
 var use24Hours: () -> Boolean = { true }
 
 fun time(minute: Int): String {
@@ -22,7 +22,7 @@ fun time(minute: Int): String {
     val mm = (m % 60).toString().padStart(2, '0')
     if (use24Hours()) return "${(m / 60).toString().padStart(2, '0')}:$mm"
     val h = (m / 60) % 12
-    return "${if (h == 0) 12 else h}:$mm ${if (m < DAY_MIN / 2) "AM" else "PM"}"
+    return "${if (h == 0) 12 else h}${if (m % 60 == 0) "" else ":$mm"} ${if (m < DAY_MIN / 2) "am" else "pm"}"
 }
 
 /** "42 min", "2 h", "1 h 20 min". */
@@ -80,16 +80,27 @@ fun windowText(w: Window): String = if (w.start == w.end % DAY_MIN) "all day" el
 private fun hoursText(windows: List<Window>): String =
     list(windows.groupBy { it.days.sorted() }.map { (days, ws) -> "${list(ws.map(::windowText))} ${daysText(days)}" })
 
-fun Rule.summary(): String {
-    val what = if (close == Close.ALL) "Whole app" else "Feeds"
-    val hours = when (timing) {
-        When.ALWAYS -> ""
-        When.DURING -> hoursText(windows)
-        When.EXCEPT -> "except ${hoursText(windows)}"
+/** What a rule does in a few words, and what is good to know about it. */
+data class Summary(val what: String, val more: String)
+
+/** [used] is how many minutes of its daily limit are gone. */
+fun Rule.summary(used: Int): Summary {
+    // Hours on the same days need the days only once.
+    val days = windows.map { it.days.toSet() }.distinct().singleOrNull()
+    val times = if (days != null) list(windows.map(::windowText)) else hoursText(windows)
+    val on = days?.let { daysText(it.toList()) }
+    val whole = if (close == Close.ALL) "The whole app" else "Only feeds"
+    val limit = limitMin ?: return when (timing) {
+        When.ALWAYS -> Summary("Always closed", whole)
+        When.DURING -> Summary("Closed $times", listOfNotNull(whole, on).joinToString(", "))
+        When.EXCEPT -> Summary("Open $times", listOfNotNull(whole, on).joinToString(", "))
     }
-    val limit = limitMin?.let { "after ${span(it)} a day" }.orEmpty()
-    val rest = listOf(limit, hours).filter { it.isNotEmpty() }.joinToString(", ").ifEmpty { "always" }
-    return "$what closed $rest"
+    val hours = when (timing) {
+        When.ALWAYS -> null
+        When.DURING -> listOfNotNull("from $times", on).joinToString(" ")
+        When.EXCEPT -> listOfNotNull("except $times", on).joinToString(" ")
+    }
+    return Summary("${span(limit)} a day", listOfNotNull("$used used", hours).joinToString(", "))
 }
 
 fun AppData.reason(verdict: Verdict): String {

@@ -48,7 +48,13 @@ data class Level(
     val says: String,
     /** How long the chat pauses after three noes in ten minutes. */
     val pauseMin: Int,
+    /** What it does with a few requests, to show how strict it is. */
+    val sample: List<Sample>,
 )
+
+/** A request and the minutes it gets, 0 for a no. */
+@Serializable
+data class Sample(val you: String, val minutes: Int)
 
 @Serializable
 data class Persona(
@@ -56,6 +62,9 @@ data class Persona(
     val name: String,
     val about: String,
     val greet: String,
+    /** How it says no and yes in a sample. */
+    val no: String,
+    val yes: String,
 )
 
 @Serializable
@@ -123,11 +132,18 @@ class Keeper(json: String) {
         }
     }
 
-    /** Without an AI, a pass is earned by holding a button: nothing for 5 seconds, then slowly, then faster after a minute. */
-    fun snoozeMinutes(heldSeconds: Double): Int {
-        if (heldSeconds < 5) return 0
-        val earned = if (heldSeconds < 60) 60 + (heldSeconds - 5) * 5 else 335 + (heldSeconds - 60) * 20
-        return minOf(data.maxPass, (earned / 60).toInt())
+    /** The longest pass, in minutes. */
+    val maxPass: Int get() = data.maxPass
+
+    /** Without an AI, a pass opens after holding a button: a second for each minute, and four more. */
+    fun holdSeconds(minutes: Int): Int = 4 + minutes
+
+    /** A short chat that shows how [keeper] answers. */
+    fun sample(keeper: KeeperConfig, app: String): List<Turn> {
+        val voice = persona(keeper.persona)
+        return listOf(Turn(mine = false, text = greeting(keeper, app))) + level(keeper.level).sample.flatMap {
+            listOf(Turn(mine = true, text = it.you), Turn(mine = false, text = if (it.minutes == 0) voice.no else fill(voice.yes, mapOf("n" to it.minutes))))
+        }
     }
 
     fun greeting(keeper: KeeperConfig, app: String): String = fill(persona(keeper.persona).greet, mapOf("app" to app))

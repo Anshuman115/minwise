@@ -90,7 +90,7 @@ internal fun RuleTimeline(window: Window, except: Boolean, onChange: (Window) ->
     fun position(minute: Int, size: Float) = gutter + (size - gutter * 2).coerceAtLeast(1f) * minute / DAY_MIN
 
     Box(
-        modifier.fillMaxWidth().height(laneTop + 82.dp).clip(Mw.box).background(c.glass).onSizeChanged { width = it.width }
+        modifier.fillMaxWidth().height(laneTop + 82.dp).clip(Mw.tile).background(c.tile).onSizeChanged { width = it.width }
             .drawWithCache {
                 val step = if (size.width < 300.dp.toPx() * fontScale) 6 else 3
                 val marked = (0..24 step step).map { hour ->
@@ -102,8 +102,8 @@ internal fun RuleTimeline(window: Window, except: Boolean, onChange: (Window) ->
                 val dot = 7.dp.toPx()
                 val lineStart = position(0, size.width)
                 val lineEnd = position(DAY_MIN, size.width)
-                val ink = if (except) c.text else c.stop
-                val fill = if (except) c.press else c.stop.copy(alpha = .22f)
+                val ink = if (except) c.text else c.accent
+                val fill = ink.copy(alpha = .28f)
                 onDrawBehind {
                     marked.forEach { (text, x) -> drawText(text, c.muted, Offset(x, 14.dp.toPx())) }
                     drawRect(c.line, Offset(lineStart, line - 1.dp.toPx()), Size(lineEnd - lineStart, 2.dp.toPx()))

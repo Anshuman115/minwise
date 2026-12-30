@@ -6,16 +6,22 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
+import android.graphics.Rect
+import android.graphics.RectF
 import android.os.Bundle
 import android.os.SystemClock
 import android.widget.RemoteViews
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.graphics.createBitmap
 import app.minwise.R
 import app.minwise.data.AppData
@@ -24,18 +30,16 @@ import app.minwise.data.Store
 import app.minwise.data.dayOf
 import app.minwise.data.targets
 import app.minwise.engine.MIN
-import app.minwise.kit.Light
-import app.minwise.kit.SkyPainter
-import app.minwise.kit.goalLight
-import app.minwise.kit.passLight
-import app.minwise.kit.shown
+import app.minwise.kit.Look
+import app.minwise.kit.decodePhoto
+import app.minwise.kit.minuteArc
 import app.minwise.ui.MainActivity
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 
-/** The home screen widget: the minutes left today over the horizon, or those of a running pass. */
+/** The home screen widget: the minutes used today on the arc of the goal, or those left of a running pass. */
 class TodayWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         Widgets.draw(context, Store.now)
@@ -46,18 +50,17 @@ class TodayWidget : AppWidgetProvider() {
     }
 }
 
-/** What the widget says now. */
-private class Reading(val number: Int?, val label: String, val light: Light)
+/** What the widget says now. The arc shows [used] of [goal]. */
+private class Reading(val number: Int?, val label: String, val used: Int = 0, val goal: Int = 60)
 
 private fun AppData.reading(context: Context, now: Long): Reading {
     live.passes.filterValues { it > now }.maxByOrNull { it.value }?.let { (app, until) ->
         val left = ((until - now + MIN - 1) / MIN).toInt()
-        return Reading(left, "min of ${Apps.name(context, app)}", passLight(left.toFloat()))
+        return Reading(left, "min of ${Apps.name(context, app)}", left, maxOf(left, 60))
     }
-    if (targets.isEmpty()) return Reading(null, "No apps chosen", Light())
+    if (targets.isEmpty()) return Reading(null, "No apps chosen")
     val minutes = minutesOn(dayOf(now))
-    val over = minutes > goalMin
-    return Reading(if (over) minutes - goalMin else goalMin - minutes, if (over) "min over" else "min left", goalLight(minutes, goalMin))
+    return Reading(minutes, "of $goalMin min", minutes, goalMin)
 }
 
 object Widgets {
@@ -92,59 +95,63 @@ object Widgets {
             val wide = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).takeIf { it > 0 } ?: 160
             val tall = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).takeIf { it > 0 } ?: 160
             val views = RemoteViews(context.packageName, R.layout.widget)
-            // The layout of the system's theme has one of the two, so a change of theme needs no new drawing.
-            views.setImageViewBitmap(R.id.widget_day, picture(context, reading, wide, tall, night = false))
-            views.setImageViewBitmap(R.id.widget_night, picture(context, reading, wide, tall, night = true))
+            views.setImageViewBitmap(R.id.widget_picture, picture(context, reading, wide, tall))
             // The icon under the picture was only for before the first drawing.
-            views.setInt(R.id.widget_day, "setBackgroundResource", 0)
-            views.setInt(R.id.widget_night, "setBackgroundResource", 0)
-            views.setContentDescription(R.id.widget_day, said)
-            views.setContentDescription(R.id.widget_night, said)
+            views.setInt(R.id.widget_picture, "setBackgroundResource", 0)
+            views.setContentDescription(R.id.widget_picture, said)
             views.setOnClickPendingIntent(android.R.id.background, open)
             manager.updateAppWidget(id, views)
         }
         return data.live.passes.any { it.value > now }
     }
 
-    private fun picture(context: Context, reading: Reading, wide: Int, tall: Int, night: Boolean): Bitmap {
+    private fun picture(context: Context, reading: Reading, wide: Int, tall: Int): Bitmap {
         val dp = min(context.resources.displayMetrics.density, 600f / maxOf(wide, tall))
         val bitmap = createBitmap((wide * dp).roundToInt(), (tall * dp).roundToInt())
         val canvas = Canvas(bitmap)
         val width = bitmap.width.toFloat()
         val height = bitmap.height.toFloat()
-        SkyPainter().draw(
-            canvas, width, height, height * .73f, dp, night, reading.light.shown(),
-            radiusDp = 260f, padDp = 20f, sunDp = 3.5f, stars = 10,
+        canvas.drawColor(Look.today.ground.toArgb())
+        val photo = decodePhoto(context, R.drawable.peak_wide, software = true)
+        // The mountains fill the box, from the middle of the photograph.
+        val scale = maxOf(width / photo.width, height / photo.height)
+        val from = (photo.width - width / scale) / 2
+        canvas.drawBitmap(
+            photo, Rect(from.toInt(), 0, (from + width / scale).toInt(), (height / scale).toInt()), RectF(0f, 0f, width, height),
+            Paint(Paint.FILTER_BITMAP_FLAG),
         )
-        val themed = context.createConfigurationContext(
-            Configuration(context.resources.configuration).apply {
-                val mode = if (night) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
-                uiMode = uiMode and Configuration.UI_MODE_NIGHT_MASK.inv() or mode
-            },
-        )
+        photo.recycle()
+
+        // The arc is about half as high as wide, so a low widget has a narrower one.
+        val across = minOf(width - 36 * dp, height * 1.5f)
+        val top = (height - minOf(across * .62f, height - 28 * dp)) / 2
+        canvas.save()
+        canvas.translate((width - across) / 2, top)
+        CanvasDrawScope().draw(Density(dp), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(canvas), Size(across, across * .5f)) {
+            minuteArc(reading.used, reading.goal)
+        }
+        canvas.restore()
+
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = context.resources.getFont(R.font.hanken)
+            typeface = context.resources.getFont(R.font.bricolage)
             textAlign = Paint.Align.CENTER
-            color = themed.getColor(R.color.text)
+            color = Look.today.text.toArgb()
         }
-        val left = 18 * dp
-        var baseline = 36 * dp
+        val small = 14 * dp
+        var baseline = height / 2 + small
         reading.number?.let { number ->
-            paint.fontVariationSettings = "'wght' 250"
-            paint.textSize = 56 * dp
-            // Each digit in a box of its own width, as everywhere else.
-            val box = paint.textSize * .565f
-            baseline = 66 * dp
-            number.toString().forEachIndexed { i, digit -> canvas.drawText("$digit", left + box * (i + .5f), baseline, paint) }
-            baseline += 22 * dp
+            paint.fontVariationSettings = "'wght' 300, 'opsz' 96"
+            paint.textSize = across * .32f
+            baseline = top + across * .47f
+            canvas.drawText("$number", width / 2, baseline, paint)
+            baseline += small * 1.5f
         }
-        paint.fontVariationSettings = "'wght' 400"
-        paint.textSize = 14 * dp
-        paint.textAlign = Paint.Align.LEFT
-        val room = width - 2 * left
+        paint.fontVariationSettings = "'wght' 500, 'opsz' 14"
+        paint.textSize = small
+        val room = width - 28 * dp
         var label = reading.label
         if (paint.measureText(label) > room) label = label.take(paint.breakText(label, true, room - paint.measureText("…"), null)) + "…"
-        canvas.drawText(label, left, baseline, paint)
+        canvas.drawText(label, width / 2, baseline, paint)
 
         // Round corners, also where the home screen does not cut them.
         val corners = Path().apply {

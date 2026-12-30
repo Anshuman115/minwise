@@ -28,7 +28,15 @@ data class AppNow(
     val opens: Long?,
     /** Until when a pass holds it open. */
     val passUntil: Long?,
+    /** The hours today in which a rule without a limit closes it. */
+    val closedHours: List<Stretch>,
+    /** The daily limit with the fewest minutes left. */
+    val limit: Limit?,
+    /** Its place among the chosen apps, which gives it its colour. */
+    val place: Int,
 )
+
+data class Limit(val minutes: Int, val used: Int)
 
 data class TodayState(
     val date: LocalDate,
@@ -44,7 +52,7 @@ data class TodayState(
     val next: Long?,
     val closedHours: List<Stretch>,
     val week: List<Day>,
-    val comparison: String,
+    val usual: Said,
     val passes: Int,
     /** How often the AI said no. */
     val noes: Int,
@@ -54,7 +62,7 @@ fun AppData.today(now: Long): TodayState {
     val date = dayOf(now)
     val clock = clockAt(now)
     val used = usage(date)
-    val apps = appsNow(now, used)
+    val apps = appsNow(now, used, clock.day)
     return TodayState(
         date = date,
         minuteOfDay = clock.minute,
@@ -66,20 +74,25 @@ fun AppData.today(now: Long): TodayState {
         next = if (apps.all { it.close == Close.NONE && it.passUntil == null }) nextClosing(now) else null,
         closedHours = closedHours(used, clock.day),
         week = week(date),
-        comparison = comparison(date),
+        usual = usualDay(date),
         passes = countToday(EventKind.PASS, now),
         noes = countToday(EventKind.HOLD, now),
     )
 }
 
-private fun AppData.appsNow(now: Long, used: Map<String, Int>): List<AppNow> =
-    (targets + live.session?.targets.orEmpty()).map { id ->
+private fun AppData.appsNow(now: Long, used: Map<String, Int>, day: Int): List<AppNow> =
+    (targets + live.session?.targets.orEmpty()).mapIndexed { place, id ->
         val verdict = verdictFor(id, now)
         val closed = verdict.close != Close.NONE
+        val mine = rules.filter { it.on && id in it.targets }
+        val timed = mine.filter { it.limitMin == null }
         AppNow(
             id, (used[id] ?: 0) / 60, verdict.close, verdict.why == Why.SESSION,
             opens = if (closed) opensAtFor(id, now) else null,
             passUntil = live.passes[id].takeIf { verdict.why == Why.PASS },
+            closedHours = stretches { m -> timed.any { it.scheduled(day, m) } },
+            limit = mine.mapNotNull { rule -> rule.limitMin?.let { Limit(it, rule.usedSeconds(used) / 60) } }.minByOrNull { it.minutes - it.used },
+            place = place,
         )
     }.sortedByDescending { it.minutes }
 

@@ -68,20 +68,19 @@ class SessionView(val session: Session, now: Long) {
     val isBreak: Boolean = phase.stage == Stage.BREAK
     val isDone: Boolean = phase.stage == Stage.DONE
 
-    val phaseMin: Int = if (isBreak) session.breakMin else session.focusMin
     val title: String = if (isBreak) "Break" else "Focus"
     val about: String = when {
-        isBreak -> "Your apps are open until it ends"
-        session.rounds > 1 -> "Round ${phase.round} of ${session.rounds}"
+        isBreak -> "Back at ${moment(now + phase.leftMs, now)}"
+        phase.round < session.rounds -> "Break at ${moment(now + phase.leftMs, now)}"
         else -> "Until ${moment(now + phase.leftMs, now)}"
     }
 
-    /** How much of [round] is done, from 0 to 1. */
-    fun done(round: Int): Float = when {
-        round < phase.round || isBreak && round == phase.round || isDone -> 1f
-        round == phase.round -> 1f - phase.leftMs.toFloat() / (session.focusMin * MIN)
-        else -> 0f
-    }
+    val endsAt: Long = session.startedAt + session.lengthMs
+
+    /** The minutes of every round and of the breaks between them. */
+    val parts: List<Int> = List(session.rounds * 2 - 1) { if (it % 2 == 0) session.focusMin else session.breakMin }
+
+    val doneMin: Float = (now - session.startedAt).toFloat() / MIN
 
     companion object {
         fun settle() = Store.update { it.settled(System.currentTimeMillis()) }

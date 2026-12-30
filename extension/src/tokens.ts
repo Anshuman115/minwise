@@ -1,22 +1,36 @@
 /** The colours of DESIGN.md. The build writes them into style.css; scripts inside other sites' pages bring their own copy. */
 export const tokens = {
-  ground: 'light-dark(#f6f5f1,#06090e)',
-  raised: 'light-dark(#fff,#111822)',
-  glass: 'light-dark(#ffffffb0,#dcebff14)',
-  press: 'light-dark(#fff,#dcebff24)',
-  line: 'light-dark(#14203022,#dcebff1c)',
-  edge: 'light-dark(#14203085,#dcebff66)',
-  text: 'light-dark(#142030,#eef3f8)',
-  muted: 'light-dark(#435364,#9db0c4)',
-  fill: 'light-dark(#142030,#f3efe7)',
-  'on-fill': 'light-dark(#f6f5f1,#0b1018)',
-  warm: 'light-dark(#a35211,#ffc08a)',
-  cool: 'light-dark(#2b689f,#a9cff0)',
-  stop: 'light-dark(#a53a26,#f0917a)',
-  'stop-ground': 'light-dark(#f7e4de,#2a1513)',
+  text: '#f3f5f4',
+  muted: '#b4bfbf',
+  line: '#ffffff24',
+  glass: '#ffffff17',
+  press: '#ffffff26',
+  edge: '#ffffff80',
+  well: '#00000099',
+  fill: '#f3f5f4',
+  'on-fill': '#15201f',
+  stop: '#ffa594',
+  'stop-ground': '#4a2426',
 };
 
-/** Behind the minutes on the toolbar button, where the theme is not known. */
-export const BADGE = '#a9cff0';
+/** What differs from place to place. A page takes one by carrying its name as a class; Today's is the default. */
+export const places = {
+  today: { ground: '#16272b', tile: '#22353a', bar: '#3a4748', accent: '#8fe0dc' },
+  rules: { ground: '#1d211b', tile: '#2b3029', bar: '#454a3f', accent: '#c5e58f' },
+  focus: { ground: '#0c2a35', tile: '#17404e', bar: '#2b4c58', accent: '#9ed3f2' },
+  keeper: { ground: '#221b31', tile: '#2f2742', bar: '#463d59', accent: '#b9b0ff' },
+};
 
-export const cssVars = (): string => Object.entries(tokens).map(([name, value]) => `--${name}:${value}`).join(';');
+/** The card of the gate, and what looks like it. */
+export const card = { base: '#1b1c2b', glow: '#4a4391', accent: '#b9b0ff', arc: '#9a8dff', hold: '#7164d6', dim: '#0e12168c' };
+
+/** Accent and glow for things in a list, taken in this order by position. */
+export const pairs = [
+  ['#ff9cc4', '#7d3f63'], ['#ffa38c', '#8a4b3c'], ['#ffc877', '#87602c'], ['#9ed3f2', '#3d6680'], ['#c5e58f', '#5c7a3a'], ['#b9b0ff', '#574a91'],
+] as const;
+
+/** Behind the minutes on the toolbar button. */
+export const BADGE = '#9ed3f2';
+
+export const declare = (values: Record<string, string>): string => Object.entries(values).map(([name, value]) => `--${name}:${value}`).join(';');
+export const cssVars = (): string => declare({ ...tokens, ...places.today });

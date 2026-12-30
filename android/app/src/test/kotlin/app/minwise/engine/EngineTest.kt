@@ -27,7 +27,7 @@ class EngineTest {
         val nextChecks: List<NextCheckCase>,
         val openings: List<OpeningCase>,
         val addresses: List<AddressCase>,
-        val snoozes: List<SnoozeCase>,
+        val holds: List<HoldCase>,
         val replies: List<ReplyCase>,
         val turns: List<TurnCase>,
         val noes: List<NoCase>,
@@ -70,7 +70,7 @@ class EngineTest {
     private data class AddressCase(val address: String, val ok: Boolean)
 
     @Serializable
-    private data class SnoozeCase(val heldSeconds: Double, val minutes: Int)
+    private data class HoldCase(val minutes: Int, val seconds: Int)
 
     @Serializable
     private data class ReplyCase(val name: String, val content: String, val reply: Read?)
@@ -153,9 +153,9 @@ class EngineTest {
     }
 
     @Test
-    fun snoozes() {
-        assertTrue(vectors.snoozes.isNotEmpty())
-        for (v in vectors.snoozes) assertEquals("${v.heldSeconds} s", v.minutes, keeper.snoozeMinutes(v.heldSeconds))
+    fun holds() {
+        assertTrue(vectors.holds.isNotEmpty())
+        for (v in vectors.holds) assertEquals("${v.minutes} min", v.seconds, keeper.holdSeconds(v.minutes))
     }
 
     @Test

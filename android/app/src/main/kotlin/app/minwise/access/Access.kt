@@ -38,11 +38,12 @@ import app.minwise.guard.GuardService
 import app.minwise.guard.Sessions
 import app.minwise.guard.Usage
 import app.minwise.kit.Divide
-import app.minwise.kit.Icons
 import app.minwise.kit.GlassButton
+import app.minwise.kit.Icons
 import app.minwise.kit.MainButton
 import app.minwise.kit.Mw
 import app.minwise.kit.Note
+import app.minwise.kit.Panel
 import app.minwise.kit.Type
 
 data class Access(val service: Boolean, val usage: Boolean, val notes: Boolean)
@@ -107,7 +108,7 @@ private fun Context.mayBeRestricted(): Boolean =
 @Composable
 fun ServiceOff(modifier: Modifier = Modifier, onFix: () -> Unit) {
     val c = Mw.colors
-    Column(modifier.fillMaxWidth().clip(Mw.box).background(c.stopGround).padding(20.dp)) {
+    Column(modifier.fillMaxWidth().clip(Mw.tile).background(c.stopGround).padding(20.dp)) {
         Text("Minwise is off", style = Type.row, color = c.text)
         Text("Nothing is closed until you turn on its accessibility access.", style = Type.small, color = c.text)
         MainButton("Turn on", onFix, Modifier.padding(top = 16.dp))
@@ -120,21 +121,21 @@ fun AccessList(access: Access) {
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (!granted) context.openNotificationSettings()
     }
-    Column {
+    Panel {
         AccessRow(Icons.Eye, "Accessibility", "Sees which app is in front and where its feed is, to close it.", access.service, needed = true) {
             context.openAccessibilitySettings()
         }
-        Divide()
+        Divide(50.dp)
         AccessRow(Icons.Chart, "Usage access", "Optional. Counts minutes from before Minwise and while it was off.", access.usage) {
             context.openUsageSettings()
         }
-        Divide()
+        Divide(50.dp)
         AccessRow(Icons.Bell, "Notifications", "Optional. Tells you when a break or a session ends.", access.notes) {
             if (Build.VERSION.SDK_INT >= 33) ask.launch(Manifest.permission.POST_NOTIFICATIONS) else context.openNotificationSettings()
         }
     }
     if (!access.service && context.mayBeRestricted()) {
-        Column(Modifier.padding(top = 16.dp)) {
+        Column(Modifier.padding(horizontal = 6.dp, vertical = 16.dp)) {
             Text("If the switch for Minwise is grey", style = Type.row, color = Mw.colors.text)
             Note(
                 "Android locks accessibility for apps installed from a file. Try the switch once, then open App info, " +
@@ -149,7 +150,7 @@ fun AccessList(access: Access) {
 @Composable
 private fun AccessRow(icon: ImageVector, title: String, about: String, on: Boolean, needed: Boolean = false, onFix: () -> Unit) {
     val c = Mw.colors
-    Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), Arrangement.spacedBy(14.dp)) {
+    Row(Modifier.fillMaxWidth().padding(16.dp), Arrangement.spacedBy(14.dp)) {
         Icon(icon, null, Modifier.padding(top = 2.dp).size(20.dp), tint = if (!on && needed) c.stop else c.muted)
         Column(Modifier.weight(1f)) {
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {

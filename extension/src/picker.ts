@@ -1,9 +1,9 @@
 /** Injected on demand. Lets the user point at a part of a page and close it like a feed. */
-import { loadPageFonts, PAGE_FONT } from './page-font';
+import { loadPageFont, PAGE_FONT } from './page-font';
 import { everythingUnder, isSafeSelector, onlyPath } from './picked';
 import { siteForHost, withPicked, type Region } from './sites';
 import { change, load, newId } from './store';
-import { cssVars } from './tokens';
+import { card, cssVars } from './tokens';
 
 const STABLE = ['data-testid', 'data-test-id', 'data-test', 'role', 'aria-label', 'name'];
 /** Ids and classes from build tools change on every release of a site. */
@@ -45,18 +45,19 @@ function pick() {
   const shadow = host.attachShadow({ mode: 'closed' });
   shadow.innerHTML = `<style>
     *{box-sizing:border-box}
-    #box{position:fixed;display:none;border-radius:4px;outline:1px solid #ffc08a;box-shadow:0 0 28px 4px #ffb87c66,0 0 0 100vmax #06090e8c}
-    form{${cssVars()};color-scheme:dark;font:400 15px/22px ${PAGE_FONT};pointer-events:auto;position:fixed;left:50%;bottom:16px;translate:-50% 0;width:min(600px,calc(100vw - 24px));padding:20px;border-radius:24px;background:#111822e6;backdrop-filter:blur(20px);color:var(--text);display:grid;gap:14px;box-shadow:inset 0 0 0 1px var(--line),0 12px 40px #0008}
+    #box{position:fixed;display:none;border-radius:6px;outline:2px solid ${card.accent};box-shadow:0 0 0 100vmax ${card.dim}}
+    form{${cssVars()};color-scheme:dark;font:400 16px/24px ${PAGE_FONT};pointer-events:auto;position:fixed;left:50%;bottom:16px;translate:-50% 0;width:min(600px,calc(100vw - 24px));padding:20px;border-radius:30px;background:radial-gradient(100% 90% at 50% 0,${card.glow},#0000),${card.base};color:var(--text);display:grid;gap:14px;box-shadow:0 24px 60px #0008}
     header,.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-    header svg{flex:none}p{margin:0;font-size:17px;font-weight:550}
-    label{display:grid;gap:6px;flex:1 1 180px;color:var(--muted)}
-    input,select,button{font:inherit;color:inherit;min-height:44px;border-radius:14px}
-    input,select{width:100%;padding:0 14px;background:var(--glass);color:var(--text);border:1px solid var(--edge)}option{background:#111822}
-    button{cursor:pointer;padding:2px 16px;background:var(--glass);font-weight:550;border:0}
-    button:hover:enabled{background:var(--press)}button[type=submit]{background:var(--fill);color:var(--on-fill);font-weight:600}button[type=submit]:hover:enabled{background:var(--fill);opacity:.9}
+    header svg{flex:none}p{margin:0;font-size:17px;font-weight:500}
+    label{display:grid;gap:6px;flex:1 1 180px;color:#d5d7e4}
+    input,select,button{font:inherit;color:inherit;min-height:44px}
+    input,select{width:100%;padding:0 14px;border-radius:15px;background:var(--well);color:var(--text);border:1px solid var(--edge)}option{background:${card.base}}
+    button{cursor:pointer;padding:2px 18px;border-radius:24px;background:var(--glass);font-weight:600;border:0}
+    button:hover:enabled{background:var(--press)}button[type=submit]{background:var(--fill);color:var(--on-fill)}button[type=submit]:hover:enabled{background:var(--fill);opacity:.92}
     :is(button,input,select):focus-visible{outline:2px solid var(--text);outline-offset:2px}
     button:disabled{opacity:.4;cursor:default}[hidden]{display:none!important}
     ::selection{background:var(--fill);color:var(--on-fill)}
+    @media(max-width:500px){button[type=submit]{flex:1}}
   </style><div id="box" aria-hidden="true"></div>
   <form>
     <header><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true"><path d="M2 7V2h5m6 0h5v5m0 6v5h-5m-6 0H2v-5m8-6v6m-3-3h6"/></svg><p role="status" id="say">Point at the feed and click it.</p></header>
@@ -65,7 +66,7 @@ function pick() {
     <div class="row"><button type="button" id="wider" disabled>Wider</button><button type="button" id="narrower" disabled>Narrower</button>
     <span style="flex:1"></span><button type="button" id="cancel">Cancel</button><button type="submit" id="save" disabled>Close this part</button></div>
   </form>`;
-  loadPageFonts();
+  loadPageFont();
   const $ = <T extends HTMLElement>(id: string) => shadow.getElementById(id) as T;
   const box = $('box');
   let target: Element | null = null;

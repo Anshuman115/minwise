@@ -1,11 +1,11 @@
 /** Runs only on sites the user added. Hides feeds, places the closed note, covers closed sites, counts time. */
 import { clockAt, nextCheckMs, opensAt, verdict, type Verdict } from './engine';
 import { gatePage, tellWorker, TURNED_BACK, type ToPage } from './messages';
-import { loadPageFonts, PAGE_FONT, PAGE_SERIF } from './page-font';
+import { loadPageFont, PAGE_FONT } from './page-font';
 import { regionOn, regionsOf, siteForHost, type Region } from './sites';
 import { follow, usageNow, type Data } from './store';
-import { cssVars } from './tokens';
-import { moment, reason, span } from './words';
+import { card, cssVars } from './tokens';
+import { moment, reason } from './words';
 
 type State = Pick<Data, 'rules' | 'sites' | 'live' | 'today' | 'prefs'>;
 
@@ -18,6 +18,9 @@ let href = '';
 let entry: { region: string; path: string } | null = null;
 
 const style = document.createElement('style');
+/** Keeps the page from scrolling under the gate. */
+const lock = document.createElement('style');
+lock.textContent = 'html,body{overflow:hidden!important}';
 let note: { host: HTMLElement; region: Region; text: HTMLElement } | null = null;
 let gate: HTMLIFrameElement | null = null;
 let covered = false;
@@ -64,13 +67,15 @@ function openGate() {
   if (gate) return;
   gate = document.createElement('iframe');
   gate.src = chrome.runtime.getURL(gatePage(site()?.id ?? ''));
-  gate.style.cssText = 'all:initial;position:fixed;inset:0;width:100vw;height:100vh;border:0;z-index:2147483647;background:Canvas;color-scheme:light dark';
+  // Chrome paints an opaque sheet behind a frame whose scheme differs from its page's, so the element takes the gate's own.
+  gate.style.cssText = `all:initial;position:fixed;inset:0;width:100vw;height:100vh;border:0;z-index:2147483647;color-scheme:dark;background:${card.dim};backdrop-filter:blur(24px)`;
   gate.allow = '';
-  root.append(gate);
+  root.append(lock, gate);
   gate.addEventListener('load', () => gate?.focus());
 }
 
 function closeGate() {
+  lock.remove();
   gate?.remove();
   gate = null;
 }
@@ -89,17 +94,13 @@ function cover(on: boolean) {
   }
 }
 
-/** A closed sky: a few stars and the horizon, with no light on it. */
-const STARS = [[8, 24], [17, 62], [29, 18], [38, 48], [52, 26], [63, 58], [71, 16], [84, 44], [93, 22]]
-  .map(([x, y], i) => `radial-gradient(circle at ${x}% ${y}px,light-dark(#0000,#d6e4f6${i % 2 ? '66' : 'aa'}) .6px,#0000 1.2px)`).join();
 const NOTE_CSS = `
 :host{all:initial;display:block;width:100%;contain:content}
-section{color-scheme:light dark;${cssVars()};box-sizing:border-box;position:relative;overflow:hidden;isolation:isolate;max-width:min(520px,100% - 24px);margin:24px auto;padding:116px 28px 28px;border-radius:24px;box-shadow:inset 0 0 0 1px var(--line);text-align:center;background:${STARS},linear-gradient(light-dark(#b9cde0,#05070c),light-dark(#e3e9ed,#0b1420) 92px);font:400 15px/22px ${PAGE_FONT};color:var(--text)}
-section::before{content:'';position:absolute;z-index:-1;left:50%;top:78px;width:1800px;height:1800px;margin-left:-900px;border-radius:50%;background:var(--ground);box-shadow:0 0 0 1px light-dark(#2842604d,#bed4ec38),0 0 36px 2px light-dark(#fff,#46709e80)}
-h2{margin:0;font:300 26px/32px ${PAGE_SERIF};text-wrap:balance}
-p{margin:8px 0 0;color:var(--muted);text-wrap:pretty}p:empty{display:none}.line{margin-top:16px;color:var(--text)}
-button{all:unset;box-sizing:border-box;cursor:pointer;margin-top:20px;padding:0 24px;height:48px;border-radius:18px;background:var(--fill);color:var(--on-fill);font-weight:600}
-button:hover{opacity:.9}button:active{opacity:.8}
+section{color-scheme:dark;${cssVars()};box-sizing:border-box;max-width:min(420px,100% - 24px);margin:24px auto;padding:28px 22px 22px;border-radius:30px;text-align:center;background:radial-gradient(100% 58% at 50% 0,${card.glow},#0000),${card.base};font:400 16px/24px ${PAGE_FONT};color:var(--text)}
+h2{margin:0;font:500 28px/33px ${PAGE_FONT};letter-spacing:-.015em;text-wrap:balance}
+p{margin:10px 0 0;color:#c6c9d8;text-wrap:pretty}p:empty{display:none}.line{margin-top:16px;color:var(--text)}
+button{all:unset;display:block;box-sizing:border-box;width:100%;cursor:pointer;margin-top:22px;height:56px;border-radius:28px;background:var(--fill);color:var(--on-fill);font:600 17px/56px ${PAGE_FONT};text-align:center}
+button:hover{opacity:.92}
 button:focus-visible{outline:2px solid var(--text);outline-offset:3px}
 ::selection{background:var(--fill);color:var(--on-fill)}`;
 
@@ -113,7 +114,7 @@ function buildNote(region: Region): NonNullable<typeof note> {
   const { lines, showLines } = state.prefs;
   if (showLines && lines.length) line!.textContent = lines[Math.floor(Math.random() * lines.length)]!;
   shadow.querySelector('button')!.onclick = openGate;
-  loadPageFonts();
+  loadPageFont();
   return { host, region, text: text! };
 }
 
@@ -150,10 +151,10 @@ function apply() {
   regions = closedRegions(v);
   if (regions.length) {
     const opens = opensAt(here.id, state.rules, usage, state.live, at);
-    const usedMin = Math.round(usage[here.id]! / 60);
-    const why = v.why === 'limit' ? reason(v, state.rules, here.title) : `Your rule keeps it closed${opens ? '' : ' all day'}.`;
+    const why = v.why === 'limit' ? `${reason(v, state.rules, here.title)} ` : '';
+    const when = opens ? `Opens ${moment(opens, at.now)}.` : 'Closed all day.';
     const rest = here.custom ? 'The rest of the site still works.' : `Search and ${here.items ?? 'posts'} you open still work.`;
-    caption = `${why}${opens ? ` It opens ${moment(opens, at.now)}.` : ''} ${rest}${usedMin && v.why !== 'limit' ? ` You were here ${span(usedMin)} today.` : ''}`;
+    caption = `${why}${when} ${rest}`;
   }
   const css = regions.flatMap(r => r.hide).map(s => `${s}{display:none!important}`).join('\n');
   if (style.textContent !== css) style.textContent = css;
@@ -181,7 +182,7 @@ const observer = new MutationObserver(() => {
   setTimeout(() => {
     queued = false;
     if (location.href !== href) return apply();
-    if (gate && !gate.isConnected) root.append(gate);
+    if (gate && !gate.isConnected) root.append(lock, gate);
     place();
     if (regions.some(r => r.first)) document.querySelectorAll<HTMLMediaElement>('video').forEach(m => m.pause());
   }, 60);

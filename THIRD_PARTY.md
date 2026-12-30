@@ -4,8 +4,8 @@ Minwise itself is licensed under the GPL 3, see `LICENSE`. It includes or builds
 
 | Part | Used in | License |
 | --- | --- | --- |
-| Hanken Grotesk typeface, copyright The Hanken Grotesk Project Authors | both | SIL Open Font License 1.1, `shared/font/OFL.txt` |
-| Minwise Serif, a cut-down copy of Source Serif 4, copyright Adobe | both | SIL Open Font License 1.1, `shared/font/OFL.txt` |
+| Bricolage Grotesque typeface, a cut-down copy, copyright The Bricolage Grotesque Project Authors | both | SIL Open Font License 1.1, `shared/font/OFL.txt` |
+| Two photographs, cropped and darkened: [mountain](https://images.unsplash.com/photo-1483728642387-6c3bdd6c93e5) and [water](https://images.unsplash.com/photo-1468581264429-2548ef9eb732) | both | [Unsplash License](https://unsplash.com/license), not the GPL |
 | Lucide icons | both | ISC, some icons MIT |
 | Preact and Preact Signals | extension | MIT |
 | AndroidX, Jetpack Compose, Kotlin, kotlinx.coroutines and kotlinx.serialization | Android app | Apache 2.0, https://www.apache.org/licenses/LICENSE-2.0 |
@@ -136,16 +136,15 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## Hanken Grotesk and Minwise Serif
+## Bricolage Grotesque
 
 ```
-Copyright 2021 The Hanken Grotesk Project Authors (https://github.com/marcologous/hanken-grotesk)
-Copyright 2014 - 2021 Adobe Systems Incorporated (http://www.adobe.com/), with Reserved Font Name "Source".
-serif.ttf and serif.woff2 are a cut-down copy of Source Serif 4 and carry the name Minwise Serif.
+Copyright 2022 The Bricolage Grotesque Project Authors (https://github.com/ateliertriay/bricolage)
+bricolage.ttf and bricolage.woff2 are a cut-down copy with fewer characters and weights.
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
-http://scripts.sil.org/OFL
+https://scripts.sil.org/OFL
 
 
 -----------------------------------------------------------

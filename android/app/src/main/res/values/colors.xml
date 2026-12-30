@@ -1,17 +1,4 @@
 <resources>
-    <!-- DESIGN.md, Tokens. kit/Theme.kt hands them to Compose. The colours of the sky are in kit/Sky.kt. -->
-    <color name="ground">#F6F5F1</color>
-    <color name="raised">#FFFFFF</color>
-    <color name="glass">#B0FFFFFF</color>
-    <color name="press">#FFFFFF</color>
-    <color name="line">#22142030</color>
-    <color name="edge">#85142030</color>
-    <color name="text">#142030</color>
-    <color name="muted">#435364</color>
-    <color name="fill">#142030</color>
-    <color name="on_fill">#F6F5F1</color>
-    <color name="warm">#A35211</color>
-    <color name="cool">#2B689F</color>
-    <color name="stop">#A53A26</color>
-    <color name="stop_ground">#F7E4DE</color>
+    <!-- Behind the first frame. Every other colour is in kit/Theme.kt. -->
+    <color name="ground">#16272B</color>
 </resources>

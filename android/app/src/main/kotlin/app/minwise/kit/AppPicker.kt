@@ -9,9 +9,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -101,14 +101,14 @@ fun PickerPage(picked: List<String>, onPicked: (List<String>) -> Unit, onDone: (
     val bar = LocalBarSpace.current
     val room = if (bar > 0.dp) Modifier.padding(bottom = bar) else Modifier.windowInsetsPadding(WindowInsets.navigationBars)
     Column(
-        Modifier.fillMaxSize().background(Mw.colors.ground).then(room).imePadding(),
+        Modifier.fillMaxSize().background(Mw.colors.ground).then(room).imePadding().padding(start = LocalRailSpace.current),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        SkyHead("Choose apps", onDone)
-        AppPicker(picked, onPicked, Modifier.weight(1f).widthIn(max = WIDTH).padding(horizontal = 24.dp))
+        Head("Choose apps", onDone)
+        AppPicker(picked, onPicked, Modifier.weight(1f).widthIn(max = WIDTH).padding(horizontal = 20.dp))
         MainButton(
             if (picked.isEmpty()) "Done" else "Done, ${picked.size} chosen", onDone,
-            Modifier.widthIn(max = WIDTH).fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
+            Modifier.widthIn(max = WIDTH).fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
         )
     }
 }

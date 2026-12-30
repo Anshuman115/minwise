@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -46,20 +45,21 @@ import app.minwise.engine.inWindows
 import app.minwise.engine.stretches
 import app.minwise.kit.AppPicker
 import app.minwise.kit.ChoiceRow
-import app.minwise.kit.DayLine
 import app.minwise.kit.Divide
 import app.minwise.kit.GlassButton
-import app.minwise.kit.Light
+import app.minwise.kit.HoursStrip
 import app.minwise.kit.LineSlider
 import app.minwise.kit.MainButton
 import app.minwise.kit.Mw
 import app.minwise.kit.Note
 import app.minwise.kit.Panel
+import app.minwise.kit.Photo
 import app.minwise.kit.QuietButton
-import app.minwise.kit.SkyBox
 import app.minwise.kit.Slide
 import app.minwise.kit.Type
 import app.minwise.kit.WIDTH
+import app.minwise.kit.photo
+import app.minwise.kit.rememberPhoto
 import app.minwise.setup.SetupState.Plan
 
 @Composable
@@ -83,7 +83,7 @@ fun FirstRun() {
                 ChoiceRow(plan == Plan.HOURS, { state.plan = Plan.HOURS }) {
                     Text("My mornings and evenings", style = Type.row, color = Mw.colors.text)
                     Note("${list(MY_HOURS.map(::windowText))}, every day")
-                    DayLine(stretches { inWindows(MY_HOURS, 1, it) }, Modifier.padding(top = 10.dp).clearAndSetSemantics {})
+                    HoursStrip(stretches { inWindows(MY_HOURS, 1, it) }, Mw.colors.accent, Modifier.padding(top = 10.dp).clearAndSetSemantics {})
                 }
                 Divide(52.dp)
                 ChoiceRow(plan == Plan.ALWAYS, { state.plan = Plan.ALWAYS }) {
@@ -97,7 +97,7 @@ fun FirstRun() {
                 }
             }
             if (plan == Plan.LIMIT) {
-                Text("${state.limit} min a day", Modifier.padding(start = 16.dp, top = 24.dp), style = Type.figure, color = Mw.colors.text)
+                Text("${span(state.limit)} a day", Modifier.padding(start = 16.dp, top = 24.dp), style = Type.word, color = Mw.colors.text)
                 LineSlider(
                     Slide(state.limit, 1..180, "Daily limit", from = 1, step = { if (it >= 60) 5 else 1 }, state = { "${span(it)} a day" }) { state.limit = it },
                     Modifier.padding(horizontal = 16.dp),
@@ -142,21 +142,25 @@ private fun StepPage(
         val wide = maxWidth >= 560.dp && maxHeight < 520.dp
         val tight = maxHeight < 560.dp && !wide
         val hero: @Composable (Modifier) -> Unit = { modifier ->
-            SkyBox(Light(), modifier, below = if (wide) 72.dp else 0.dp, radius = 900.dp, fade = wide) {
-                Column(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 24.dp, top = 16.dp, end = 24.dp, bottom = if (tight) 8.dp else 16.dp)) {
+            // The mountains stand behind the title and end in the ground of the page.
+            Column(modifier.photo(rememberPhoto(Photo.PEAK, isWide = !wide), cover = wide)) {
+                Column(
+                    Modifier.fillMaxWidth().statusBarsPadding()
+                        .padding(start = 20.dp, top = 16.dp, end = 20.dp, bottom = if (tight) 8.dp else 16.dp),
+                ) {
                     Row(
                         Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "Step ${step + 1} of ${SetupState.STEPS}" },
-                        Arrangement.spacedBy(8.dp),
+                        Arrangement.spacedBy(6.dp),
                     ) {
                         repeat(SetupState.STEPS) {
-                            Box(Modifier.weight(1f).height(2.dp).background(if (it <= step) c.text else c.line, Mw.control))
+                            Box(Modifier.weight(1f).height(4.dp).background(if (it <= step) c.text else c.text.copy(alpha = .3f), Mw.control))
                         }
                     }
                     Text(
-                        title, Modifier.padding(top = if (tight) 12.dp else 24.dp).semantics { heading() },
+                        title, Modifier.padding(top = if (tight) 12.dp else 88.dp).semantics { heading() },
                         style = if (tight) Type.title else Type.head, color = c.text,
                     )
-                    if (about != null) Text(about, Modifier.padding(top = 8.dp), style = Type.body, color = c.muted)
+                    if (about != null) Text(about, Modifier.padding(top = 10.dp), style = Type.body, color = c.text)
                 }
             }
         }
@@ -164,10 +168,10 @@ private fun StepPage(
             Column(modifier.navigationBarsPadding()) {
                 Column(
                     Modifier.weight(1f).fillMaxWidth().then(if (scrolls) Modifier.verticalScroll(rememberScrollState()) else Modifier)
-                        .padding(horizontal = 24.dp, vertical = 8.dp),
+                        .padding(horizontal = 20.dp, vertical = 8.dp),
                     content = content,
                 )
-                Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                     QuietButton(skip, onSkip)
                     if (quiet) GlassButton(next, onNext, Modifier.weight(1f)) else MainButton(next, onNext, Modifier.weight(1f), enabled = enabled)
                 }
@@ -181,8 +185,6 @@ private fun StepPage(
         } else {
             Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                 hero(Modifier.fillMaxWidth())
-                // The land is a circle, so at the sides it starts lower than in the middle.
-                Spacer(Modifier.height(if (tight) 12.dp else 24.dp))
                 controls(Modifier.weight(1f).widthIn(max = WIDTH).fillMaxWidth())
             }
         }

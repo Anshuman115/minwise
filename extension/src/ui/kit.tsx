@@ -1,18 +1,17 @@
 import { signal, useSignalEffect, type Signal } from '@preact/signals';
 import { h, render, type ComponentChild, type ComponentChildren } from 'preact';
 import {
-  ArrowUp, Check, ChevronLeft, Crosshair, Globe, ListChecks, MessageCircle, Minus, Plus, Settings, Sun, Timer, Trash2, X, type IconNode,
+  ArrowUp, Check, ChevronLeft, ChevronRight, CircleDot, Crosshair, Gauge, Globe, Lock, MessageSquare, Plus, Settings, Trash2, X, type IconNode,
 } from 'lucide';
 import { clockAt, opensAt, verdict } from '../engine';
 import { siteById, sitesOn as onIn, type Site } from '../sites';
 import { defaults, follow, usageNow, type Data, type Usage } from '../store';
+import { pairs } from '../tokens';
 import { moment, span } from '../words';
-import { Air } from './horizon';
-import { dayLight } from './sky';
 
 const icons = {
-  up: ArrowUp, check: Check, back: ChevronLeft, pick: Crosshair, sites: Globe, rules: ListChecks, keeper: MessageCircle, less: Minus,
-  add: Plus, today: Sun, settings: Settings, focus: Timer, bin: Trash2, close: X,
+  up: ArrowUp, check: Check, back: ChevronLeft, next: ChevronRight, focus: CircleDot, pick: Crosshair, today: Gauge, sites: Globe, rules: Lock,
+  keeper: MessageSquare, add: Plus, settings: Settings, bin: Trash2, close: X,
 } satisfies Record<string, IconNode>;
 
 export function Icon({ name, size = 20 }: { name: keyof typeof icons; size?: number }) {
@@ -39,30 +38,31 @@ export const site = (id: string): Site | undefined => siteById(data.value.sites,
 export const sitesOn = (): Site[] => onIn(data.value.sites);
 export const usage = (): Usage => usageNow(data.value.today, now.value);
 export const statusOf = (id: string) => verdict(id, data.value.rules, usage(), data.value.live, clockAt(now.value));
+/** When a closed site opens by itself, as epoch milliseconds, or null. */
+export const opensFor = (id: string) => opensAt(id, data.value.rules, usage(), data.value.live, clockAt(now.value));
 /** "at 18:30", or null when a closed site does not open by itself. */
 export function opening(id: string): string | null {
-  const at = opensAt(id, data.value.rules, usage(), data.value.live, clockAt(now.value));
+  const at = opensFor(id);
   return at === null ? null : moment(at, now.value);
 }
 
 export const minutesOf = (use: Usage): number => Object.values(use).reduce((a, b) => a + b, 0) / 60;
-/** The daily goal in whole minutes: how many are left, or how many it is over. */
-export function dayLeft() {
-  const { goalMin } = data.value.prefs;
-  const left = goalMin - Math.round(minutesOf(usage()));
-  return { left, number: Math.abs(left), under: left < 0 ? `min over your ${span(goalMin)}` : 'min left today', light: dayLight(left, goalMin) };
-}
 
-const wideScreen = matchMedia('(min-width: 701px)');
-export const wide = signal(wideScreen.matches);
-wideScreen.addEventListener('change', e => (wide.value = e.matches));
-export const tall = signal(innerHeight);
-addEventListener('resize', () => (tall.value = innerHeight));
+/** The colours of the thing at this position in a list. */
+export function pair(position: number) {
+  const [accent, glow] = pairs[position % pairs.length]!;
+  return { '--accent': accent, '--glow': glow };
+}
+export const sitePair = (id: string) => pair(Math.max(0, sitesOn().findIndex(s => s.id === id)));
 
 export const Spinner = () => <span class="spinner" aria-hidden="true" />;
 
-export function Fav({ of, size = 20 }: { of: Site; size?: number }) {
-  return <img class="fav" alt="" width={size} height={size} style={{ borderRadius: `${Math.round(size * .28)}px` }} src={`${chrome.runtime.getURL('_favicon/')}?pageUrl=${encodeURIComponent(`https://${of.hosts[0]}`)}&size=64`} />;
+export function Fav({ of, size = 26 }: { of: Site; size?: number }) {
+  return (
+    <span class="logo" style={{ width: `${size}px`, height: `${size}px` }}>
+      <img alt="" src={`${chrome.runtime.getURL('_favicon/')}?pageUrl=${encodeURIComponent(`https://${of.hosts[0]}`)}&size=64`} />
+    </span>
+  );
 }
 
 export function Switch({ on, label, set }: { on: boolean; label: string; set: (on: boolean) => void }) {
@@ -81,13 +81,32 @@ export function Choice<T extends string>({ value, of, label, set }: { value: T; 
 
 export function SitePick({ from, value, set }: { from: Site[]; value: string[]; set: (ids: string[]) => void }) {
   return (
-    <div class="pick">
+    <div class="sitepick">
       {from.map(s => (
         <label key={s.id}>
           <input type="checkbox" checked={value.includes(s.id)} onChange={e => set(e.currentTarget.checked ? [...value, s.id] : value.filter(v => v !== s.id))} />
-          <span class="tick"><Icon name="check" size={16} /></span><Fav of={s} /><span class="site-title">{s.title}</span>
+          <Fav of={s} size={24} /><span class="site-title">{s.title}</span><span class="tick"><Icon name="check" size={16} /></span>
         </label>
       ))}
+    </div>
+  );
+}
+
+function Measure({ value }: { value: number }) {
+  return <span class="measure">{span(value).split(' ').map((part, i) => (i % 2 ? <small key={i}> {part} </small> : <span key={i}>{part}</span>))}</span>;
+}
+
+/** Whole minutes up to an hour, then steps of five. */
+const stopOf = (minutes: number) => (minutes <= 60 ? minutes : 60 + Math.round((minutes - 60) / 5));
+const minutesAt = (stop: number) => (stop <= 60 ? stop : 60 + (stop - 60) * 5);
+
+export function Range({ value, min, max, label, onInput }: { value: number; min: number; max: number; label: string; onInput: (value: number) => void }) {
+  const [first, last, stop] = [min, max, value].map(stopOf) as [number, number, number];
+  return (
+    <div class="range">
+      <output aria-hidden="true"><Measure value={value} /></output>
+      <input type="range" min={first} max={last} value={stop} aria-label={label} aria-valuetext={span(value)}
+        style={{ '--part': (stop - first) / (last - first) }} onInput={e => onInput(minutesAt(e.currentTarget.valueAsNumber))} />
     </div>
   );
 }
@@ -107,16 +126,16 @@ export function Toasts() {
     <div role="status">
       {shown && (
         <div class="toast"><span>{shown.text}</span>
-          {shown.undo ? <button class="btn" onClick={() => { shown.undo!(); toast.value = null; }}>Undo</button> : <span />}
+          {shown.undo && <button class="btn" onClick={() => { shown.undo!(); toast.value = null; }}>Undo</button>}
         </div>
       )}
     </div>
   );
 }
 
-/** The top of a page that measures nothing: a closed sky. */
-export function Head({ title, slim, children }: { title: string; slim?: boolean; children?: ComponentChildren }) {
-  return <Air horizon={wide.value ? 184 : 156}><div class={`head ${slim ? 'slim' : ''}`}><h1>{title}</h1>{children}</div></Air>;
+/** The title row of a page. */
+export function Head({ title, children }: { title: string; children?: ComponentChildren }) {
+  return <header class="top"><h1>{title}</h1>{children}</header>;
 }
 
 export function Mark({ size = 28 }: { size?: number }) {

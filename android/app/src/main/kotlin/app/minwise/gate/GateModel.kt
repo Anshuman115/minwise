@@ -91,7 +91,7 @@ class GateModel(private val app: Application) : AndroidViewModel(app) {
             }
             thinking = false
             problem = null
-            turns += Turn(mine = false, text = reply.say)
+            turns += Turn(mine = false, text = reply.say, action = reply.action, minutes = reply.minutes)
             reply.remember?.let { note -> Store.update { it.copy(keeper = it.keeper.withNote(note)) } }
             when (reply.action) {
                 Action.PASS -> {

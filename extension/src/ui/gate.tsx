@@ -58,7 +58,7 @@ function Gate() {
   const title = site(target)?.title ?? 'This site';
   const v = statusOf(target);
   const [chat] = useState(() => crypto.randomUUID());
-  const [turns, setTurns] = useState<Turn[]>(() => [{ from: 'keeper', text: greeting(keeper, title) }]);
+  const [turns, setTurns] = useState<Turn[]>(() => [{ from: 'keeper', text: greeting(keeper, title), action: 'ask', minutes: 0 }]);
   const [busy, setBusy] = useState(false);
   const [text, setText] = useState('');
   const [problem, setProblem] = useState('');
@@ -101,7 +101,7 @@ function Gate() {
       setBusy(false);
     }
     setProblem('');
-    setTurns([...next, { from: 'keeper', text: reply.say }]);
+    setTurns([...next, { from: 'keeper', text: reply.say, action: reply.action, minutes: reply.minutes }]);
     const { remember } = reply;
     if (remember) await change('keeper', k => withNote(k, remember));
     if (reply.action === 'pass') {

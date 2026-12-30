@@ -29,8 +29,15 @@ class EngineTest {
         val addresses: List<AddressCase>,
         val snoozes: List<SnoozeCase>,
         val replies: List<ReplyCase>,
+        val turns: List<TurnCase>,
         val noes: List<NoCase>,
     )
+
+    @Serializable
+    private data class TurnCase(val name: String, val turn: Said, val sent: String)
+
+    @Serializable
+    private data class Said(val from: String, val text: String, val action: String = "ask", val minutes: Int = 0)
 
     @Serializable
     private data class WindowCase(val name: String, val windows: JsonElement, val day: Int, val minute: Int, val active: Boolean, val flipIn: Int?)
@@ -158,6 +165,15 @@ class EngineTest {
             fun read() = keeper.parseReply(v.content)
             if (v.reply == null) assertThrows(v.name, IllegalArgumentException::class.java) { read() }
             else assertEquals(v.name, v.reply, read().let { Read(it.action.name.lowercase(), it.minutes, it.say) })
+        }
+    }
+
+    @Test
+    fun turns() {
+        assertTrue(vectors.turns.isNotEmpty())
+        for ((name, said, sent) in vectors.turns) {
+            val action = Action.valueOf(said.action.uppercase())
+            assertEquals(name, sent, Turn(said.from == "you", said.text, action, said.minutes).sent)
         }
     }
 

@@ -30,30 +30,40 @@ object AiClient {
 
     /**
      * One answer from the model. [chat] is a random ID, the same for every message of one conversation. Some services
-     * refuse a request without it. Throws [IOException] or [IllegalArgumentException] with a reason.
+     * refuse a request without it. An answer that cannot be read is asked for once more, within the same time limit.
+     * Throws [IOException] or [IllegalArgumentException] with a reason.
      */
     suspend fun answer(keeper: KeeperConfig, chat: String, turns: List<Turn>, ask: Ask): Reply {
         val gatekeeper = Gatekeeper.keeper
         gatekeeper.refusal(keeper.ai.url)?.let { throw Refused(it) }
-        val body = buildJsonObject {
-            put("model", keeper.ai.model.trim())
-            putJsonArray("messages") {
+        val messages = listOf("system" to gatekeeper.systemPrompt(keeper, ask)) +
+            turns.map { (if (it.mine) "user" else "assistant") to it.sent }
+        suspend fun complete(messages: List<Pair<String, String>>): String {
+            val body = request(keeper.ai.model.trim(), messages)
+            return contentOf(runInterruptible(Dispatchers.IO) { post(keeper, chat, body) })
+        }
+        return withTimeoutOrNull(TIMEOUT_MS.toLong()) {
+            val first = complete(messages)
+            try {
+                gatekeeper.parseReply(first)
+            } catch (_: IllegalArgumentException) {
+                val said = if (first.isBlank()) emptyList() else listOf("assistant" to first)
+                gatekeeper.parseReply(complete(messages + said + ("user" to gatekeeper.again)))
+            }
+        } ?: throw Refused("No answer within ${TIMEOUT_MS / 1000} seconds. Check the address.")
+    }
+
+    private fun request(model: String, messages: List<Pair<String, String>>) = buildJsonObject {
+        put("model", model)
+        putJsonArray("messages") {
+            messages.forEach { (role, content) ->
                 addJsonObject {
-                    put("role", "system")
-                    put("content", gatekeeper.systemPrompt(keeper, ask))
-                }
-                turns.forEach {
-                    addJsonObject {
-                        put("role", if (it.mine) "user" else "assistant")
-                        put("content", it.text)
-                    }
+                    put("role", role)
+                    put("content", content)
                 }
             }
-        }.toString()
-        val text = withTimeoutOrNull(TIMEOUT_MS.toLong()) { runInterruptible(Dispatchers.IO) { post(keeper, chat, body) } }
-            ?: throw Refused("No answer within ${TIMEOUT_MS / 1000} seconds. Check the address.")
-        return gatekeeper.parseReply(contentOf(text))
-    }
+        }
+    }.toString()
 
     /** Why there is no answer, in words for the user. */
     fun failure(e: Exception): String = when (e) {
@@ -87,6 +97,6 @@ object AiClient {
         val root = Json.parseToJsonElement(body) as? JsonObject
         val first = (root?.get("choices") as? JsonArray)?.firstOrNull() as? JsonObject
         val content = (first?.get("message") as? JsonObject)?.get("content") as? JsonPrimitive
-        return requireNotNull(content?.contentOrNull) { Keeper.UNREADABLE }
+        return content?.contentOrNull.orEmpty()
     }
 }

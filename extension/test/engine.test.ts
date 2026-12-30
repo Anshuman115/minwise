@@ -6,7 +6,7 @@ import {
 } from '../src/engine';
 import { pauses } from '../src/actions';
 import { fromBackup, toBackup } from '../src/backup';
-import { parseReply, refusal, snoozeMinutes } from '../src/keeper';
+import { answerOnline, parseReply, refusal, sent, snoozeMinutes, type Turn } from '../src/keeper';
 import { everythingUnder, onlyPath } from '../src/picked';
 import { defaults, type LogEntry } from '../src/store';
 
@@ -47,9 +47,39 @@ describe('shared vectors', () => {
     if (v.reply) expect(read()).toMatchObject(v.reply);
     else expect(read).toThrow();
   });
+  for (const v of vectors.turns) test(`goes back to the model: ${v.name}`, () => expect(sent(v.turn as Turn)).toBe(v.sent));
   for (const v of vectors.noes) test(`one more no: ${v.name}`, () => {
     const log = v.log.map(e => ({ kind: e.kind as LogEntry['kind'], target: e.target, minutes: e.minutes, at: -e.agoMin * MIN }));
     expect(pauses(log, 'x', 0)).toBe(v.pauses);
+  });
+});
+
+describe('an answer that cannot be read', () => {
+  const good = '{"say":"Fine.","action":"pass","minutes":5}';
+  const talk = async (answers: string[]) => {
+    const asked: { role: string; content: string }[][] = [];
+    const server = Bun.serve({
+      port: 0,
+      fetch: async request => {
+        const { messages } = await request.json();
+        asked.push(messages);
+        return Response.json({ choices: [{ message: { content: answers[asked.length - 1] } }] });
+      },
+    });
+    const keeper = { ...defaults().keeper, aiOn: true, ai: { url: `http://localhost:${server.port}/v1`, model: 'm' } };
+    const reply = await answerOnline(keeper, '', 'chat', [{ from: 'you', text: 'Send Meera the address' }], { app: 'X', because: 'x', passesToday: 0, at: new Date(0) })
+      .catch((error: Error) => error).finally(() => server.stop(true));
+    return { reply, asked };
+  };
+  test('is asked for once more', async () => {
+    const { reply, asked } = await talk(['Sure, five minutes.', good]);
+    expect(reply).toMatchObject({ action: 'pass', minutes: 5 });
+    expect(asked[1]!.slice(-2).map(m => m.role)).toEqual(['assistant', 'user']);
+  });
+  test('opens nothing the second time', async () => {
+    const { reply, asked } = await talk(['Sure.', 'Go ahead.', good]);
+    expect(reply).toBeInstanceOf(Error);
+    expect(asked).toHaveLength(2);
   });
 });
 

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.5.0
 
 Without an AI, the hold now decides the minutes. Every button answers at once, and nothing fails without telling you.
 

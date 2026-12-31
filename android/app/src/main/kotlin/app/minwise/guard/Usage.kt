@@ -13,6 +13,7 @@ import app.minwise.data.addSpan
 import app.minwise.data.dayOf
 import app.minwise.data.startMs
 import app.minwise.data.targets
+import app.minwise.engine.MIN
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
@@ -67,6 +68,8 @@ fun tally(
 }
 
 object Usage {
+    private const val BEFORE_MS = 180 * MIN
+
     fun hasAccess(context: Context): Boolean {
         val ops = context.getSystemService(AppOpsManager::class.java)
         val mode = if (Build.VERSION.SDK_INT >= 29) {
@@ -84,7 +87,8 @@ object Usage {
         val now = System.currentTimeMillis()
         val first = dayOf(now).minusDays(days - 1L)
         val zone = ZoneId.systemDefault()
-        val events = context.getSystemService(UsageStatsManager::class.java).queryEvents(first.startMs(zone), now)
+        // Some hours earlier, or an app that was open at midnight would have no start.
+        val events = context.getSystemService(UsageStatsManager::class.java).queryEvents(first.startMs(zone) - BEFORE_MS, now)
             ?: return@withContext
         val targets = Store.now.targets
         val event = UsageEvents.Event()

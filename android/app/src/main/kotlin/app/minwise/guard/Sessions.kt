@@ -67,8 +67,8 @@ object Sessions {
         // An alarm can fire a moment early. Looking half a second ahead lands on the right side of the change.
         val phase = session.phaseAt(now + 500)
         val (title, text) = when (phase.stage) {
-            Stage.DONE -> "Session done" to "${span(session.rounds * session.focusMin)} of focus. Your apps are open again."
-            Stage.BREAK -> "Break" to "${span(session.breakMin)}. Your apps are open until it ends."
+            Stage.DONE -> "Session done" to "${span(session.rounds * session.focusMin)} of focus."
+            Stage.BREAK -> "Break" to "${span(session.breakMin)}."
             Stage.FOCUS -> "Focus" to "Round ${phase.round} of ${session.rounds}. ${span(session.focusMin)}."
         }
         if (mayNotify(context)) {

@@ -13,7 +13,7 @@ import limits from '../shared/limits.json';
 const APP = 'Instagram';
 const [pink, , amber, blue, green] = pairs;
 
-/** A task without a detail gets a question, as the Gatekeeper is told to do. */
+/** A task without a detail gets a question the first time, as the Gatekeeper is told to do. */
 const asks: Record<string, string> = {
   'Reply to a message': 'Who is it for, and how long?',
   'Look something up': 'What exactly, and how long?',
@@ -45,7 +45,8 @@ function Card({ ai, level: chosen }: { ai: boolean; level: number }) {
       return go({ view: 'yes', minutes: give, line: fill(level.yes, { n: give }) });
     }
     const { turns, noes } = stage.view === 'chat' ? stage : { turns: [{ from: 'keeper', text: greeting(level, APP) } satisfies Said], noes: 0 };
-    go({ view: 'chat', turns: [...turns, { from: 'you', text: said }, { from: 'keeper', text: asks[said] ?? level.no }], noes: asks[said] ? noes : noes + 1 });
+    const ask = turns.some(t => t.text === said) ? undefined : asks[said];
+    go({ view: 'chat', turns: [...turns, { from: 'you', text: said }, { from: 'keeper', text: ask ?? level.no }], noes: ask ? noes : noes + 1 });
   };
   const open = () => go({ view: 'open', minutes });
   const again = () => { setMinutes(limits.firstPass); go(start); };

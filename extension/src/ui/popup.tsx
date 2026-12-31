@@ -8,12 +8,15 @@ import { data, Fav, Icon, Mark, minutesOf, mount, now, opening, sitePair, sitesO
 
 const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
 const url = tab?.url?.startsWith('http') ? new URL(tab.url) : null;
+/** An imported site can be on the list before Chrome lets Minwise run on it. */
+const allowed = url !== null && await chrome.permissions.contains({ origins: [`${url.protocol}//${url.hostname}/*`] });
 const page = (hash: string) => () => void chrome.tabs.create({ url: `app.html#${hash}` }).then(() => close());
 
 function Here({ url, tabId }: { url: URL; tabId: number }) {
   const { sites, rules } = data.value;
   const known = siteForHost(sites, url.hostname);
-  if (!known || !sites.on.includes(known.id)) {
+  const added = known && sites.on.includes(known.id);
+  if (!added || !allowed) {
     const next = siteAt(sites, url.hostname);
     if (!next) return null;
     const add = async () => {
@@ -25,7 +28,7 @@ function Here({ url, tabId }: { url: URL; tabId: number }) {
       <section class="box">
         <h2>{next.title}</h2>
         <p class="muted small">Minwise does not run on this site.</p>
-        <button class="btn main" onClick={add}>Add this site</button>
+        <button class="btn main" onClick={add}>{added ? 'Give access' : 'Add this site'}</button>
       </section>
     );
   }

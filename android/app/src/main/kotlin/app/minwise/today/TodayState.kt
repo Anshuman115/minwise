@@ -9,6 +9,7 @@ import app.minwise.data.opensAtFor
 import app.minwise.data.targets
 import app.minwise.data.usage
 import app.minwise.data.verdictFor
+import app.minwise.engine.Clock
 import app.minwise.engine.Close
 import app.minwise.engine.DAY_MIN
 import app.minwise.engine.MIN
@@ -30,7 +31,7 @@ data class AppNow(
     val passUntil: Long?,
     /** The hours today in which a rule without a limit closes it. */
     val closedHours: List<Stretch>,
-    /** The daily limit with the fewest minutes left. */
+    /** Of the daily limits that count at this hour, the one with the fewest minutes left. */
     val limit: Limit?,
     /** Its place among the chosen apps, which gives it its colour. */
     val place: Int,
@@ -62,7 +63,7 @@ fun AppData.today(now: Long): TodayState {
     val date = dayOf(now)
     val clock = clockAt(now)
     val used = usage(date)
-    val apps = appsNow(now, used, clock.day)
+    val apps = appsNow(now, used, clock)
     return TodayState(
         date = date,
         minuteOfDay = clock.minute,
@@ -80,7 +81,7 @@ fun AppData.today(now: Long): TodayState {
     )
 }
 
-private fun AppData.appsNow(now: Long, used: Map<String, Int>, day: Int): List<AppNow> =
+private fun AppData.appsNow(now: Long, used: Map<String, Int>, clock: Clock): List<AppNow> =
     (targets + live.session?.targets.orEmpty()).mapIndexed { place, id ->
         val verdict = verdictFor(id, now)
         val closed = verdict.close != Close.NONE
@@ -90,8 +91,8 @@ private fun AppData.appsNow(now: Long, used: Map<String, Int>, day: Int): List<A
             id, (used[id] ?: 0) / 60, verdict.close, verdict.why == Why.SESSION,
             opens = if (closed) opensAtFor(id, now) else null,
             passUntil = live.passes[id].takeIf { verdict.why == Why.PASS },
-            closedHours = stretches { m -> timed.any { it.scheduled(day, m) } },
-            limit = mine.mapNotNull { rule -> rule.limitMin?.let { Limit(it, rule.usedSeconds(used) / 60) } }.minByOrNull { it.minutes - it.used },
+            closedHours = stretches { m -> timed.any { it.scheduled(clock.day, m) } },
+            limit = mine.filter { it.scheduled(clock.day, clock.minute) }.mapNotNull { rule -> rule.limitMin?.let { Limit(it, rule.usedSeconds(used) / 60) } }.minByOrNull { it.minutes - it.used },
             place = place,
         )
     }.sortedByDescending { it.minutes }

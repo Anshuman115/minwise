@@ -53,7 +53,7 @@ async function wake(before: string) {
     const { phase, round } = phaseAt(session, Date.now());
     if (phase !== before) {
       const [title, message] = {
-        break: ['Break', `${span(session.breakMin)}. Your sites are open.`],
+        break: ['Break', `${span(session.breakMin)}.`],
         focus: ['Focus', `Round ${round} of ${session.rounds}. ${span(session.focusMin)}.`],
         done: ['Session finished', `${span(session.focusMin * session.rounds)} of focus.`],
       }[phase] as [string, string];

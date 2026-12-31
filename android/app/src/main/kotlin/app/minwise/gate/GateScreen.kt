@@ -119,7 +119,7 @@ fun GateScreen(model: GateModel, blurred: Boolean, onOpen: () -> Unit, onNotNow:
         val session = data.live.session
         when {
             verdict.close == Close.NONE -> Card { Open(name, data.live.passes[target]?.takeIf { it > now }, onOpen) }
-            verdict.why == Why.SESSION && session != null -> Card { InFocus(session, name, onFocus, onNotNow) }
+            verdict.why == Why.SESSION && session != null -> Card { InFocus(session, onFocus, onNotNow) }
             !data.keeper.usesAi -> Hold(target, onNotNow) { minutes ->
                 model.passFor(minutes)
                 onOpen()
@@ -306,13 +306,13 @@ fun Bubble(turn: Turn, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun InFocus(session: Session, name: String, onFocus: () -> Unit, onNotNow: () -> Unit) {
+private fun InFocus(session: Session, onFocus: () -> Unit, onNotNow: () -> Unit) {
     val now by rememberNow(1000)
     val phase = session.phaseAt(now)
     Asked("Focus is on", top = 4.dp)
     Num(countdown(phase.leftMs), 72f, Modifier.padding(top = 14.dp).fillMaxWidth().semantics { contentDescription = "${spanLeft(phase.leftMs)} left" })
     Text(
-        "$name opens at ${time(clockAt(now + phase.leftMs).minute)}", Modifier.padding(top = 4.dp, bottom = 24.dp),
+        "until ${time(clockAt(now + phase.leftMs).minute)}", Modifier.padding(top = 4.dp, bottom = 24.dp),
         style = Type.body, color = Mw.colors.text, textAlign = TextAlign.Center,
     )
     MainButton("Back to focus", onFocus, Modifier.fillMaxWidth())

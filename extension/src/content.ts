@@ -4,7 +4,7 @@ import { gatePage, tellWorker, TURNED_BACK, type ToPage } from './messages';
 import { loadPageFont, PAGE_FONT } from './page-font';
 import { regionOn, regionsOf, siteForHost, type Region } from './sites';
 import { follow, usageNow, type Data } from './store';
-import { card, cssVars } from './tokens';
+import { blur, card, font, radius, shared, space, width } from './tokens';
 import { moment, reason } from './words';
 
 type State = Pick<Data, 'rules' | 'sites' | 'live' | 'today' | 'prefs'>;
@@ -13,6 +13,7 @@ const FLUSH_MS = 15_000;
 const root = document.documentElement;
 let state: State;
 let timer = 0;
+let beat = 0;
 let href = '';
 /** The path a `first` region was entered on. */
 let entry: { region: string; path: string } | null = null;
@@ -47,6 +48,7 @@ function count() {
 }
 
 function flush() {
+  if (replaced()) return;
   count();
   const id = site()?.id;
   if (!id) unsent = 0;
@@ -69,11 +71,11 @@ function closedRegions(v: Verdict): Region[] {
 }
 
 function openGate() {
-  if (gate) return;
+  if (gate || replaced()) return;
   gate = document.createElement('iframe');
   gate.src = chrome.runtime.getURL(gatePage(site()?.id ?? ''));
   // Chrome paints an opaque sheet behind a frame whose scheme differs from its page's, so the element takes the gate's own.
-  gate.style.cssText = `all:initial;position:fixed;inset:0;width:100vw;height:100vh;border:0;z-index:2147483647;color-scheme:dark;background:${card.dim};backdrop-filter:blur(24px)`;
+  gate.style.cssText = `all:initial;position:fixed;inset:0;width:100vw;height:100vh;border:0;z-index:2147483647;color-scheme:dark;background:${card.dim};backdrop-filter:blur(${blur})`;
   gate.allow = '';
   root.append(lock, gate);
   gate.addEventListener('load', () => gate?.focus());
@@ -101,13 +103,13 @@ function cover(on: boolean) {
 
 const NOTE_CSS = `
 :host{all:initial;display:block;width:100%;contain:content}
-section{color-scheme:dark;${cssVars()};box-sizing:border-box;max-width:min(420px,100% - 24px);margin:24px auto;padding:28px 22px 22px;border-radius:30px;text-align:center;background:radial-gradient(100% 58% at 50% 0,${card.glow},#0000),${card.base};font:400 16px/24px ${PAGE_FONT};color:var(--text)}
-h2{margin:0;font:500 28px/33px ${PAGE_FONT};letter-spacing:-.015em;text-wrap:balance}
-p{margin:10px 0 0;color:${card.muted};text-wrap:pretty}p:empty{display:none}.line{margin-top:16px;color:var(--text)}
-button{all:unset;display:block;box-sizing:border-box;width:100%;cursor:pointer;margin-top:22px;height:56px;border-radius:28px;background:var(--fill);color:var(--on-fill);font:600 17px/56px ${PAGE_FONT};text-align:center}
+section{color-scheme:dark;--font:${PAGE_FONT};box-sizing:border-box;max-width:min(${width.card}px,100% - ${space.xl}px);margin:${space.xl}px auto;padding:${space.xl}px;border-radius:${radius.card}px;text-align:center;background:radial-gradient(100% 58% at 50% 0,${card.glow},transparent),${card.base};font:${font('body')};color:${shared.text}}
+h2{margin:0;font:${font('question')};letter-spacing:-.015em;text-wrap:balance}
+p{margin:${space.sm}px 0 0;color:${card.muted};text-wrap:pretty}p:empty{display:none}.line{margin-top:${space.lg}px;color:${shared.text}}
+button{all:unset;display:block;box-sizing:border-box;width:100%;cursor:pointer;margin-top:${space.xl}px;padding:${space.lg}px;border-radius:${radius.pill}px;background:${shared.fill};color:${shared['on-fill']};font:${font('button')};text-align:center}
 button:hover{opacity:.92}
-button:focus-visible{outline:2px solid var(--text);outline-offset:3px}
-::selection{background:var(--fill);color:var(--on-fill)}`;
+button:focus-visible{outline:${space.xxs}px solid ${shared.text};outline-offset:${space.xxs}px}
+::selection{background:${shared.fill};color:${shared['on-fill']}}`;
 
 function buildNote(region: Region): NonNullable<typeof note> {
   const host = document.createElement('minwise-note');
@@ -143,18 +145,30 @@ function place() {
   if (note.text.textContent !== caption) note.text.textContent = caption;
 }
 
-function apply() {
-  const here = site();
+/** Takes everything of Minwise off the page. */
+function clear() {
   clearTimeout(timer);
-  if (!here) {
-    regions = [];
-    style.remove();
-    cover(false);
-    closeGate();
-    place();
-    observer.disconnect();
-    return;
-  }
+  regions = [];
+  style.remove();
+  cover(false);
+  closeGate();
+  place();
+  observer.disconnect();
+}
+
+/** After an update or a reload Chrome leaves this script running, cut off from the extension, and starts the new one beside it. */
+function replaced(): boolean {
+  if (chrome.runtime?.id) return false;
+  clearInterval(beat);
+  clear();
+  return true;
+}
+
+function apply() {
+  if (replaced()) return;
+  const here = site();
+  if (!here) return clear();
+  clearTimeout(timer);
   href = location.href;
   count();
   const at = clockAt();
@@ -194,6 +208,7 @@ const observer = new MutationObserver(() => {
   queued = true;
   setTimeout(() => {
     queued = false;
+    if (replaced()) return;
     if (location.href !== href) return apply();
     if (gate && !gate.isConnected) root.append(lock, gate);
     place();
@@ -221,7 +236,7 @@ async function start() {
     if (!since) count();
   }, { passive: true });
   addEventListener('pagehide', flush);
-  setInterval(flush, FLUSH_MS);
+  beat = window.setInterval(flush, FLUSH_MS);
   addEventListener('message', e => {
     if (!gate || e.source !== gate.contentWindow) return;
     if (e.data === TURNED_BACK) covered ? tellWorker({ type: 'leave' }) : closeGate();

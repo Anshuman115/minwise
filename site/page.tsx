@@ -55,14 +55,14 @@ function Card({ ai, level: chosen }: { ai: boolean; level: number }) {
   const replies = new Set([...quick, fuller.you]);
 
   return (
-    <div ref={card} class={`card view-${stage.view}`} role="group" aria-label="Try the gate">
+    <div ref={card} class="card asking" role="group" aria-label="Try the gate">
       {stage.view === 'ask' && <>
         <h3>What do you need on {APP}?</h3>
-        {quick.map(q => <button key={q} class="pick" onClick={() => say(q)}>{q}</button>)}
+        <div class="options">{quick.map(q => <button key={q} class="pick" onClick={() => say(q)}>{q}</button>)}</div>
         {no('Not now')}
       </>}
       {stage.view === 'chat' && <>
-        <p class="chat-name"><strong>{APP}</strong><span>Closed until {timeText(18 * 60)}</span></p>
+        <p class="chat-head"><strong>{APP}</strong><span>Closed until {timeText(18 * 60)}</span></p>
         <div class="talk" role="log" aria-label="Chat">
           {stage.turns.slice(-4).map((t, i) => <p key={i} class={`bubble ${t.from}`}>{t.text}</p>)}
         </div>
@@ -74,7 +74,7 @@ function Card({ ai, level: chosen }: { ai: boolean; level: number }) {
       {stage.view === 'yes' && <>
         <h3>{stage.line}</h3>
         {dial(stage.minutes)}
-        <button class="btn main go" onClick={open}>Open for {minutes} min</button>
+        <button class="btn main" onClick={open}>Open for {minutes} min</button>
         {no('Not now')}
       </>}
       {stage.view === 'hold' && <>
@@ -85,7 +85,7 @@ function Card({ ai, level: chosen }: { ai: boolean; level: number }) {
       </>}
       {stage.view === 'open' && <>
         <div role="status"><h3>{APP} would now be open for {span(stage.minutes)}.</h3></div>
-        <button class="btn main go" onClick={again}>Start over</button>
+        <button class="btn main" onClick={again}>Start over</button>
       </>}
     </div>
   );

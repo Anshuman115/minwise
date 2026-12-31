@@ -1,7 +1,7 @@
 /** Builds the public page into site/dist. The instruments, colours and Gatekeeper lines come straight from the extension. */
 import { cp, mkdir, rm } from 'node:fs/promises';
 import pkg from '../extension/package.json';
-import { colourSheet, places } from '../extension/src/tokens';
+import { designSheet, places, siteSheet } from '../extension/src/tokens';
 
 const here = import.meta.dir;
 const out = `${here}/dist`;
@@ -18,7 +18,7 @@ const result = await Bun.build({
 });
 if (!result.success) throw new AggregateError(result.logs, 'Build failed');
 
-const css = `${colourSheet()}\n${await text('../extension/src/ui/style.css')}\n${await text('page.css')}`;
+const css = `${designSheet()}\n${siteSheet()}\n${await text('../extension/src/ui/style.css')}\n${await text('page.css')}`;
 await Bun.write(`${out}/style.css`, css);
 const filled = { version: pkg.version, chrome: pkg.engines.chrome, ground: places.today.ground };
 const html = Object.entries(filled).reduce((page, [name, value]) => page.replaceAll(`{{${name}}}`, value), await text('index.html'));

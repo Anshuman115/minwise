@@ -29,7 +29,7 @@ function Hours({ value, when, set }: { value: Window[]; when: Rule['when']; set:
           {w.end < w.start && <span class="muted small">Runs into the next day.</span>}
         </div>
       ))}
-      <button type="button" class="btn start" onClick={() => set([...value, WORK_HOURS])}><Icon name="add" size={18} />Add hours</button>
+      <button type="button" class="btn start" onClick={() => set([...value, WORK_HOURS])}><Icon name="add" />Add hours</button>
     </>
   );
 }
@@ -61,7 +61,7 @@ function Editor({ start, isNew }: { start: Rule; isNew: boolean }) {
   return (
     <form class="page editor" onSubmit={save}>
       <Head title={isNew ? 'New rule' : start.name}>
-        {!isNew && <button type="button" class="btn plain danger" onClick={remove}><Icon name="bin" size={18} />Delete</button>}
+        {!isNew && <button type="button" class="btn plain danger" onClick={remove}><Icon name="bin" />Delete</button>}
       </Head>
       <div class="tiles forms">
         <section class="box wide"><h2>Sites</h2><SitePick from={sitesOn()} value={rule.targets} set={targets => edit({ targets })} />

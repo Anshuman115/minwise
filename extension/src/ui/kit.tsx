@@ -6,7 +6,7 @@ import {
 import { clockAt, opensAt, verdict } from '../engine';
 import { siteById, sitesOn as onIn, type Site } from '../sites';
 import { defaults, follow, usageNow, type Data, type Usage } from '../store';
-import { inPair, pairs } from '../tokens';
+import { icon, inPair, logo, pairs } from '../tokens';
 import { moment, span } from '../words';
 
 const icons = {
@@ -14,9 +14,9 @@ const icons = {
   keeper: MessageSquare, add: Plus, settings: Settings, bin: Trash2, close: X,
 } satisfies Record<string, IconNode>;
 
-export function Icon({ name, size = 20 }: { name: keyof typeof icons; size?: number }) {
+export function Icon({ name, size = 'md' }: { name: keyof typeof icons; size?: keyof typeof icon }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <svg width={icon[size]} height={icon[size]} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       {icons[name].map(([tag, attrs]) => h(tag, attrs))}
     </svg>
   );
@@ -53,9 +53,9 @@ export const sitePair = (id: string) => pair(Math.max(0, sitesOn().findIndex(s =
 
 export const Spinner = () => <span class="spinner" aria-hidden="true" />;
 
-export function Fav({ of, size = 26 }: { of: Site; size?: number }) {
+export function Fav({ of, size = 'md' }: { of: Site; size?: keyof typeof logo }) {
   return (
-    <span class="logo" style={{ width: `${size}px`, height: `${size}px` }}>
+    <span class={`logo ${size}`}>
       <img alt="" src={`${chrome.runtime.getURL('_favicon/')}?pageUrl=${encodeURIComponent(`https://${of.hosts[0]}`)}&size=64`} />
     </span>
   );
@@ -81,7 +81,7 @@ export function SitePick({ from, value, set }: { from: Site[]; value: string[]; 
       {from.map(s => (
         <label key={s.id}>
           <input type="checkbox" checked={value.includes(s.id)} onChange={e => set(e.currentTarget.checked ? [...value, s.id] : value.filter(v => v !== s.id))} />
-          <Fav of={s} size={24} /><span class="site-title">{s.title}</span><span class="tick"><Icon name="check" size={16} /></span>
+          <Fav of={s} size="sm" /><span class="site-title">{s.title}</span><span class="tick"><Icon name="check" size="sm" /></span>
         </label>
       ))}
     </div>
@@ -133,6 +133,6 @@ export function Head({ title, children }: { title: string; children?: ComponentC
   return <header class="top"><h1>{title}</h1>{children}</header>;
 }
 
-export function Mark({ size = 28 }: { size?: number }) {
+export function Mark({ size = logo.md }: { size?: number }) {
   return <img src="icon.svg" width={size} height={size} alt="" />;
 }

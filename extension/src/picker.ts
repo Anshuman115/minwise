@@ -3,7 +3,7 @@ import { loadPageFont, PAGE_FONT } from './page-font';
 import { everythingUnder, isSafeSelector, onlyPath } from './picked';
 import { siteForHost, withPicked, type Region } from './sites';
 import { change, load, newId } from './store';
-import { card, cssVars } from './tokens';
+import { card, cssVars, font, icon, radius, shadow, space, tap, width } from './tokens';
 
 const STABLE = ['data-testid', 'data-test-id', 'data-test', 'role', 'aria-label', 'name'];
 /** Ids and classes from build tools change on every release of a site. */
@@ -42,32 +42,33 @@ function selectorFor(el: Element): string {
 function pick() {
   const host = document.createElement('minwise-picker');
   host.style.cssText = 'all:initial;position:fixed;inset:0;z-index:2147483647;pointer-events:none';
-  const shadow = host.attachShadow({ mode: 'closed' });
-  shadow.innerHTML = `<style>
+  const root = host.attachShadow({ mode: 'closed' });
+  root.innerHTML = `<style>
     *{box-sizing:border-box}
-    #box{position:fixed;display:none;border-radius:6px;outline:2px solid ${card.accent};box-shadow:0 0 0 100vmax ${card.dim}}
-    form{${cssVars()};color-scheme:dark;font:400 16px/24px ${PAGE_FONT};pointer-events:auto;position:fixed;left:50%;bottom:16px;translate:-50% 0;width:min(600px,calc(100vw - 24px));padding:20px;border-radius:30px;background:radial-gradient(100% 90% at 50% 0,${card.glow},#0000),${card.base};color:var(--text);display:grid;gap:14px;box-shadow:0 24px 60px #0008}
-    header,.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-    header svg{flex:none}p{margin:0;font-size:17px;font-weight:500}
-    label{display:grid;gap:6px;flex:1 1 180px;color:${card.quiet}}
-    input,select,button{font:inherit;color:inherit;min-height:44px}
-    input,select{width:100%;padding:0 14px;border-radius:15px;background:var(--well);color:var(--text);border:1px solid var(--edge)}option{background:${card.base}}
-    button{cursor:pointer;padding:2px 18px;border-radius:24px;background:var(--glass);font-weight:600;border:0}
+    #box{position:fixed;display:none;border-radius:${radius.inner}px;outline:${space.xxs}px solid ${card.accent};box-shadow:0 0 0 100vmax ${card.dim}}
+    form{${cssVars()};--font:${PAGE_FONT};color-scheme:dark;font:${font('body')};pointer-events:auto;position:fixed;left:50%;bottom:${space.lg}px;translate:-50% 0;width:min(${width.picker}px,calc(100vw - ${space.xl}px));padding:${space.xl}px;border-radius:${radius.card}px;background:radial-gradient(100% 90% at 50% 0,${card.glow},transparent),${card.base};color:var(--text);display:grid;gap:${space.lg}px;box-shadow:${shadow.card}}
+    header,.row{display:flex;gap:${space.sm}px;flex-wrap:wrap;align-items:center}
+    header svg{flex:none}p{margin:0;font:${font('title')}}
+    label{display:grid;gap:${space.sm}px;flex:1 1 ${width.pick}px;color:${card.quiet};font:${font('label')}}
+    input,select,button{font:${font('body')};color:inherit;min-height:${tap}px}
+    input,select{width:100%;padding:0 ${space.lg}px;border-radius:${radius.control}px;background:var(--well);color:var(--text);border:thin solid var(--edge)}option{background:${card.base}}
+    button{cursor:pointer;padding:${space.sm}px ${space.lg}px;border-radius:${radius.pill}px;background:var(--glass);font:${font('button')};border:0}
     button:hover:enabled{background:var(--press)}button[type=submit]{background:var(--fill);color:var(--on-fill)}button[type=submit]:hover:enabled{background:var(--fill);opacity:.92}
-    :is(button,input,select):focus-visible{outline:2px solid var(--text);outline-offset:2px}
-    button:disabled{opacity:.4;cursor:default}[hidden]{display:none!important}
+    :is(button,input,select):focus-visible{outline:${space.xxs}px solid var(--text);outline-offset:${space.xxs}px}
+    button:disabled{opacity:.45;cursor:default}[hidden]{display:none!important}
     ::selection{background:var(--fill);color:var(--on-fill)}
+    #cancel{margin-left:auto}
     @media(max-width:500px){button[type=submit]{flex:1}}
   </style><div id="box" aria-hidden="true"></div>
   <form>
-    <header><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true"><path d="M2 7V2h5m6 0h5v5m0 6v5h-5m-6 0H2v-5m8-6v6m-3-3h6"/></svg><p role="status" id="say">Point at the feed and click it.</p></header>
+    <header><svg width="${icon.md}" height="${icon.md}" viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true"><path d="M2 7V2h5m6 0h5v5m0 6v5h-5m-6 0H2v-5m8-6v6m-3-3h6"/></svg><p role="status" id="say">Point at the feed and click it.</p></header>
     <div id="edit" hidden class="row"><label>Name<input id="title" maxlength="40" value="Feed"></label>
     <label>Close it on<select id="where"></select></label></div>
     <div class="row"><button type="button" id="wider" disabled>Wider</button><button type="button" id="narrower" disabled>Narrower</button>
-    <span style="flex:1"></span><button type="button" id="cancel">Cancel</button><button type="submit" id="save" disabled>Close this part</button></div>
+    <button type="button" id="cancel">Cancel</button><button type="submit" id="save" disabled>Close this part</button></div>
   </form>`;
   loadPageFont();
-  const $ = <T extends HTMLElement>(id: string) => shadow.getElementById(id) as T;
+  const $ = <T extends HTMLElement>(id: string) => root.getElementById(id) as T;
   const box = $('box');
   let target: Element | null = null;
   let chosen = false;
@@ -123,7 +124,7 @@ function pick() {
     draw();
   });
   $('cancel').addEventListener('click', stop);
-  shadow.querySelector('form')!.addEventListener('submit', async e => {
+  root.querySelector('form')!.addEventListener('submit', async e => {
     e.preventDefault();
     if (!target) return;
     const css = selectorFor(target);

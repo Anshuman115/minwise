@@ -91,18 +91,18 @@ function Gate() {
 
   return (
     <div class="stage">
-      <div class={`card view-${view}`} role="dialog" aria-modal="true" aria-label={view === 'chat' ? title : undefined} aria-labelledby={view === 'chat' ? undefined : 'question'}>
+      <div class="card asking" role="dialog" aria-modal="true" aria-label={view === 'chat' ? title : undefined} aria-labelledby={view === 'chat' ? undefined : 'question'}>
         {view === 'focus' && (
           <>
-            <Fav of={here} size={44} />
+            <Fav of={here} size="lg" />
             <h1 id="question">Focus is on</h1>
             <p class="count" role="timer">{countdown(phaseAt(session!, now.value).leftMs)}</p>
-            <button class="btn main go" onClick={leave}>Back to focus</button>
+            <button class="btn main" onClick={leave}>Back to focus</button>
           </>
         )}
         {view === 'hold' && (
           <>
-            <Fav of={here} size={44} />
+            <Fav of={here} size="lg" />
             <h1 id="question">How long do you need?</h1>
             {dial(limits.maxPass)}
             <HoldButton seconds={holdSeconds(minutes)} label={`Hold for ${holdSeconds(minutes)} seconds`} onDone={() => void givePass(target, minutes, false)} />
@@ -111,10 +111,12 @@ function Gate() {
         )}
         {view === 'ask' && (
           <>
-            <Fav of={here} size={44} />
+            <Fav of={here} size="lg" />
             <h1 id="question">What do you need on {title}?</h1>
-            {quick.map(q => <button key={q} class="pick" onClick={() => send(q)}>{q}<Icon name="next" /></button>)}
-            {reply('Something else')}
+            <div class="options">
+              {quick.map(q => <button key={q} class="pick" onClick={() => send(q)}>{q}<Icon name="next" /></button>)}
+              {reply('Something else')}
+            </div>
             {no('Not now')}
           </>
         )}
@@ -122,14 +124,14 @@ function Gate() {
           <>
             <h1 id="question">{offer!.say}</h1>
             {dial(offer!.minutes)}
-            <button class="btn main go" onClick={open}>Open for {minutes} min</button>
+            <button class="btn main" onClick={open}>Open for {minutes} min</button>
             {no('Not now')}
           </>
         )}
         {view === 'chat' && (
           <>
             <header class="chat-head">
-              <Fav of={here} size={30} /><strong>{title}</strong>
+              <Fav of={here} /><strong>{title}</strong>
               <span>{opens === null ? 'Closed' : `Closed until ${until(opens, now.value)}`}</span>
             </header>
             <div class="talk" ref={talk} role="log" aria-label={`Chat with ${keeper.name}`}>

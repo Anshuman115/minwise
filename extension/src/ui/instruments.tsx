@@ -1,6 +1,7 @@
 /** The drawn parts. Plain SVG that takes numbers and takes its colours from the CSS variables around it. */
 import { useEffect, useRef } from 'preact/hooks';
 import { DAY_MIN as DAY, type Stretch } from '../engine';
+import { space } from '../tokens';
 import { timeText } from '../words';
 
 const TAU = Math.PI * 2;
@@ -20,9 +21,9 @@ export function MinuteArc({ used, total }: { used: number; total: number }) {
     else off += path;
   }
   return (
-    <svg class="arc" viewBox="0 0 350 100" width="350" height="100" aria-hidden="true" stroke="#fff" stroke-width="2" stroke-linecap="round" fill="none">
-      <path d={on} />
-      <path d={off} stroke-opacity=".34" />
+    <svg class="arc" viewBox="0 0 350 100" width="350" height="100" aria-hidden="true" stroke-width="2" fill="none">
+      <path class="white" d={on} />
+      <path class="unlit" d={off} />
     </svg>
   );
 }
@@ -99,17 +100,17 @@ export function Dial({ value, unit, min = 1, max = 60, scale = 60, step = 1, lab
   };
   return (
     <svg ref={ref} class="dial" viewBox="0 0 244 244" width="244" height="244" {...slider}>
-      <circle cx="122" cy="122" r="78" fill="#0d0e1a" fill-opacity=".55" />
-      <g stroke-width="2.4" stroke-linecap="round" fill="none">
-        <path d={lit} style={{ stroke: 'var(--accent)' }} />
-        <path d={offered} stroke="#fff" stroke-opacity=".75" />
-        <path d={rest} stroke="#fff" stroke-opacity=".2" />
+      <circle class="plate" cx="122" cy="122" r="78" />
+      <g stroke-width="2.4" fill="none">
+        <path class="lit" d={lit} />
+        <path class="soft" d={offered} />
+        <path class="unlit" d={rest} />
       </g>
-      <circle cx="122" cy="122" r="88" fill="none" stroke-width="6" stroke-linecap="round" pathLength={scale} stroke-dasharray={`${value} ${scale}`} transform="rotate(-90 122 122)" style={{ stroke: 'var(--arc, var(--accent))' }} />
-      <circle class="knob" cx={x} cy={y} r="9" fill="#fff" />
-      <g fill="#fff" text-anchor="middle" aria-hidden="true">
-        <text x="122" y="138" font-size="66" font-weight="300" letter-spacing="-2" style={{ fontVariantNumeric: 'tabular-nums' }}>{value}</text>
-        <text x="122" y="164" font-size="15" font-weight="400" fill-opacity=".82">{unit}</text>
+      <circle class="turned" cx="122" cy="122" r="88" fill="none" stroke-width="6" pathLength={scale} stroke-dasharray={`${value} ${scale}`} transform="rotate(-90 122 122)" />
+      <circle class="knob dot" cx={x} cy={y} r="9" />
+      <g aria-hidden="true">
+        <text class="number" x="122" y="138">{value}</text>
+        <text x="122" y="164">{unit}</text>
       </g>
       {/* Only the outer half turns, so a swipe over the number still scrolls the page. */}
       <circle class="ring" cx="122" cy="122" r="91.5" fill="none" stroke="transparent" stroke-width="61" onPointerDown={grab} />
@@ -121,10 +122,10 @@ export function Dial({ value, unit, min = 1, max = 60, scale = 60, step = 1, lab
 export function Strip({ shut, now }: { shut: Stretch[]; now: number }) {
   const x = (minute: number) => `${minute / DAY * 100}%`;
   return (
-    <svg class="strip" width="100%" height="12" aria-hidden="true" stroke-width="4" stroke-linecap="round" style={{ display: 'block', boxSizing: 'border-box', padding: '0 6px', overflow: 'visible' }}>
-      <line x1="0" x2="100%" y1="6" y2="6" stroke="#fff" stroke-opacity=".3" />
-      {shut.map(([from, to]) => <line key={from} x1={x(from)} x2={x(to)} y1="6" y2="6" style={{ stroke: 'var(--accent)' }} />)}
-      <circle cx={x(now)} cy="6" r="5.5" fill="#fff" />
+    <svg class="strip" height="12" aria-hidden="true" stroke-width="4" stroke-linecap="round">
+      <line class="unlit" x1="0" x2="100%" y1="6" y2="6" />
+      {shut.map(([from, to]) => <line key={from} class="lit" x1={x(from)} x2={x(to)} y1="6" y2="6" />)}
+      <circle class="dot" cx={x(now)} cy="6" r="6" />
     </svg>
   );
 }
@@ -134,9 +135,9 @@ export function Segments({ used, total }: { used: number; total: number }) {
   const dashes = bound(Math.round(total), 1, 30);
   const lit = Math.round(bound(used / total, 0, 1) * dashes);
   return (
-    <svg class="segments" width="100%" height="12" aria-hidden="true" style={{ display: 'block' }}>
+    <svg class="segments" height="12" aria-hidden="true">
       {Array.from({ length: dashes }, (_, i) => (
-        <rect key={i} x={`${i * 100 / dashes}%`} y="3.5" width={`${70 / dashes}%`} height="5" rx="2.5" style={{ fill: i < lit ? 'var(--accent)' : '#ffffff38' }} />
+        <rect key={i} class={i < lit ? 'dash used' : 'dash'} x={`${i * 100 / dashes}%`} y="4" width={`${70 / dashes}%`} height="4" rx="2" />
       ))}
     </svg>
   );
@@ -148,11 +149,11 @@ export function Week({ days, goal }: { days: { name: string; minutes: number }[]
   const most = Math.max(goal, ...days.map(d => d.minutes)) * 1.1;
   const y = (minutes: number) => height - 3 - minutes / most * (height - 6);
   return (
-    <svg class="bars" width="100%" height={height} role="img" aria-label={days.map(d => `${d.name} ${Math.round(d.minutes)} min`).join(', ')} style={{ display: 'block' }}>
-      <line x1="0" x2="100%" y1={y(goal)} y2={y(goal)} stroke="#fff" stroke-opacity=".5" stroke-dasharray="2 5" />
+    <svg class="bars" height={height} role="img" aria-label={days.map(d => `${d.name} ${Math.round(d.minutes)} min`).join(', ')}>
+      <line class="goal" x1="0" x2="100%" y1={y(goal)} y2={y(goal)} stroke-dasharray="2 5" />
       {days.map((d, i) => {
         const x = `${(i + .5) * 100 / days.length}%`;
-        return <line key={i} x1={x} x2={x} y1={height - 3} y2={y(d.minutes)} stroke-width="6" stroke-linecap="round" style={{ stroke: i === days.length - 1 ? '#fff' : 'var(--accent)' }} />;
+        return <line key={i} class={i === days.length - 1 ? 'white' : 'lit'} x1={x} x2={x} y1={height - 3} y2={y(d.minutes)} stroke-width="6" stroke-linecap="round" />;
       })}
     </svg>
   );
@@ -174,13 +175,13 @@ export function DayCurve({ quarters, minute, label }: { quarters: Record<string,
   const y = (i: number) => HEIGHT - 4 - level[i]! / top * (HEIGHT - 12);
   const line = level.slice(0, now + 1).map((_, i) => `${i ? 'L' : 'M'}${i} ${y(i).toFixed(1)}`).join('');
   return (
-    <svg class="curve" width="100%" height={HEIGHT + 30} role="img" aria-label={label} style={{ display: 'block', overflow: 'visible' }}>
+    <svg class="curve" height={HEIGHT + 30} role="img" aria-label={label}>
       <svg width="100%" height={HEIGHT} viewBox={`0 0 ${POINTS} ${HEIGHT}`} preserveAspectRatio="none" overflow="visible">
-        <path d={line} fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" style={{ stroke: 'var(--accent)' }} />
+        <path class="lit" d={line} fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" />
       </svg>
-      <line x1="0" x2="100%" y1={HEIGHT + 6} y2={HEIGHT + 6} stroke="#fff" stroke-opacity=".25" />
-      <circle cx={`${now / POINTS * 100}%`} cy={y(now)} r="5" fill="#fff" />
-      {[6, 12, 18].map(hour => <text key={hour} x={`${hour / 24 * 100}%`} y={HEIGHT + 25} text-anchor="middle" font-size="13" fill="#fff" fill-opacity=".75">{timeText(hour * 60)}</text>)}
+      <line class="unlit" x1="0" x2="100%" y1={HEIGHT + 6} y2={HEIGHT + 6} />
+      <circle class="dot" cx={`${now / POINTS * 100}%`} cy={y(now)} r="6" />
+      {[6, 12, 18].map(hour => <text key={hour} x={`${hour / 24 * 100}%`} y={HEIGHT + 24}>{timeText(hour * 60)}</text>)}
     </svg>
   );
 }
@@ -190,15 +191,15 @@ export function Rounds({ parts }: { parts: { minutes: number; done: number }[] }
   const all = parts.reduce((sum, p) => sum + p.minutes, 0);
   let before = 0;
   return (
-    <svg class="rounds" width="100%" height="8" aria-hidden="true" style={{ display: 'block' }}>
+    <svg class="rounds" height="8" aria-hidden="true">
       {parts.map((p, i) => {
         const x = before / all * 100, width = p.minutes / all * 100;
         before += p.minutes;
-        const gap = i < parts.length - 1 ? 5 : 0;
+        const gap = i < parts.length - 1 ? space.xs : 0;
         return (
           <g key={i}>
-            <rect x={`${x}%`} height="8" rx="4" fill="#fff" fill-opacity=".33" style={{ width: `calc(${width}% - ${gap}px)` }} />
-            {p.done > 0 && <rect x={`${x}%`} height="8" rx="4" fill="#fff" style={{ width: `calc((${width}% - ${gap}px) * ${p.done})` }} />}
+            <rect class="part" x={`${x}%`} height="8" rx="4" style={{ width: `calc(${width}% - ${gap}px)` }} />
+            {p.done > 0 && <rect class="part done" x={`${x}%`} height="8" rx="4" style={{ width: `calc((${width}% - ${gap}px) * ${p.done})` }} />}
           </g>
         );
       })}

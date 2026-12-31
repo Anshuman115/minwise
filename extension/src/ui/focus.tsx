@@ -65,7 +65,7 @@ export function FocusPage() {
                   <button class="btn plain icon" aria-label={`Delete ${p.name}`} onClick={async () => {
                     await change('presets', all => all.filter(x => x.id !== p.id));
                     say(`${p.name} deleted.`, () => void change('presets', all => [...all, p]));
-                  }}><Icon name="close" size={16} /></button>
+                  }}><Icon name="close" size="sm" /></button>
                 </span>
               ))}
             </div>

@@ -1,6 +1,6 @@
 import { cp, mkdir, rm } from 'node:fs/promises';
 import pkg from './package.json';
-import { colourSheet } from './src/tokens';
+import { designSheet } from './src/tokens';
 
 const out = `${import.meta.dir}/dist`;
 const shared = `${import.meta.dir}/../shared`;
@@ -21,12 +21,14 @@ const bundle = async (names: string[], format: 'esm' | 'iife') => {
   return result.outputs;
 };
 
-const scripts = await bundle(['content.ts', 'picker.ts'], 'iife');
+// Apart, or each would carry what only the other one uses.
+const [content] = await bundle(['content.ts'], 'iife');
+await bundle(['picker.ts'], 'iife');
 await bundle(['sw.ts'], 'esm');
 await bundle(['ui/app.tsx', 'ui/popup.tsx', 'ui/gate.tsx', 'ui/session.tsx'], 'esm');
 await cp(`${import.meta.dir}/public`, out, { recursive: true });
 await cp(`${shared}/photo`, out, { recursive: true });
-await Bun.write(`${out}/style.css`, `${colourSheet()}\n${await Bun.file(`${import.meta.dir}/src/ui/style.css`).text()}`);
+await Bun.write(`${out}/style.css`, `${designSheet()}\n${await Bun.file(`${import.meta.dir}/src/ui/style.css`).text()}`);
 for (const name of ['LICENSE', 'THIRD_PARTY.md']) await cp(`${import.meta.dir}/../${name}`, `${out}/${name}`);
 const font = 'bricolage.woff2';
 await cp(`${shared}/font/${font}`, `${out}/${font}`);
@@ -60,5 +62,4 @@ await Bun.write(`${out}/manifest.json`, JSON.stringify({
   web_accessible_resources: [{ resources: ['gate.html', font], matches: ['*://*/*'], use_dynamic_url: true }],
 }, null, 2));
 
-const content = scripts.find(s => s.path.endsWith('content.js'))!;
-console.log(`dist ready. content.js ${(content.size / 1024).toFixed(1)} KB`);
+console.log(`dist ready. content.js ${(content!.size / 1024).toFixed(1)} KB`);

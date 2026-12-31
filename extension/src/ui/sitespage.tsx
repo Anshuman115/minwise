@@ -39,7 +39,7 @@ function Detail({ of }: { of: Site }) {
   };
   return (
     <div class="page">
-      <Head title={of.title}><button class="btn plain danger" onClick={remove}><Icon name="bin" size={18} />Remove site</button></Head>
+      <Head title={of.title}><button class="btn plain danger" onClick={remove}><Icon name="bin" />Remove site</button></Head>
       <div class="tiles forms">
         <section class="box wide">
           <h2>What counts as a feed</h2>
@@ -61,7 +61,7 @@ function Detail({ of }: { of: Site }) {
           <p class="muted">To add a part, open {of.title}, click Minwise in the toolbar and choose “Pick a part to close”.</p>
         </section>
       </div>
-      <a class="btn start" href="#sites"><Icon name="back" size={18} />All sites</a>
+      <a class="btn start" href="#sites"><Icon name="back" />All sites</a>
     </div>
   );
 }
@@ -107,7 +107,7 @@ export function Sites({ arg }: { arg?: string }) {
         {!sitesOn().length && <p class="muted">Minwise runs only on the sites you add here.</p>}
         <div class="row"><input class="grow" type="text" inputMode="url" value={address} placeholder="example.com" aria-label="Site address" aria-invalid={error ? true : undefined} onInput={e => { setAddress(e.currentTarget.value); setError(''); }} /><button class="btn">Add</button></div>
         {error && <p class="stop" role="alert">{error}</p>}
-        {rest.length > 0 && <div class="chips">{rest.map(s => <button type="button" key={s.id} class="btn" onClick={() => turnOn(s)}><Fav of={s} size={20} />{s.title}</button>)}</div>}
+        {rest.length > 0 && <div class="chips">{rest.map(s => <button type="button" key={s.id} class="btn" onClick={() => turnOn(s)}><Fav of={s} size="sm" />{s.title}</button>)}</div>}
       </form>
     </div>
   );

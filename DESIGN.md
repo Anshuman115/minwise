@@ -65,42 +65,42 @@ Minwise is dark in both system themes. The photographs and glows are made for th
 
 ## Tokens
 
-| Role | Value |
-| --- | --- |
-| Text, secondary text | `#F3F5F4`, `#B4BFBF` |
-| Fill: the main button and what is selected, on fill | `#F3F5F4`, `#15201F` |
-| Glass: options, bubbles, quiet buttons | `#FFFFFF17`, hovered `#FFFFFF26` |
-| Well: fields | `#00000099` |
-| Line between rows, edge of an off switch | `#FFFFFF24`, `#FFFFFF80` |
-| Error, its ground | `#FFA594`, `#4A2426` |
+Every colour, distance, corner, size and letter is written once, in one file for each side:
 
-| Place | Ground | Tile | Bar | Accent |
-| --- | --- | --- | --- | --- |
-| Today, setup, settings, sites | `#16272B` | `#22353A` | `#3A4748` | `#8FE0DC` |
-| Rules | `#1D211B` | `#2B3029` | `#454A3F` | `#C5E58F` |
-| Focus | `#0C2A35` | `#17404E` | `#2B4C58` | `#9ED3F2` |
-| Gatekeeper | `#221B31` | `#2F2742` | `#463D59` | `#B9B0FF` |
-| Gate | `#1B1C2B`, glow `#4A4391` from the top | | | `#B9B0FF`, hold `#7164D6` |
-
-Things in a list take a mark and a glow in turn. Apps and sites start at pink, rules at green and go on with amber, blue, violet, pink, coral.
-
-| | Mark | Glow |
+| Side | File | In use |
 | --- | --- | --- |
-| Pink | `#FF9CC4` | `#7D3F63` |
-| Coral | `#FFA38C` | `#8A4B3C` |
-| Amber | `#FFC877` | `#87602C` |
-| Blue | `#9ED3F2` | `#3D6680` |
-| Green | `#C5E58F` | `#5C7A3A` |
-| Violet | `#B9B0FF` | `#574A91` |
-| Your day, This week | `#8FE0DC`, `#9CC4F5` | `#2F7F83`, `#3B5C86` |
+| Android | `android/app/src/main/kotlin/app/minwise/kit/Theme.kt` | `Space.lg`, `Mw.control`, `Type.body`, `c.glass` |
+| Extension and site | `extension/src/tokens.ts` | `var(--space-lg)`, `var(--radius-control)`, `var(--type-body)`, `var(--glass)` |
 
-**Behind the Gate.** `#0E1216` at .55 over a blur of 24. A phone that cannot blur gets the same colour at .93, so nothing behind it can be read. Sound under the Gate pauses.
+Both have the same names and values where they mean the same thing. `bun run check` in `extension` fails when a raw pixel, dp, sp or colour stands in any other file. The inside of a drawing has its own units and is free.
 
-**Shape.** Tiles 16, the Gate 30, buttons are pills 56 high, options and fields 15. The bar floats at the bottom of a phone, with a round plus beside it on Today and Rules, and stands at the side of a wide page. No slab lies behind it. What is selected is filled, never underlined. Interactive targets are at least 44 px/dp.
+**Distances.** 2, 4, 8, 12, 16, 24, 32, 48, 64, 96, 128, named xxs, xs, sm, md, lg, xl, x2 to x6. Take the step by what the things are to each other:
+
+| Between | Step |
+| --- | --- |
+| Things of one group: options, chips, a label and its field | sm |
+| Tiles, an icon and its text in a row | md |
+| The edge of a tile, a field or an option and what is in it, the groups in a tile | lg |
+| The edge of the Gate and what is in it, its question and its answers | xl |
+| Sections of a page | x2 and up |
+
+A page has one left edge: titles, headings, notes and boxes all start on it. One gap on the parent, not a margin on each child. Two things to press are never closer than sm, and a focus ring never touches what is next to it.
+
+**The Gate.** From the top: 24, logo, 16, question, 24, the answers and the text field 8 apart and equally high, 16, "Not now", 24.
+
+**Corners.** 12 inside a control, 16 for tiles, options and fields, 28 for a card that floats, round ends for buttons and bars. A thing in a corner takes the outer corner less the distance between them.
+
+**Heights.** 44 is the least for anything to press, 52 for options and fields, 56 for the main button.
+
+**Colours.** The same for text and controls everywhere, with a ground, tile, bar and accent for each place: Today, Rules, Focus, Gatekeeper, Gate. Things in a list take a mark and a glow in turn. Apps and sites start at pink, rules at green. What is selected is filled, never underlined.
+
+**Behind the Gate.** A dark veil over a blur of 24. A phone that cannot blur gets a nearly solid veil, so nothing behind it can be read. Sound under the Gate pauses.
+
+**The bar.** It floats at the bottom of a phone, with a round plus beside it on Today and Rules, and stands at the side of a wide page. No slab lies behind it.
 
 **Photographs.** Two, in `shared/photo`, each tall and wide. They are darkened for the text on them. The mountains end in the ground of Today.
 
-**Type.** Bricolage Grotesque for everything, weights 300 to 600, drawn for its size with the `opsz` axis. Its default instance is heavy, so always set both axes. Page titles 38/42 at 500, the question of the Gate 28/33 at 500, words on a tile 25/29 at 400, body 16/23, small 14/20, buttons 16 at 600. Large numbers are weight 300 with −.035 em and tabular figures: 88 on Today, 104 for a countdown.
+**Type.** Bricolage Grotesque for everything, weights 300 to 600, drawn for its size with the `opsz` axis. Its default instance is heavy, so always set both axes. Large numbers are weight 300 with −.035 em and tabular figures.
 
 **Motion.** Dragging follows the pointer. Colours and small moves take 180 ms. Nothing moves while nothing changes, except the countdown once a second. Reduced motion removes travel and keeps every state.
 

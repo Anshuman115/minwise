@@ -122,8 +122,8 @@ function Today() {
       <div class="hero peak">
         <header class="top">
           <p>{at.toLocaleDateString('en-GB', { weekday: 'long' })}</p>
-          <a class="btn plain icon narrow" href="#sites" aria-label="Sites"><Icon name="sites" size={22} /></a>
-          <a class="btn plain icon narrow" href="#settings" aria-label="Settings"><Icon name="settings" size={22} /></a>
+          <a class="btn plain icon narrow" href="#sites" aria-label="Sites"><Icon name="sites" size="lg" /></a>
+          <a class="btn plain icon narrow" href="#settings" aria-label="Settings"><Icon name="settings" size="lg" /></a>
         </header>
         <MinuteArc used={total} total={goal} />
         <p class="minutes">{used}</p>
@@ -172,7 +172,7 @@ function Welcome() {
   return (
     <main class="welcome">
       <div class="hero peak">
-        <p class="brand"><Mark size={32} />Minwise</p>
+        <p class="brand"><Mark />Minwise</p>
         <h1>Which feeds do you want closed?</h1>
         <p>Search, messages and direct links keep working.</p>
       </div>
@@ -234,7 +234,7 @@ function App() {
         ))}
       </nav>
       <main ref={main} tabIndex={-1}><Page key={hash.value} arg={arg} /></main>
-      {plus && <a class="plus" href="#rules/new" aria-label="New rule"><Icon name="add" size={26} /></a>}
+      {plus && <a class="plus" href="#rules/new" aria-label="New rule"><Icon name="add" size="lg" /></a>}
       <Toasts />
     </>
   );

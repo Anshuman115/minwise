@@ -18,7 +18,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Check that the versions agree
+      - name: Check that the versions agree and have notes
         id: version
         run: |
           app=$(sed -n 's/^ *versionName = "\(.*\)"/\1/p' android/app/build.gradle.kts)
@@ -31,6 +31,7 @@ jobs:
             echo "::error::The app says $app, the tag says $GITHUB_REF_NAME"
             exit 1
           fi
+          sh .github/release-notes.sh "$app" > "$RUNNER_TEMP/notes.md"
           echo "app=$app" >> "$GITHUB_OUTPUT"
 
       - name: Set up Bun
@@ -101,4 +102,4 @@ jobs:
         if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "Minwise ${GITHUB_REF_NAME#v}" --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "Minwise ${GITHUB_REF_NAME#v}" --notes-file "$RUNNER_TEMP/notes.md"

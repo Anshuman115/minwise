@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.4.4
+
+Setup now lets you close a whole app or site, not only its feeds.
+
+**Changed**
+
+- Setup asks what closes: only the feeds, or the whole app or site. Before, you could only choose this later in Rules.
+- "Let an AI decide" is now at the top of the Gatekeeper page. Once it is set up, its form is one line with a "Change" button.
+- Strictness is a slider with five names under it, from Easy to Strict. You can also press a name.
+- The sample chat is now below the strictness slider, so the slider stays in place while you drag it.
+
+**Fixed**
+
+- On the hours slider, the start sat above the line and the end below it. Both are now on the line.
+- On Android, a drag that starts on a slider near the edge of the screen no longer goes back.
+
 ## 1.4.3
 
 The Gatekeeper card now fits on a normal phone. These changes are all in the Android app.

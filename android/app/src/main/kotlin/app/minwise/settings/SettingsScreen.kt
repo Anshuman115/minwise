@@ -24,7 +24,11 @@ import app.minwise.data.AppData
 import app.minwise.data.Store
 import app.minwise.data.dayOf
 import app.minwise.data.span
+import app.minwise.engine.Keeper
+import app.minwise.engine.KeeperConfig
 import app.minwise.engine.Limits
+import app.minwise.engine.holdFirst
+import app.minwise.engine.holdMore
 import app.minwise.kit.GlassButton
 import app.minwise.kit.Head
 import app.minwise.kit.Heading
@@ -33,6 +37,7 @@ import app.minwise.kit.LineSlider
 import app.minwise.kit.Mw
 import app.minwise.kit.Note
 import app.minwise.kit.Page
+import app.minwise.kit.Slide
 import app.minwise.kit.Space
 import app.minwise.kit.Tile
 import app.minwise.kit.Type
@@ -53,6 +58,8 @@ fun SettingsScreen(data: AppData, onBack: () -> Unit) {
             )
         }
 
+        HoldToOpenSection(data.keeper)
+
         Heading("Access")
         AccessList(rememberAccess())
 
@@ -65,6 +72,29 @@ fun SettingsScreen(data: AppData, onBack: () -> Unit) {
                 "The code is at github.com/Anshuman115/minwise. The typeface is Bricolage Grotesque (OFL), the icons are Lucide (ISC), the photographs are from Unsplash.",
         )
     }
+}
+
+@Composable
+private fun HoldToOpenSection(keeper: KeeperConfig) {
+    Heading("Hold to open")
+    Tile {
+        Note("Used when no AI decides.", color = Mw.colors.dim)
+        HoldTime("First minute", keeper.holdFirst, Limits.HOLD_FIRST_FROM..Limits.HOLD_FIRST_TO) { seconds ->
+            Store.update { it.copy(keeper = it.keeper.copy(holdFirstSeconds = seconds)) }
+        }
+        HoldTime("Each further minute", keeper.holdMore, Limits.HOLD_MORE_FROM..Limits.HOLD_MORE_TO) { seconds ->
+            Store.update { it.copy(keeper = it.keeper.copy(holdMoreSeconds = seconds)) }
+        }
+        Note(Keeper.holdSays(keeper.holdFirst, keeper.holdMore), Modifier.padding(top = Space.sm), color = Mw.colors.dim)
+    }
+}
+
+@Composable
+private fun HoldTime(label: String, value: Int, range: IntRange, onValue: (Int) -> Unit) {
+    Text("$label: $value s", Modifier.padding(top = Space.md), style = Type.row, color = Mw.colors.text)
+    LineSlider(
+        Slide(value, range, "Seconds for ${label.lowercase()}", from = range.first, step = { Limits.HOLD_STEP }, state = { "$it seconds" }, onValue = onValue),
+    )
 }
 
 @Composable

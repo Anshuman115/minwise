@@ -2,12 +2,12 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import limits from '../../../shared/limits.json';
 import { givePass, passesToday, refuse } from '../actions';
 import { phaseAt } from '../engine';
-import { answerOnline, failure, greeting, holdSeconds, levelOf, quick, usesAi, withNote, type Reply, type Turn } from '../keeper';
+import { answerOnline, failure, greeting, holdTimes, levelOf, quick, usesAi, withNote, type Reply, type Turn } from '../keeper';
 import { gateSite, TURNED_BACK } from '../messages';
 import { readKey } from '../secret';
 import { change } from '../store';
 import { countdown, minutesUnit, reason, until } from '../words';
-import { HoldButton } from './hold';
+import { HoldToOpen } from './holdcount';
 import { Dial } from './instruments';
 import { data, Fav, Icon, mount, now, opensFor, site, Spinner, statusOf } from './kit';
 
@@ -103,9 +103,8 @@ function Gate() {
         {view === 'hold' && (
           <>
             <Fav of={here} size="lg" />
-            <h1 id="question">How long do you need?</h1>
-            {dial(limits.maxPass)}
-            <HoldButton seconds={holdSeconds(minutes)} label={`Hold for ${holdSeconds(minutes)} seconds`} onDone={() => void givePass(target, minutes, false)} />
+            <h1 id="question">Hold for as long as you need</h1>
+            <HoldToOpen {...holdTimes(keeper)} onOpen={earned => void givePass(target, earned, false)} />
             {no('Not now')}
           </>
         )}

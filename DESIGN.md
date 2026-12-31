@@ -11,8 +11,8 @@ Minwise puts a deliberate step between an impulse and a feed. It closes feeds, n
 | Feed | A stream that keeps offering more: home, explore, trending, reels, shorts. |
 | Closed feeds | Only the feeds of a target are covered. Everything you open on purpose still works. |
 | Closed app or site | The whole target is covered. |
-| Gate | Where you ask for a closed target to open: a short chat when an AI is connected, a dial and a long press when none is. The button that leads there says "Open for a while". |
-| Pass | 1 to 60 minutes. The AI offers a length and you choose as many of those minutes as you need, or you set them on the dial and hold the button for as long as they cost. |
+| Gate | Where you ask for a closed target to open: a short chat when an AI is connected, a long press that counts minutes when none is. The button that leads there says "Open for a while". |
+| Pass | 1 to 60 minutes. The AI offers a length and you choose as many of those minutes as you need, or you hold the button until you have earned enough of them. |
 | Hold | The AI says not now. The chat stays open: you can add detail, change your reason or argue. |
 | Pause | The third hold for a target within 10 minutes stops the chat for 1 to 5 minutes, by strictness. A pass or a pause starts the count again. |
 | Session | Focus time you start yourself. Its targets are closed entirely, and a Pass does not open them. |
@@ -40,7 +40,7 @@ Minwise is dark in both system themes. The photographs and glows are made for th
 | Surface | Composition |
 | --- | --- |
 | Today | Weekday and settings. Over the mountains: the minute arc, the minutes used, "of 90 minutes", a title such as "Plenty left" or "18 min left", and the next thing that opens. Then tiles: Your day, one for each app or site, This week. |
-| Gate | A card in the middle. The app or page stays in view behind it, blurred and dimmed. It is never full screen and never at the bottom. With an AI: "What do you need on Instagram?", three quick replies and a field. On a phone the quick replies step aside while the keyboard is open. A yes brings the dial, up to the minutes it gave. A no or a question brings a short chat. Without an AI: "How long do you need?", the dial, and a button to hold. |
+| Gate | A card in the middle. The app or page stays in view behind it, blurred and dimmed. It is never full screen and never at the bottom. With an AI: "What do you need on Instagram?", three quick replies and a field. On a phone the quick replies step aside while the keyboard is open. A yes brings the dial, up to the minutes it gave. A no or a question brings a short chat. Without an AI: "Hold for as long as you need", the dial with no knob, and a button to hold. |
 | Focus | The water stays behind everything. The dial from 5 to 120 minutes, rounds, breaks, what stays closed, presets. |
 | Session | The countdown, when the break is, one bar with a part for every round and break, "Hold to end". |
 | Rules | A tile for each rule with its hours or its limit, in one line of words. A rule that is off has no glow. |
@@ -62,7 +62,7 @@ Minwise is dark in both system themes. The photographs and glows are made for th
 - **Bars.** The last seven days with the goal as a dotted line. Today is white.
 - **Your day.** Both apps keep today's seconds in 96 quarters of an hour. The line is the sum of a bell of 42 minutes for every quarter, `minutes × e^(−((t − middle) / 42)²)`, drawn from midnight to now and scaled to its highest point or 16, whichever is more.
 
-**Holding.** Without an AI, a pass opens after 4 seconds and one more for each minute: 5 seconds for 1 minute, 64 for an hour. Letting go early empties the button. A screen reader opens it at once.
+**Holding.** Without an AI, the minutes grow while the button is held: the first after 10 seconds, each further one after 5 more, up to 60. Both times are settings, in steps of 5 seconds. The dial shows the minutes earned, its ring filling towards the next, and the button says "Keep holding", then "Let go for N min". Only letting go opens. Letting go before the first minute goes back to the start and says how long it takes. Sliding off, losing focus or leaving the window cancels. A screen reader activates once to start the count and again to open.
 
 ## Tokens
 

@@ -88,20 +88,23 @@ export function SitePick({ from, value, set }: { from: Site[]; value: string[]; 
   );
 }
 
-function Measure({ value }: { value: number }) {
-  return <span class="measure">{span(value).split(' ').map((part, i) => (i % 2 ? <small key={i}> {part} </small> : <span key={i}>{part}</span>))}</span>;
+function Measure({ text }: { text: string }) {
+  return <span class="measure">{text.split(' ').map((part, i) => (i % 2 ? <small key={i}> {part} </small> : <span key={i}>{part}</span>))}</span>;
 }
 
 /** Whole minutes up to an hour, then steps of five. */
 const stopOf = (minutes: number) => (minutes <= 60 ? minutes : 60 + Math.round((minutes - 60) / 5));
 const minutesAt = (stop: number) => (stop <= 60 ? stop : 60 + (stop - 60) * 5);
 
-export function Range({ value, min, max, label, onInput }: { value: number; min: number; max: number; label: string; onInput: (value: number) => void }) {
+type RangeProps = { value: number; min: number; max: number; step?: number; show?: (value: number) => string; label: string; onInput: (value: number) => void };
+
+/** Minutes, unless [show] says otherwise. [step] is for values up to 60. */
+export function Range({ value, min, max, step = 1, show = span, label, onInput }: RangeProps) {
   const [first, last, stop] = [min, max, value].map(stopOf) as [number, number, number];
   return (
     <div class="range">
-      <output aria-hidden="true"><Measure value={value} /></output>
-      <input type="range" min={first} max={last} value={stop} aria-label={label} aria-valuetext={span(value)}
+      <output aria-hidden="true"><Measure text={show(value)} /></output>
+      <input type="range" min={first} max={last} step={step} value={stop} aria-label={label} aria-valuetext={show(value)}
         style={{ '--part': (stop - first) / (last - first) }} onInput={e => onInput(minutesAt(e.currentTarget.valueAsNumber))} />
     </div>
   );

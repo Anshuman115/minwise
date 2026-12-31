@@ -1,16 +1,18 @@
 import { render, type ComponentChild } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { clockAt, inWindows, MIN, stretches, WORK_HOURS, type Window } from '../extension/src/engine';
-import { fill, greeting, holdSeconds, levelOf, quick } from '../extension/src/keeper';
+import { fill, greeting, holdTimes, levelOf, quick } from '../extension/src/keeper';
 import { dayPair, inPair, pairs, weekPair } from '../extension/src/tokens';
-import { HoldButton } from '../extension/src/ui/hold';
+import { HoldToOpen } from '../extension/src/ui/holdcount';
 import { HoursScale } from '../extension/src/ui/hours-scale';
 import { DayCurve, Dial, MinuteArc, Segments, Strip, Week } from '../extension/src/ui/instruments';
 import { Levels } from '../extension/src/ui/levels';
-import { dayText, minutesUnit, span, timeText, WEEK } from '../extension/src/words';
+import { dayText, holdSays, minutesUnit, span, timeText, WEEK } from '../extension/src/words';
 import limits from '../shared/limits.json';
 
 const APP = 'Instagram';
+/** The demo holds as a new install does. */
+const HOLD = holdTimes({});
 const [pink, , amber, blue, green] = pairs;
 
 /** A task without a detail gets a question the first time, as the Gatekeeper is told to do. */
@@ -48,7 +50,7 @@ function Card({ ai, level: chosen }: { ai: boolean; level: number }) {
     const ask = turns.some(t => t.text === said) ? undefined : asks[said];
     go({ view: 'chat', turns: [...turns, { from: 'you', text: said }, { from: 'keeper', text: ask ?? level.no }], noes: ask ? noes : noes + 1 });
   };
-  const open = () => go({ view: 'open', minutes });
+  const open = (earned: number) => go({ view: 'open', minutes: earned });
   const again = () => { setMinutes(limits.firstPass); go(start); };
   const no = (label: string) => <button class="no" onClick={again}>{label}</button>;
   const dial = (max: number) => <Dial value={minutes} max={max} unit={minutesUnit(minutes)} label="Minutes to open" valueText={span(minutes)} onInput={setMinutes} />;
@@ -74,13 +76,12 @@ function Card({ ai, level: chosen }: { ai: boolean; level: number }) {
       {stage.view === 'yes' && <>
         <h3>{stage.line}</h3>
         {dial(stage.minutes)}
-        <button class="btn main" onClick={open}>Open for {minutes} min</button>
+        <button class="btn main" onClick={() => open(minutes)}>Open for {minutes} min</button>
         {no('Not now')}
       </>}
       {stage.view === 'hold' && <>
-        <h3>How long do you need?</h3>
-        {dial(limits.maxPass)}
-        <HoldButton seconds={holdSeconds(minutes)} label={`Hold for ${holdSeconds(minutes)} seconds`} onDone={open} />
+        <h3>Hold for as long as you need</h3>
+        <HoldToOpen {...HOLD} onOpen={open} />
         {no('Not now')}
       </>}
       {stage.view === 'open' && <>
@@ -108,7 +109,7 @@ function Gate() {
           <Levels value={level} set={setLevel} />
           <p class="muted" aria-live="polite">“{greeting(chosen, APP)}”</p>
           <p class="muted small">The answers here are examples. In the app, your AI writes them.</p>
-        </> : <p>Set the minutes and hold the button. The longer the pass, the longer the hold.</p>}
+        </> : <p>Hold the button, and let go when you have enough minutes. {holdSays(HOLD.first, HOLD.more)}</p>}
       </div>
       <div class="behind">
         <Card key={`${ai}-${level}`} ai={ai} level={level} />

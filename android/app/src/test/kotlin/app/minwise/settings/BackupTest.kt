@@ -20,8 +20,26 @@ class BackupTest {
     private val rule = Rule("r", "Evenings", targets = listOf("com.reddit.frontpage"), timing = When.DURING, windows = listOf(Window(listOf(1), 60, 120)), limitMin = 20)
     private val full = AppData(
         goalMin = 45, rules = listOf(rule), presets = listOf(Preset("p", "Deep work", 50)),
-        keeper = KeeperConfig(name = "Ada", level = 4, memory = listOf("night shifts"), aiOn = true, ai = Ai("https://ai.example/v1", "m", "sk-secret")),
+        keeper = KeeperConfig(
+            name = "Ada", level = 4, memory = listOf("night shifts"), aiOn = true, ai = Ai("https://ai.example/v1", "m", "sk-secret"),
+            holdFirstSeconds = 20, holdMoreSeconds = 10,
+        ),
     )
+
+    @Test
+    fun aFileWithoutTheHoldTimesKeepsMine() {
+        val text = """{"format":"minwise","version":1,"keeper":{"name":"Bo"}}"""
+        val got = Backup.import(text, full).keeper
+        assertEquals(20 to 10, got.holdFirstSeconds to got.holdMoreSeconds)
+    }
+
+    @Test
+    fun aHoldTimeOutOfRangeOrOffTheStepIsRefused() {
+        for ((first, more) in listOf(0 to 5, 65 to 5, 12 to 5, 10 to 35, 10 to 7)) {
+            val text = Backup.export(full.copy(keeper = full.keeper.copy(holdFirstSeconds = first, holdMoreSeconds = more)), now)
+            assertThrows("$first and $more", BadBackup::class.java) { Backup.import(text, full) }
+        }
+    }
 
     @Test
     fun aBackupComesBackWholeAndNeverHoldsTheKey() {

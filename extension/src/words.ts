@@ -20,6 +20,9 @@ export function span(minutes: number): string {
 
 export const minutesUnit = (minutes: number): string => (minutes === 1 ? 'minute' : 'minutes');
 
+/** What the two times of the hold come to. */
+export const holdSays = (first: number, more: number): string => `${first} s gives 1 min, ${first + 4 * more} s gives 5 min.`;
+
 export function countdown(ms: number): string {
   const s = Math.max(0, Math.ceil(ms / 1000));
   const h = Math.floor(s / 3600);

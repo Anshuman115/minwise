@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+Without an AI, the hold now decides the minutes.
+
+**Changed**
+
+- You no longer set the minutes first. Press and hold, and the minutes count up. Let go to open for them.
+- The first minute takes 10 seconds and each further minute 5 more, up to 1 hour. Letting go before the first minute opens nothing.
+- With a screen reader, the first activation starts the count and the second one opens.
+
+**Added**
+
+- A "Hold to open" section in Settings, where you choose the seconds for the first minute and for each further one. Backups carry both.
+
 ## 1.4.4
 
 Setup now lets you close a whole app or site, not only its feeds.

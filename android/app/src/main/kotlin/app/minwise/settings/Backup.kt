@@ -6,8 +6,11 @@ import app.minwise.engine.Close
 import app.minwise.engine.DAY_MIN
 import app.minwise.engine.KeeperConfig
 import app.minwise.engine.LEVELS
+import app.minwise.engine.Limits
 import app.minwise.engine.Rule
 import app.minwise.engine.When
+import app.minwise.engine.holdFirst
+import app.minwise.engine.holdMore
 import java.time.Instant
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -41,7 +44,8 @@ object Backup {
     fun export(data: AppData, now: Long): String {
         val file = BackupFile(
             FORMAT, VERSION, Instant.ofEpochMilli(now).toString(), data.goalMin,
-            data.keeper.copy(ai = data.keeper.ai.copy(key = "")), AndroidPart(data.rules, data.presets),
+            data.keeper.copy(ai = data.keeper.ai.copy(key = ""), holdFirstSeconds = data.keeper.holdFirst, holdMoreSeconds = data.keeper.holdMore),
+            AndroidPart(data.rules, data.presets),
         )
         return writer.encodeToString(BackupFile.serializer(), file)
     }
@@ -67,7 +71,11 @@ object Backup {
         val mine = data.keeper
         return data.copy(
             goalMin = file.goalMin ?: data.goalMin,
-            keeper = file.keeper?.let {
+            keeper = file.keeper?.let { read ->
+                val it = read.copy(
+                    holdFirstSeconds = read.holdFirstSeconds ?: mine.holdFirstSeconds,
+                    holdMoreSeconds = read.holdMoreSeconds ?: mine.holdMoreSeconds,
+                )
                 val same = it.ai.url.trim() == mine.ai.url.trim()
                 // The key stays on this phone, so a file never replaces the address it goes to.
                 // An address that is new here waits until the user turns it on.
@@ -85,6 +93,11 @@ object Backup {
 
     private fun checkKeeper(k: KeeperConfig) {
         check(k.level in LEVELS) { "The strictness in this file is out of range." }
+        fun stepped(seconds: Int?, range: IntRange) = seconds == null || seconds in range && seconds % Limits.HOLD_STEP == 0
+        check(
+            stepped(k.holdFirstSeconds, Limits.HOLD_FIRST_FROM..Limits.HOLD_FIRST_TO) &&
+                stepped(k.holdMoreSeconds, Limits.HOLD_MORE_FROM..Limits.HOLD_MORE_TO),
+        ) { "The hold times in this file are out of range." }
     }
 
     private fun checkRule(r: Rule) {

@@ -65,7 +65,7 @@ class EngineTest {
     private data class AddressCase(val address: String, val ok: Boolean)
 
     @Serializable
-    private data class HoldCase(val minutes: Int, val seconds: Int)
+    private data class HoldCase(val held: Double, val first: Int, val more: Int, val minutes: Int)
 
     @Serializable
     private data class ReplyCase(val name: String, val content: String, val reply: Read?)
@@ -141,7 +141,7 @@ class EngineTest {
     @Test
     fun holds() {
         assertTrue(vectors.holds.isNotEmpty())
-        for (v in vectors.holds) assertEquals("${v.minutes} min", v.seconds, Keeper.holdSeconds(v.minutes))
+        for (v in vectors.holds) assertEquals("$v", v.minutes, Keeper.heldMinutes(v.held, v.first, v.more))
     }
 
     @Test

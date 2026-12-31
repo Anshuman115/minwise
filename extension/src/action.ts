@@ -1,4 +1,5 @@
-import limits from '../../shared/limits.json';
+// By name: the script on every page carries only what is named.
+import { actionSeconds, slowMs } from '../../shared/limits.json';
 
 /**
  * Everything the user sets off that has to wait goes through this: a save, a question to the browser, a message to another
@@ -39,7 +40,7 @@ export type Options<A extends unknown[], T> = {
 export class Told extends Error {}
 
 /** One step of an action, such as a message, gets half of its time. */
-const STEP_MS = limits.actionSeconds * 500;
+const STEP_MS = actionSeconds * 500;
 const ASKING_MS = 120_000;
 
 const late = () => new DOMException('No answer in time', 'TimeoutError');
@@ -63,7 +64,7 @@ const explained = (error: unknown, failed: string): string =>
 export function createAction<A extends unknown[], T>(
   work: (job: Job, ...input: A) => T | Promise<T>,
   seen: (phase: Phase<A, T>) => void,
-  { timeoutMs = limits.actionSeconds * 1000, failed = 'That did not work.', explain, done, latest, once, restMs = 1500 }: Options<A, T> = {},
+  { timeoutMs = actionSeconds * 1000, failed = 'That did not work.', explain, done, latest, once, restMs = 1500 }: Options<A, T> = {},
   phase: Phase<A, T> = { is: 'idle' },
 ) {
   let waiting: A | null = null;
@@ -87,7 +88,7 @@ export function createAction<A extends unknown[], T>(
       clearTimeout(limit);
       if (!over) limit = setTimeout(() => stop.abort(late()), ms);
     };
-    const slow = setTimeout(() => phase.is === 'pending' && set({ ...phase, slow: true }), limits.slowMs);
+    const slow = setTimeout(() => phase.is === 'pending' && set({ ...phase, slow: true }), slowMs);
     const end = () => {
       over = true;
       clearTimeout(slow);

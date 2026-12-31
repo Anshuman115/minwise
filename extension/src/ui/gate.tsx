@@ -2,14 +2,14 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import limits from '../../../shared/limits.json';
 import { givePass, passesToday, refuse } from '../actions';
 import { phaseAt } from '../engine';
-import { answerOnline, failure, greeting, holdSeconds, levelOf, quick, usesAi, withNote, type Reply, type Turn } from '../keeper';
+import { answerOnline, failure, greeting, holdTimes, levelOf, quick, usesAi, withNote, type Reply, type Turn } from '../keeper';
 import { forget, recall } from '../kept';
 import { gateSite, TURNED_BACK } from '../messages';
 import { readKey } from '../secret';
 import { change } from '../store';
 import { countdown, minutesUnit, reason, until } from '../words';
 import { useAction } from './action';
-import { HoldButton } from './hold';
+import { HoldToOpen } from './holdcount';
 import { Dial } from './instruments';
 import { ActionButton, data, Fav, Icon, mount, now, opensFor, site, statusOf } from './kit';
 
@@ -55,9 +55,11 @@ function Gate() {
       if (reply.action === 'pass') setMinutes(reply.minutes);
     },
   });
-  const open = useAction<[boolean]>((_, byAi) => givePass(target, minutes, byAi), {
-    once: true, failed: 'The pass could not be saved, so nothing opened.', done: () => forget(chatKey),
-  });
+  const open = useAction<[number, boolean]>((_, earned, byAi) => {
+    // First, because the page takes the gate away with the pass, and a yes must not be used twice.
+    forget(chatKey);
+    return givePass(target, earned, byAi);
+  }, { once: true, failed: 'The pass could not be saved, so nothing opened.' });
   /** The page takes the gate away. When the gate is still here after a while, the page did not hear it. */
   const leave = useAction<[], never>(() => {
     forget(chatKey);
@@ -109,8 +111,7 @@ function Gate() {
           <>
             <Fav of={here} size="lg" />
             <h1 id="question">How long do you need?</h1>
-            {dial(limits.maxPass)}
-            <HoldButton seconds={holdSeconds(minutes)} label={`Hold for ${holdSeconds(minutes)} seconds`} busy={open.locked} onDone={() => open.run(false)} />
+            <HoldToOpen {...holdTimes(keeper)} busy={open.locked} onOpen={earned => open.run(earned, false)} />
             {no('Not now')}
           </>
         )}
@@ -129,7 +130,7 @@ function Gate() {
           <>
             <h1 id="question">{offer!.say}</h1>
             {dial(offer!.minutes)}
-            <ActionButton class="btn main" of={open} press={() => open.run(true)}>Open for {minutes} min</ActionButton>
+            <ActionButton class="btn main" of={open} press={() => open.run(minutes, true)}>Open for {minutes} min</ActionButton>
             {no('Not now')}
           </>
         )}

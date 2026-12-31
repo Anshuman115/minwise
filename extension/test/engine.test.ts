@@ -6,7 +6,7 @@ import {
 } from '../src/engine';
 import { pauses } from '../src/actions';
 import { fromBackup, toBackup } from '../src/backup';
-import { answerOnline, holdSeconds, parseReply, refusal, sent, type Turn } from '../src/keeper';
+import { answerOnline, heldMinutes, holdTimes, parseReply, refusal, sent, type Turn } from '../src/keeper';
 import { everythingUnder, onlyPath } from '../src/picked';
 import { defaults, type LogEntry } from '../src/store';
 
@@ -36,7 +36,7 @@ describe('shared vectors', () => {
     expect(opensAt(v.target, v.rules as Rule[], v.usage as Record<string, number>, liveOf(v.state), clockOf(0), clockOf)).toBe(v.opensInMs);
   });
   for (const v of vectors.addresses) test(`address: ${v.address}`, () => expect(refusal(v.address) === null).toBe(v.ok));
-  for (const v of vectors.holds) test(`hold: ${v.minutes} min`, () => expect(holdSeconds(v.minutes)).toBe(v.seconds));
+  for (const v of vectors.holds) test(`held ${v.held} s of ${v.first} and ${v.more}`, () => expect(heldMinutes(v.held, v.first, v.more)).toBe(v.minutes));
   for (const v of vectors.replies) test(`reply: ${v.name}`, () => {
     const read = () => parseReply(v.content);
     if (v.reply) expect(read()).toMatchObject(v.reply);
@@ -81,6 +81,19 @@ describe('an answer that cannot be read', () => {
 describe('backup', () => {
   const connected = (url: string) => ({ ...defaults().keeper, aiOn: true, ai: { url, model: 'm' } });
   const file = JSON.stringify(toBackup({ ...defaults(), keeper: connected('https://other.example/v1') }, new Date(0)));
+  const holding = (holdFirstSeconds: number, holdMoreSeconds: number) => ({ ...defaults(), keeper: { ...defaults().keeper, holdFirstSeconds, holdMoreSeconds } });
+  test('a file without the hold times keeps mine', () => {
+    const old = JSON.parse(file);
+    delete old.keeper.holdFirstSeconds;
+    delete old.keeper.holdMoreSeconds;
+    expect(holdTimes(fromBackup(JSON.stringify(old), holding(20, 15)).keeper)).toEqual({ first: 20, more: 15 });
+  });
+  test('hold times come from the file', () =>
+    expect(holdTimes(fromBackup(JSON.stringify(toBackup(holding(30, 10), new Date(0))), holding(20, 15)).keeper)).toEqual({ first: 30, more: 10 }));
+  test('a hold time out of range or off the step is refused', () => {
+    for (const [first, more] of [[0, 5], [65, 5], [12, 5], [10, 35], [10, 7]] as const)
+      expect(() => fromBackup(JSON.stringify(toBackup(holding(first, more), new Date(0))), defaults())).toThrow();
+  });
   test('a file never moves an address in use', () => {
     const mine = connected('https://mine.example/v1');
     expect(fromBackup(file, { ...defaults(), keeper: mine }).keeper).toMatchObject({ aiOn: true, ai: mine.ai });

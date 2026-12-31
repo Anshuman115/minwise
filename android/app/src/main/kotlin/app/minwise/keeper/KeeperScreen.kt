@@ -255,6 +255,7 @@ private fun AiForm(k: KeeperConfig) {
             set(k.ai.copy(key = it))
         }
     }
+    testAi.EndsWithScreen()
     val state = testAi.state
     val slow = state is ActionState.Pending && state.slow
     GlassButton(if (slow) "Asking the model" else "Test connection", { testAi.run(k) }, Modifier.padding(top = Space.lg), enabled = k.canTest(), busy = slow)

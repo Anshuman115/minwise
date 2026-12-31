@@ -1,6 +1,8 @@
 package app.minwise.kit
 
 import android.util.Log
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -83,6 +85,12 @@ class UserAction<I, T>(
     fun reset() {
         running?.cancel()
         state = ActionState.Idle
+    }
+
+    /** For the screen that shows how it went: once the user leaves it, they have seen that. What is under way goes on. */
+    @Composable
+    fun EndsWithScreen() = DisposableEffect(this) {
+        onDispose { if (state !is ActionState.Pending) state = ActionState.Idle }
     }
 
     private fun failure(e: Exception): ActionState.Failed {

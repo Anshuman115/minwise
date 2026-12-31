@@ -14,7 +14,7 @@ Run it through the shared action: idle, pending, success or error. It locks a se
 | Android | `UserAction` in `kit/UserAction.kt`, held in an object or a model so it outlives the screen |
 
 - Keep plain choices and drafts in ordinary state. Only what waits is an action.
-- When a view can close in the middle, give the action a `keep` key (extension).
+- When a view can close in the middle, give the action a `keep` key (extension), or call `EndsWithScreen()` where its result is shown (Android).
 - Every message between parts of the extension gets an answer: `tellWorker` or `tellPage` in `src/messages.ts` to send, `answer` to reply.
 - Write `failed` for the user: what did not happen, in one short sentence.
 - Send a caught error to the user, or to the log with `logged` or `Log`.

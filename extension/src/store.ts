@@ -1,4 +1,4 @@
-import limits from '../../shared/limits.json';
+import { goal, level } from '../../shared/limits.json';
 import lines from '../../shared/lines.json';
 import { within } from './action';
 import { dayKey, type Live, type Plan, type Rule } from './engine';
@@ -39,10 +39,10 @@ export const defaults = (): Data => ({
   today: { key: dayKey(), usage: {} },
   days: {},
   log: [],
-  keeper: { name: 'Keeper', level: limits.level, goals: '', memory: [], aiOn: false, ai: { url: '', model: '' } },
+  keeper: { name: 'Keeper', level, goals: '', memory: [], aiOn: false, ai: { url: '', model: '' } },
   presets: [],
   prefs: {
-    goalMin: limits.goal,
+    goalMin: goal,
     welcomed: false,
     showLines: true,
     lines,

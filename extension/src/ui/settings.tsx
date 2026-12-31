@@ -2,10 +2,34 @@ import { useState } from 'preact/hooks';
 import limits from '../../../shared/limits.json';
 import { Told } from '../action';
 import { fromBackup, toBackup } from '../backup';
+import { holdTimes, type KeeperConfig } from '../keeper';
 import { originsOf, sitesOn } from '../sites';
 import { change, save, type Data } from '../store';
+import { holdSays } from '../words';
 import { say, useAction, useSaved } from './action';
 import { Act, data, Head, Range, Switch } from './kit';
+
+const seconds = (n: number) => `${n} s`;
+
+function HoldToOpenSettings() {
+  const stored = holdTimes(data.value.keeper);
+  const set = (patch: Partial<KeeperConfig>) => change('keeper', k => ({ ...k, ...patch }));
+  const [first, setFirst] = useSaved(stored.first, holdFirstSeconds => set({ holdFirstSeconds }));
+  const [more, setMore] = useSaved(stored.more, holdMoreSeconds => set({ holdMoreSeconds }));
+  return (
+    <section class="box">
+      <h2>Hold to open</h2>
+      <p class="muted">Used when no AI decides.</p>
+      <p>First minute</p>
+      <Range label="Seconds for the first minute" value={first} min={limits.holdFirstFrom} max={limits.holdFirstTo} step={limits.holdStep} show={seconds}
+        onInput={setFirst} />
+      <p>Each further minute</p>
+      <Range label="Seconds for each further minute" value={more} min={limits.holdMoreFrom} max={limits.holdMoreTo} step={limits.holdStep} show={seconds}
+        onInput={setMore} />
+      <p class="muted small">{holdSays(first, more)}</p>
+    </section>
+  );
+}
 
 export function SettingsPage() {
   const { prefs } = data.value;
@@ -50,6 +74,7 @@ export function SettingsPage() {
           <p class="muted">For all your sites together. Rules do the closing.</p>
           <Range label="Daily goal" value={goal} max={limits.goalTo} min={limits.goalFrom} onInput={setGoal} />
         </section>
+        <HoldToOpenSettings />
         <section class="box">
           <div class="row"><h2 class="grow">Lines on closed feeds</h2>
             <Switch label="Lines on closed feeds" on={prefs.showLines} set={showLines => setPrefs({ showLines })} /></div>

@@ -1,5 +1,5 @@
 /** The rule model. Pure functions, mirrored by android Engine.kt and tested by shared/vectors.json. */
-import limits from '../../shared/limits.json';
+import { workFrom, workTo } from '../../shared/limits.json';
 
 export type Window = { days: number[]; start: number; end: number };
 type Close = 'none' | 'feeds' | 'all';
@@ -41,7 +41,7 @@ export const dayKey = (at = new Date()): string =>
   `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}-${String(at.getDate()).padStart(2, '0')}`;
 
 /** The hours on offer before anybody sets their own: Monday to Friday, 9:00 to 17:00. */
-export const WORK_HOURS: Window = { days: [1, 2, 3, 4, 5], start: limits.workFrom, end: limits.workTo };
+export const WORK_HOURS: Window = { days: [1, 2, 3, 4, 5], start: workFrom, end: workTo };
 
 const length = (w: Window) => (w.end > w.start ? w.end - w.start : w.end - w.start + DAY_MIN);
 

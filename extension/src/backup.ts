@@ -1,6 +1,7 @@
+import limits from '../../shared/limits.json';
 import { Told } from './action';
 import { DAY_MIN, type Rule, type Window } from './engine';
-import { levels, type KeeperConfig } from './keeper';
+import { holdTimes, levels, type KeeperConfig } from './keeper';
 import { isPickedPath, isSafeSelector } from './picked';
 import { isHost, type Region, type Site, type SiteSettings } from './sites';
 import type { Data, Preset, Prefs } from './store';
@@ -24,6 +25,7 @@ const obj = (v: unknown): v is Json => typeof v === 'object' && v !== null && !A
 const str: Guard<string> = (v): v is string => typeof v === 'string';
 const bool: Guard<boolean> = (v): v is boolean => typeof v === 'boolean';
 const int = (min: number, max: number): Guard<number> => (v): v is number => Number.isInteger(v) && (v as number) >= min && (v as number) <= max;
+const stepped = (min: number, max: number): Guard<number> => (v): v is number => int(min, max)(v) && v % limits.holdStep === 0;
 const arr = <T>(g: Guard<T>): Guard<T[]> => (v): v is T[] => Array.isArray(v) && v.every(g);
 const opt = <T>(g: Guard<T>): Guard<T | undefined> => (v): v is T | undefined => v === undefined || g(v);
 const one = <T extends string>(...all: T[]): Guard<T> => (v): v is T => all.includes(v as T);
@@ -51,14 +53,17 @@ const isWeb = shape<NonNullable<Backup['web']>>({
 });
 const isKeeper = shape<Backup['keeper']>({
   name: str, level: int(1, levels.length), goals: str, memory: arr(str), aiOn: bool, ai: shape({ url: str, model: str }),
+  holdFirstSeconds: opt(stepped(limits.holdFirstFrom, limits.holdFirstTo)),
+  holdMoreSeconds: opt(stepped(limits.holdMoreFrom, limits.holdMoreTo)),
 });
 
 export function toBackup(d: Pick<Data, 'rules' | 'sites' | 'presets' | 'keeper' | 'prefs'>, at: Date): Backup {
   const { name, level, goals, memory, aiOn, ai: { url, model } } = d.keeper;
+  const { first, more } = holdTimes(d.keeper);
   return {
     format: 'minwise', version: 1, exportedAt: at.toISOString(), goalMin: d.prefs.goalMin,
     // Named one by one: settings saved by an older version still hold parts that are gone.
-    keeper: { name, level, goals, memory, aiOn, ai: { url, model } },
+    keeper: { name, level, goals, memory, aiOn, ai: { url, model }, holdFirstSeconds: first, holdMoreSeconds: more },
     web: { rules: d.rules, sites: d.sites, presets: d.presets, showLines: d.prefs.showLines, lines: d.prefs.lines },
   };
 }
@@ -86,8 +91,9 @@ export function fromBackup(text: string, { prefs, keeper: mine }: { prefs: Prefs
   const { goalMin, keeper, web } = data;
   if (!int(1, DAY_MIN)(goalMin) || !isKeeper(keeper)) throw new Told('The Gatekeeper settings in this backup are damaged. Nothing was changed.');
   if (web !== undefined && !isWeb(web)) throw new Told('The site rules in this backup are damaged. Nothing was changed.');
+  const { holdFirstSeconds, holdMoreSeconds } = mine;
   return {
-    keeper: { ...keeper, ...aiFrom(keeper, mine) },
+    keeper: { holdFirstSeconds, holdMoreSeconds, ...keeper, ...aiFrom(keeper, mine) },
     prefs: { ...prefs, goalMin, ...(web && { showLines: web.showLines, lines: web.lines }) },
     ...(web && { rules: web.rules, sites: web.sites, presets: web.presets }),
   };

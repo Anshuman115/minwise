@@ -50,7 +50,7 @@ code { font: inherit; font-weight: 600; }
 .behind .dial { margin-bottom: 14px; }
 .behind .pick { justify-content: center; }
 .chat-name { display: flex; align-self: stretch; justify-content: space-between; gap: 12px; font-size: 15px; }
-.chat-name span { color: #d5d7e4; font-size: 14px; }
+.chat-name span { color: var(--card-quiet); font-size: 14px; }
 .replies { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .replies .btn { font-size: 15px; font-weight: 500; }
 

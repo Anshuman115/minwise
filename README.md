@@ -14,7 +14,7 @@ A post someone sent you, a search you typed and a direct message stay open. The 
 ## What it does
 
 - **Rules.** Close only the feeds or the whole thing: always, during set hours, or except during set hours. Add a daily limit that several apps or sites share.
-- **Ask an AI.** Say what you need. The AI you connect asks back, says no, or gives a pass of 1 minute to 1 hour. You can argue with a no or give a better reason. Filler such as "hmm" gets nothing. Eight voices, five levels of strictness.
+- **Ask an AI.** Say what you need. The AI you connect asks back, says no, or gives a pass of 1 minute to 1 hour. You can argue with a no or give a better reason. Filler such as "hmm" gets nothing. Five levels of strictness, each with its own voice.
 - **Or hold a button.** Without an AI, set the minutes on a dial and hold the button: 5 seconds for 1 minute, a second more for each further minute, up to 1 hour.
 - **Focus.** One round or many, with breaks. A pass does not open what a session closes.
 
@@ -105,7 +105,7 @@ git push origin v1.4.0
 GitHub Actions tests and builds both, signs the APK with the key in the repository secrets, and publishes them.
 
 - `DESIGN.md`: vocabulary, rules and visual system
-- `shared/`: Gatekeeper lines and limits, the font, the photographs, and test cases that both sides must pass
+- `shared/`: the numbers and Gatekeeper words both sides use, the font, the photographs, and test cases that both sides must pass
 
 ## License
 

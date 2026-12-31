@@ -4,7 +4,7 @@ import android.content.res.AssetManager
 import app.minwise.engine.Keeper
 import kotlinx.serialization.json.Json
 
-/** The Gatekeeper's voice and rules, from shared/keeper.json, and the lines shown on a closed feed. */
+/** The Gatekeeper's levels and words, from shared/keeper.json, and the lines shown on a closed feed. */
 object Gatekeeper {
     private lateinit var assets: AssetManager
     val keeper: Keeper by lazy { Keeper(read("keeper.json")) }

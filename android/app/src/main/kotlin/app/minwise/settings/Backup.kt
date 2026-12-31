@@ -11,8 +11,6 @@ import app.minwise.engine.When
 import java.time.Instant
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonObject
 
 /** The backup file, shared with the Chrome extension. The web part is left alone here. */
 @Serializable
@@ -46,11 +44,7 @@ object Backup {
             FORMAT, VERSION, Instant.ofEpochMilli(now).toString(), data.goalMin,
             data.keeper.copy(ai = data.keeper.ai.copy(key = "")), AndroidPart(data.rules, data.presets),
         )
-        // The key is left out altogether, so nobody reading the file wonders whether it belongs there.
-        val tree = writer.encodeToJsonElement(BackupFile.serializer(), file).jsonObject
-        val keeper = tree.getValue("keeper").jsonObject
-        val clean = JsonObject(tree + ("keeper" to JsonObject(keeper + ("ai" to JsonObject(keeper.getValue("ai").jsonObject - "key")))))
-        return writer.encodeToString(JsonObject.serializer(), clean)
+        return writer.encodeToString(BackupFile.serializer(), file)
     }
 
     /** [data] with the backup applied. Throws [BadBackup] with a reason, and then nothing has changed. */
@@ -92,7 +86,6 @@ object Backup {
 
     private fun checkKeeper(k: KeeperConfig) {
         check(k.level in LEVELS) { "The strictness in this file is out of range." }
-        check(k.persona.isNotBlank()) { "The Gatekeeper in this file has no voice." }
         check(k.name.length <= MAX_TEXT && k.goals.length <= MAX_TEXT && k.memory.all { it.length <= MAX_TEXT }) {
             "The Gatekeeper's notes in this file are too long."
         }

@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'preact/hooks';
-import { answerOnline, failure, fill, levelOf, levels, personaOf, personas, refusal, usesAi, type KeeperConfig } from '../keeper';
+import limits from '../../../shared/limits.json';
+import { answerOnline, failure, fill, greeting, levelOf, refusal, test, usesAi, type KeeperConfig, type Level } from '../keeper';
 import { readKey, writeKey } from '../secret';
 import { change, defaults } from '../store';
 import { span } from '../words';
 import { data, Head, Icon, say, sitesOn, Spinner, Switch } from './kit';
+import { Levels } from './levels';
 
 const edit = (patch: Partial<KeeperConfig>) => void change('keeper', k => ({ ...k, ...patch }));
 
@@ -26,7 +28,7 @@ function Ai() {
     setState({ busy: true });
     const ai = { url: url.trim(), model: model.trim() };
     try {
-      const reply = await answerOnline({ ...keeper, ai }, key.trim(), crypto.randomUUID(), [{ from: 'you', text: 'I need 5 minutes to reply to a message from work.' }], {
+      const reply = await answerOnline({ ...keeper, ai }, key.trim(), crypto.randomUUID(), [{ from: 'you', text: test }], {
         app: 'YouTube', because: 'YouTube feeds are closed right now.', passesToday: 0, at: new Date(),
       });
       await writeKey(key.trim());
@@ -58,17 +60,15 @@ function Ai() {
   );
 }
 
-/** A made-up chat in the gate's style, so the choices can be heard before they are used. */
-function Sample() {
-  const { keeper } = data.value;
-  const voice = personaOf(keeper.persona);
+/** A made-up chat in the gate's style, so a level can be heard before it is used. */
+function Sample({ level }: { level: Level }) {
   const app = sitesOn()[0]?.title ?? 'YouTube';
   return (
     <div class="card sample" role="group" aria-label="Sample chat">
-      <p class="bubble keeper">{fill(voice.greet, { app })}</p>
-      {levelOf(keeper.level).sample.flatMap(({ you, minutes }, i) => [
+      <p class="bubble keeper">{greeting(level, app)}</p>
+      {level.sample.flatMap(({ you, minutes }, i) => [
         <p key={`you${i}`} class="bubble you">{you}</p>,
-        <p key={`no${i}`} class="bubble keeper">{fill(minutes ? voice.yes : voice.no, { app, n: minutes })}</p>,
+        <p key={`no${i}`} class="bubble keeper">{fill(minutes ? level.yes : level.no, { n: minutes })}</p>,
       ])}
     </div>
   );
@@ -77,25 +77,16 @@ function Sample() {
 export function KeeperPage() {
   const { keeper } = data.value;
   const level = levelOf(keeper.level);
-  const voice = personaOf(keeper.persona);
   return (
     <div class="page">
       <Head title="Gatekeeper" />
       <div class="split">
         <div class="stack">
-          <Sample />
+          <Sample level={level} />
           <section class="stack loose">
             <div class="row"><h2 class="grow">Strictness</h2><strong>{level.name}</strong></div>
-            <div class="levels" role="radiogroup" aria-label="Strictness">
-              {levels.map(l => (
-                <label key={l.level}><input type="radio" name="level" aria-label={l.name} checked={l.level === level.level} onChange={() => edit({ level: l.level })} /><span><i style={{ height: `${10 + l.level * 7}px` }} /></span></label>
-              ))}
-            </div>
-            <p class="muted small">You can argue with a no. Three within 10 minutes pause the chat for {span(level.pauseMin)}.</p>
-            <h2>Voice</h2>
-            <div class="voices" role="radiogroup" aria-label="Voice">
-              {personas.map(p => <label key={p.id}><input type="radio" name="persona" checked={p.id === voice.id} onChange={() => edit({ persona: p.id })} /><span>{p.name}</span></label>)}
-            </div>
+            <Levels value={level.level} set={l => edit({ level: l })} />
+            <p class="muted small">How good a reason the AI wants, and how it talks. You can argue with a no. {limits.noes} noes within {limits.noesWithinMin} min pause the chat for {span(level.pauseMin)}.</p>
           </section>
         </div>
         <div class="stack">

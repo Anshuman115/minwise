@@ -29,6 +29,7 @@ import app.minwise.data.Apps
 import app.minwise.data.Store
 import app.minwise.data.dayOf
 import app.minwise.data.targets
+import app.minwise.engine.Limits
 import app.minwise.engine.MIN
 import app.minwise.kit.Look
 import app.minwise.kit.decodePhoto
@@ -51,12 +52,12 @@ class TodayWidget : AppWidgetProvider() {
 }
 
 /** What the widget says now. The arc shows [used] of [goal]. */
-private class Reading(val number: Int?, val label: String, val used: Int = 0, val goal: Int = 60)
+private class Reading(val number: Int?, val label: String, val used: Int = 0, val goal: Int = Limits.MAX_PASS)
 
 private fun AppData.reading(context: Context, now: Long): Reading {
     live.passes.filterValues { it > now }.maxByOrNull { it.value }?.let { (app, until) ->
         val left = ((until - now + MIN - 1) / MIN).toInt()
-        return Reading(left, "min of ${Apps.name(context, app)}", left, maxOf(left, 60))
+        return Reading(left, "min of ${Apps.name(context, app)}", left, Limits.MAX_PASS)
     }
     if (targets.isEmpty()) return Reading(null, "No apps chosen")
     val minutes = minutesOn(dayOf(now))

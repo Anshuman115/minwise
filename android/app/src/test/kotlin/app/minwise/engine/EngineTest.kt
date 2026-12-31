@@ -7,11 +7,6 @@ import app.minwise.data.pauses
 import java.io.File
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.decodeFromJsonElement
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -40,23 +35,23 @@ class EngineTest {
     private data class Said(val from: String, val text: String, val action: String = "ask", val minutes: Int = 0)
 
     @Serializable
-    private data class WindowCase(val name: String, val windows: JsonElement, val day: Int, val minute: Int, val active: Boolean, val flipIn: Int?)
+    private data class WindowCase(val name: String, val windows: List<Window>, val day: Int, val minute: Int, val active: Boolean, val flipIn: Int?)
 
     @Serializable
     private data class VerdictCase(
-        val name: String, val rules: List<JsonObject>, val target: String, val day: Int, val minute: Int,
+        val name: String, val rules: List<Rule>, val target: String, val day: Int, val minute: Int,
         val usage: Map<String, Int>, val state: Live, val close: Close, val why: String?, val by: String?,
     )
 
     @Serializable
     private data class NextCheckCase(
-        val name: String, val rules: List<JsonObject>, val target: String, val now: Long, val day: Int, val minute: Int,
+        val name: String, val rules: List<Rule>, val target: String, val now: Long, val day: Int, val minute: Int,
         val usage: Map<String, Int>, val state: Live, val waitMs: Long?,
     )
 
     @Serializable
     private data class OpeningCase(
-        val name: String, val rules: List<JsonObject>, val target: String, val day: Int, val minute: Int,
+        val name: String, val rules: List<Rule>, val target: String, val day: Int, val minute: Int,
         val usage: Map<String, Int>, val state: Live, val opensInMs: Long?,
     )
 
@@ -89,21 +84,12 @@ class EngineTest {
     private val vectors = json.decodeFromString<Vectors>(shared.resolve("vectors.json").readText())
     private val keeper = Keeper(shared.resolve("keeper.json").readText())
 
-    private fun windowsOf(value: JsonElement): List<Window> =
-        if (value is JsonPrimitive) MY_HOURS else json.decodeFromJsonElement(value)
-
-    private fun ruleOf(value: JsonObject): Rule {
-        val windows = value.getValue("windows")
-        return json.decodeFromJsonElement<Rule>(JsonObject(value + ("windows" to JsonArray(emptyList())))).copy(windows = windowsOf(windows))
-    }
-
     @Test
     fun windows() {
         assertTrue(vectors.windows.isNotEmpty())
         for (v in vectors.windows) {
-            val windows = windowsOf(v.windows)
-            assertEquals(v.name, v.active, inWindows(windows, v.day, v.minute))
-            assertEquals(v.name, v.flipIn, flipIn(windows, v.day, v.minute))
+            assertEquals(v.name, v.active, inWindows(v.windows, v.day, v.minute))
+            assertEquals(v.name, v.flipIn, flipIn(v.windows, v.day, v.minute))
         }
     }
 
@@ -111,7 +97,7 @@ class EngineTest {
     fun verdicts() {
         assertTrue(vectors.verdicts.isNotEmpty())
         for (v in vectors.verdicts) {
-            val got = verdict(v.target, v.rules.map(::ruleOf), v.usage, v.state, Clock(0, v.day, v.minute))
+            val got = verdict(v.target, v.rules, v.usage, v.state, Clock(0, v.day, v.minute))
             assertEquals(v.name, Verdict(v.close, v.why?.let { Why.valueOf(it.uppercase()) }, v.by), got)
         }
     }
@@ -130,7 +116,7 @@ class EngineTest {
     fun nextChecks() {
         assertTrue(vectors.nextChecks.isNotEmpty())
         for (v in vectors.nextChecks) {
-            assertEquals(v.name, v.waitMs, nextCheckMs(v.target, v.rules.map(::ruleOf), v.usage, v.state, Clock(v.now, v.day, v.minute)))
+            assertEquals(v.name, v.waitMs, nextCheckMs(v.target, v.rules, v.usage, v.state, Clock(v.now, v.day, v.minute)))
         }
     }
 
@@ -142,7 +128,7 @@ class EngineTest {
                 val minutes = v.minute + now / MIN
                 return Clock(now, ((v.day + minutes / DAY_MIN) % 7).toInt(), (minutes % DAY_MIN).toInt())
             }
-            assertEquals(v.name, v.opensInMs, opensAt(v.target, v.rules.map(::ruleOf), v.usage, v.state, clockAt(0), ::clockAt))
+            assertEquals(v.name, v.opensInMs, opensAt(v.target, v.rules, v.usage, v.state, clockAt(0), ::clockAt))
         }
     }
 
@@ -155,7 +141,7 @@ class EngineTest {
     @Test
     fun holds() {
         assertTrue(vectors.holds.isNotEmpty())
-        for (v in vectors.holds) assertEquals("${v.minutes} min", v.seconds, keeper.holdSeconds(v.minutes))
+        for (v in vectors.holds) assertEquals("${v.minutes} min", v.seconds, Keeper.holdSeconds(v.minutes))
     }
 
     @Test

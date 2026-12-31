@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -176,6 +178,12 @@ fun SessionBar(parts: List<Int>, done: Float, modifier: Modifier = Modifier) {
             x += wide + gap
         }
     }
+}
+
+/** The shape, ground and light of the Gate. */
+fun Modifier.gateCard(): Modifier = clip(Mw.card).drawBehind {
+    drawRect(Look.gate.ground)
+    glow(Look.gate.glow, .5f, 0f, 1f, .58f)
 }
 
 /** Light that comes from a point at the edge of a box: [across] and [down] are shares of its size, so are the radii. */

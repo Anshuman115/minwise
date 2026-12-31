@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import vectors from '../../shared/vectors.json';
 import {
-  DAY_MIN, flipIn, focusedMin, inWindows, MIN, MY_HOURS, nextCheckMs, opensAt, phaseAt, verdict,
-  type Live, type Phase, type Rule, type Verdict, type Window,
+  DAY_MIN, flipIn, inWindows, MIN, nextCheckMs, opensAt, phaseAt, verdict,
+  type Live, type Phase, type Rule, type Verdict,
 } from '../src/engine';
 import { pauses } from '../src/actions';
 import { fromBackup, toBackup } from '../src/backup';
@@ -10,35 +10,30 @@ import { answerOnline, holdSeconds, parseReply, refusal, sent, type Turn } from 
 import { everythingUnder, onlyPath } from '../src/picked';
 import { defaults, type LogEntry } from '../src/store';
 
-const windowsOf = (w: string | Window[]): Window[] => (typeof w === 'string' ? MY_HOURS : w);
-const rulesOf = (rules: object[]): Rule[] =>
-  (rules as (Rule & { windows: string | Window[] })[]).map(r => ({ ...r, windows: windowsOf(r.windows) }));
 const liveOf = (state: object): Live => ({ passes: {}, holds: {}, session: null, ...state });
 
 describe('shared vectors', () => {
   for (const v of vectors.windows) test(`window: ${v.name}`, () => {
-    const windows = windowsOf(v.windows);
-    expect(inWindows(windows, v.day, v.minute)).toBe(v.active);
-    expect(flipIn(windows, v.day, v.minute)).toBe(v.flipIn);
+    expect(inWindows(v.windows, v.day, v.minute)).toBe(v.active);
+    expect(flipIn(v.windows, v.day, v.minute)).toBe(v.flipIn);
   });
   for (const v of vectors.verdicts) test(`verdict: ${v.name}`, () => {
-    const got = verdict(v.target, rulesOf(v.rules), v.usage as Record<string, number>, liveOf(v.state), { now: 0, day: v.day, minute: v.minute });
+    const got = verdict(v.target, v.rules as Rule[], v.usage as Record<string, number>, liveOf(v.state), { now: 0, day: v.day, minute: v.minute });
     expect(got).toEqual({ close: v.close, why: v.why, by: v.by } as Verdict);
   });
   for (const v of vectors.phases) test(`phase: ${v.name}`, () => {
     const session = { ...v.session, targets: [], startedAt: 0 };
     expect(phaseAt(session, v.elapsedMs)).toEqual({ phase: v.phase, round: v.round, leftMs: v.leftMs } as Phase);
-    expect(focusedMin(session, v.elapsedMs)).toBe(v.focusedMin);
   });
   for (const v of vectors.nextChecks) test(`next check: ${v.name}`, () => {
-    expect(nextCheckMs(v.target, rulesOf(v.rules), v.usage as Record<string, number>, liveOf(v.state), v)).toBe(v.waitMs);
+    expect(nextCheckMs(v.target, v.rules as Rule[], v.usage as Record<string, number>, liveOf(v.state), v)).toBe(v.waitMs);
   });
   for (const v of vectors.openings) test(`opens: ${v.name}`, () => {
     const clockOf = (now: number) => {
       const minutes = v.minute + Math.floor(now / MIN);
       return { now, day: (v.day + Math.floor(minutes / DAY_MIN)) % 7, minute: minutes % DAY_MIN };
     };
-    expect(opensAt(v.target, rulesOf(v.rules), v.usage as Record<string, number>, liveOf(v.state), clockOf(0), clockOf)).toBe(v.opensInMs);
+    expect(opensAt(v.target, v.rules as Rule[], v.usage as Record<string, number>, liveOf(v.state), clockOf(0), clockOf)).toBe(v.opensInMs);
   });
   for (const v of vectors.addresses) test(`address: ${v.address}`, () => expect(refusal(v.address) === null).toBe(v.ok));
   for (const v of vectors.holds) test(`hold: ${v.minutes} min`, () => expect(holdSeconds(v.minutes)).toBe(v.seconds));
@@ -94,6 +89,13 @@ describe('backup', () => {
     expect(fromBackup(file, defaults()).keeper).toMatchObject({ aiOn: false, ai: { url: 'https://other.example/v1' } }));
   test('the same address stays on', () =>
     expect(fromBackup(file, { ...defaults(), keeper: connected('https://other.example/v1') }).keeper.aiOn).toBe(true));
+  test('a file from an older version keeps its Gatekeeper and loses its voice', () => {
+    const old = JSON.parse(file);
+    old.keeper = { ...old.keeper, persona: 'dry', level: 5 };
+    const { keeper } = fromBackup(JSON.stringify(old), defaults());
+    expect(keeper.level).toBe(5);
+    expect(toBackup({ ...defaults(), keeper }, new Date(0)).keeper).not.toHaveProperty('persona');
+  });
   const withPath = (path: string) => {
     const data = defaults();
     data.sites.picked = { a: [{ id: 'r', title: 'Feed', hide: [], path }] };

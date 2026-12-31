@@ -1,4 +1,5 @@
 /** The rule model. Pure functions, mirrored by android Engine.kt and tested by shared/vectors.json. */
+import limits from '../../shared/limits.json';
 
 export type Window = { days: number[]; start: number; end: number };
 type Close = 'none' | 'feeds' | 'all';
@@ -39,12 +40,8 @@ export const clockAt = (now = Date.now()): Clock => {
 export const dayKey = (at = new Date()): string =>
   `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}-${String(at.getDate()).padStart(2, '0')}`;
 
-const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
-export const MY_HOURS: Window[] = [
-  { days: EVERY_DAY, start: 570, end: 660 },
-  { days: EVERY_DAY, start: 1155, end: 1380 },
-  { days: EVERY_DAY, start: 1425, end: 180 },
-];
+/** The hours on offer before anybody sets their own: Monday to Friday, 9:00 to 17:00. */
+export const WORK_HOURS: Window = { days: [1, 2, 3, 4, 5], start: limits.workFrom, end: limits.workTo };
 
 const length = (w: Window) => (w.end > w.start ? w.end - w.start : w.end - w.start + DAY_MIN);
 
@@ -89,12 +86,6 @@ export function phaseAt(s: Session, now: number): Phase {
     : { phase: 'break', round, leftMs: cycle - into };
 }
 
-export function focusedMin(s: Session, now: number): number {
-  const at = phaseAt(s, now);
-  const current = at.phase === 'focus' ? Math.floor((s.focusMin * MIN - at.leftMs) / MIN) : s.focusMin;
-  return (at.round - 1) * s.focusMin + current;
-}
-
 /** Stretches of a day in minutes, the end not included. */
 export type Stretch = [from: number, to: number];
 
@@ -115,7 +106,7 @@ export function stretches(match: (minute: number) => boolean): Stretch[] {
 export const scheduled = (rule: Rule, day: number, minute: number): boolean =>
   rule.when === 'always' || inWindows(rule.windows, day, minute) === (rule.when === 'during');
 
-const usedSeconds = (rule: Rule, usage: Record<string, number>): number =>
+export const usedSeconds = (rule: Rule, usage: Record<string, number>): number =>
   rule.targets.reduce((sum, t) => sum + (usage[t] ?? 0), 0);
 
 export function verdict(target: string, rules: Rule[], usage: Record<string, number>, live: Live, at: Clock): Verdict {

@@ -3,6 +3,7 @@ package app.minwise.data
 import app.minwise.engine.Ask
 import app.minwise.engine.Keeper
 import app.minwise.engine.KeeperConfig
+import app.minwise.engine.Limits
 import app.minwise.engine.Reply
 import app.minwise.engine.Turn
 import java.io.IOException
@@ -23,7 +24,8 @@ import kotlinx.serialization.json.putJsonArray
 
 /** The connection to an AI service that speaks the OpenAI chat format. */
 object AiClient {
-    private const val TIMEOUT_MS = 20_000
+    private const val TIMEOUT_MS = Limits.AI_SECONDS * 1000
+    private val messages get() = Gatekeeper.keeper.messages
 
     /** A failure whose message is written for the user. */
     class Refused(message: String) : IOException(message)
@@ -36,21 +38,21 @@ object AiClient {
     suspend fun answer(keeper: KeeperConfig, chat: String, turns: List<Turn>, ask: Ask): Reply {
         val gatekeeper = Gatekeeper.keeper
         gatekeeper.refusal(keeper.ai.url)?.let { throw Refused(it) }
-        val messages = listOf("system" to gatekeeper.systemPrompt(keeper, ask)) +
+        val conversation = listOf("system" to gatekeeper.systemPrompt(keeper, ask)) +
             turns.map { (if (it.mine) "user" else "assistant") to it.sent }
         suspend fun complete(messages: List<Pair<String, String>>): String {
             val body = request(keeper.ai.model.trim(), messages)
             return contentOf(runInterruptible(Dispatchers.IO) { post(keeper, chat, body) })
         }
         return withTimeoutOrNull(TIMEOUT_MS.toLong()) {
-            val first = complete(messages)
+            val first = complete(conversation)
             try {
                 gatekeeper.parseReply(first)
             } catch (_: IllegalArgumentException) {
                 val said = if (first.isBlank()) emptyList() else listOf("assistant" to first)
-                gatekeeper.parseReply(complete(messages + said + ("user" to gatekeeper.again)))
+                gatekeeper.parseReply(complete(conversation + said + ("user" to gatekeeper.again)))
             }
-        } ?: throw Refused("No answer within ${TIMEOUT_MS / 1000} seconds. Check the address.")
+        } ?: throw Refused(Keeper.filled(messages.timeout, Limits.AI_SECONDS))
     }
 
     private fun request(model: String, messages: List<Pair<String, String>>) = buildJsonObject {
@@ -68,8 +70,8 @@ object AiClient {
     /** Why there is no answer, in words for the user. */
     fun failure(e: Exception): String = when (e) {
         is Refused -> e.message.orEmpty()
-        is IOException -> "Could not reach the AI service. Check your connection and the address."
-        else -> Keeper.UNREADABLE
+        is IOException -> messages.unreachable
+        else -> messages.unreadable
     }
 
     private fun post(keeper: KeeperConfig, chat: String, body: String): String {
@@ -86,7 +88,7 @@ object AiClient {
             if (keeper.ai.key.isNotBlank()) connection.setRequestProperty("authorization", "Bearer ${keeper.ai.key.trim()}")
             connection.outputStream.use { it.write(body.encodeToByteArray()) }
             val code = connection.responseCode
-            if (code !in 200..299) throw Refused("The AI service answered $code.")
+            if (code !in 200..299) throw Refused(Keeper.filled(messages.status, code))
             return connection.inputStream.use { it.readBytes().decodeToString() }
         } finally {
             connection.disconnect()

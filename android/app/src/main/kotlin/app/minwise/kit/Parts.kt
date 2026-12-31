@@ -4,7 +4,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -12,7 +11,6 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,7 +52,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -85,8 +82,6 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -106,7 +101,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import app.minwise.data.Apps
 import app.minwise.engine.MIN
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -222,7 +216,6 @@ fun Tile(
     modifier: Modifier = Modifier,
     glow: Color? = Mw.colors.glow,
     corner: Boolean = false,
-    padding: Dp = 16.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val c = Mw.colors
@@ -232,7 +225,7 @@ fun Tile(
             if (glow != null) {
                 if (corner) glow(glow, 1f, 1f, .68f, .9f) else glow(glow, .5f, 1.12f, .84f, .63f)
             }
-        }.padding(padding),
+        }.padding(16.dp),
         content = content,
     )
 }
@@ -541,47 +534,5 @@ fun MwDialog(
             content()
             Row(Modifier.fillMaxWidth().padding(top = 24.dp), Arrangement.spacedBy(8.dp, Alignment.End), Alignment.CenterVertically, buttons)
         }
-    }
-}
-
-@Composable
-fun AppIcon(id: String, size: Dp, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    val px = with(LocalDensity.current) { 48.dp.roundToPx() }
-    val icon by produceState(Apps.cachedIcon(id), id) { if (value == null) value = Apps.icon(context, id, px) }
-    val shown = icon
-    if (shown != null) Image(shown, null, modifier.size(size))
-    else Box(modifier.size(size).clip(RoundedCornerShape(10.dp)).background(Mw.colors.glass))
-}
-
-@Composable
-fun AppIcons(ids: List<String>, size: Dp = 28.dp, max: Int = 5) {
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        val shown = if (ids.size > max) ids.take(max - 1) else ids
-        shown.forEach { AppIcon(it, size) }
-        if (ids.size > shown.size) Text("+${ids.size - shown.size}", style = Type.small, color = Mw.colors.muted)
-    }
-}
-
-@Composable
-fun rememberAppName(id: String): String {
-    val context = LocalContext.current
-    return remember(id) { Apps.name(context, id) }
-}
-
-@Composable
-fun AppsRow(ids: List<String>, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Row(
-        modifier.fillMaxWidth().clickable(remember { MutableInteractionSource() }, ripple(), role = Role.Button, onClick = onClick)
-            .heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (ids.isEmpty()) {
-            Text("Choose apps", Modifier.weight(1f), style = Type.row, color = Mw.colors.text)
-        } else {
-            Box(Modifier.weight(1f)) { AppIcons(ids, 32.dp, 6) }
-            Text("Change", style = Type.label, color = Mw.colors.muted)
-        }
-        Icon(Icons.Next, null, Modifier.padding(start = 8.dp).size(20.dp), tint = Mw.colors.muted)
     }
 }

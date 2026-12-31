@@ -25,6 +25,7 @@ import app.minwise.data.AppData
 import app.minwise.data.Store
 import app.minwise.data.dayOf
 import app.minwise.data.span
+import app.minwise.engine.Limits
 import app.minwise.kit.GlassButton
 import app.minwise.kit.Head
 import app.minwise.kit.Heading
@@ -33,9 +34,9 @@ import app.minwise.kit.LineSlider
 import app.minwise.kit.Mw
 import app.minwise.kit.Note
 import app.minwise.kit.Page
-import app.minwise.kit.Slide
 import app.minwise.kit.Tile
 import app.minwise.kit.Type
+import app.minwise.kit.minutesSlide
 import kotlinx.coroutines.launch
 
 @Composable
@@ -44,14 +45,12 @@ fun SettingsScreen(data: AppData, onBack: () -> Unit) {
     Page(header = { Head("Settings", onBack) }) {
         Heading("Daily goal", first = true)
         Tile {
-        Text(span(data.goalMin), style = Type.word, color = c.text)
-        Note("The most time you want these apps to take in a day. It closes nothing by itself.", color = c.text.copy(alpha = .82f))
-        LineSlider(
-            Slide(data.goalMin, 5..240, "Daily goal", from = 5, step = { if (it >= 60) 5 else 1 }) { goal ->
-                Store.update { it.copy(goalMin = goal) }
-            },
-            Modifier.padding(top = 8.dp),
-        )
+            Text(span(data.goalMin), style = Type.word, color = c.text)
+            Note("The most time you want these apps to take in a day. It closes nothing by itself.", color = c.text.copy(alpha = .82f))
+            LineSlider(
+                minutesSlide(data.goalMin, Limits.GOAL_FROM..Limits.GOAL_TO, "Daily goal") { goal -> Store.update { it.copy(goalMin = goal) } },
+                Modifier.padding(top = 8.dp),
+            )
         }
 
         Heading("Access")

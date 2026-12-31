@@ -232,7 +232,11 @@ class GuardService : AccessibilityService() {
         }
     }
 
-    private fun closed(app: String) = Store.now.verdictFor(app, System.currentTimeMillis()).close == Close.ALL
+    private fun closed(app: String): Boolean {
+        val data = Store.now
+        val now = System.currentTimeMillis()
+        return data.verdictFor(app, now, usageNow(data, app, now)).close == Close.ALL
+    }
 
     private fun judge() {
         main.removeCallbacks(check)

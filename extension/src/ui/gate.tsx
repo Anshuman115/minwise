@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { givePass, passesToday, refuse, turnBack } from '../actions';
+import limits from '../../../shared/limits.json';
+import { givePass, passesToday, refuse } from '../actions';
 import { phaseAt } from '../engine';
 import { answerOnline, failure, greeting, holdSeconds, levelOf, quick, usesAi, withNote, type Reply, type Turn } from '../keeper';
 import { gateSite, TURNED_BACK } from '../messages';
 import { readKey } from '../secret';
 import { change } from '../store';
-import { countdown, reason, until } from '../words';
+import { countdown, minutesUnit, reason, until } from '../words';
 import { HoldButton } from './hold';
 import { Dial } from './instruments';
 import { data, Fav, Icon, mount, now, opensFor, site, Spinner, statusOf } from './kit';
@@ -14,20 +15,18 @@ const target = gateSite();
 /** A site can see this page's address and put it in a frame of its own. It only opens on the site it is about. */
 const framer = location.ancestorOrigins[0];
 
-const unit = (minutes: number) => (minutes === 1 ? 'minute' : 'minutes');
-
 function Gate() {
   const { keeper, live, log, rules } = data.value;
   const here = site(target)!;
   const title = here.title;
   const v = statusOf(target);
   const [chat] = useState(() => crypto.randomUUID());
-  const [turns, setTurns] = useState<Turn[]>(() => [{ from: 'keeper', text: greeting(keeper, title), action: 'ask', minutes: 0 }]);
+  const [turns, setTurns] = useState<Turn[]>(() => [{ from: 'keeper', text: greeting(levelOf(keeper.level), title), action: 'ask', minutes: 0 }]);
   const [busy, setBusy] = useState(false);
   const [text, setText] = useState('');
   const [problem, setProblem] = useState('');
   const [offer, setOffer] = useState<Reply | null>(null);
-  const [minutes, setMinutes] = useState(5);
+  const [minutes, setMinutes] = useState(limits.firstPass);
   const talk = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
 
@@ -71,15 +70,12 @@ function Gate() {
       setOffer(reply);
       setMinutes(reply.minutes);
     } else if (reply.action === 'hold') {
-      await refuse(target, levelOf(keeper.level).pauseMin, next.at(-1)!.text);
+      await refuse(target, levelOf(keeper.level).pauseMin);
     }
   };
 
-  const open = () => void givePass(target, minutes, turns.find(t => t.from === 'you')?.text);
-  const leave = async () => {
-    await turnBack(target);
-    parent.postMessage(TURNED_BACK, '*');
-  };
+  const open = () => void givePass(target, minutes, true);
+  const leave = () => parent.postMessage(TURNED_BACK, '*');
 
   const reply = (label: string) => (
     <form class="ask" onSubmit={e => { e.preventDefault(); void send(text); }}>
@@ -88,7 +84,7 @@ function Gate() {
     </form>
   );
   const dial = (max: number) => (
-    <Dial value={minutes} max={max} unit={unit(minutes)} label="Minutes to open" valueText={`${minutes} ${unit(minutes)}`} autoFocus onInput={setMinutes} />
+    <Dial value={minutes} max={max} unit={minutesUnit(minutes)} label="Minutes to open" valueText={`${minutes} ${minutesUnit(minutes)}`} autoFocus onInput={setMinutes} />
   );
   const no = (label: string) => <button class="no" onClick={leave}>{label}</button>;
   const opens = opensFor(target);
@@ -108,8 +104,8 @@ function Gate() {
           <>
             <Fav of={here} size={44} />
             <h1 id="question">How long do you need?</h1>
-            {dial(60)}
-            <HoldButton seconds={holdSeconds(minutes)} label={`Hold for ${holdSeconds(minutes)} seconds`} onDone={() => void givePass(target, minutes)} />
+            {dial(limits.maxPass)}
+            <HoldButton seconds={holdSeconds(minutes)} label={`Hold for ${holdSeconds(minutes)} seconds`} onDone={() => void givePass(target, minutes, false)} />
             {no('Not now')}
           </>
         )}

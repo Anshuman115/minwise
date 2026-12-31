@@ -90,8 +90,6 @@ private class Screen(val root: Snap, val screen: Box) {
         video = video,
     )
 
-    // Reddit
-
     fun reddit(): Surface? {
         if (shown("post_detail_scaffold") != null || shown("search_bar_field") != null) return null
         val home = shown("home_screen_surface")
@@ -102,8 +100,6 @@ private class Screen(val root: Snap, val screen: Box) {
         val name = if (home != null) "The home feed" else "This feed"
         return cover(name, feed, header?.box?.bottom ?: feed.box.top, shown("bottom_nav")?.box?.top ?: feed.box.bottom)
     }
-
-    // X
 
     fun x(): Surface? {
         val landing = shown("MainLanding") ?: return null
@@ -138,8 +134,6 @@ private class Screen(val root: Snap, val screen: Box) {
     private fun Snap.isRow() = scrollable && onScreen() && isWide() && box.height < screen.height / 10
     private fun Snap.isSelectedTab() = selected || children.any { it.selected }
     private fun Snap.says(label: String) = desc == label || children.any { it.desc == label }
-
-    // Instagram
 
     private fun ig(id: String) = shown(IG + id)
 
@@ -185,8 +179,6 @@ private class Screen(val root: Snap, val screen: Box) {
         val node = ig(tab) ?: return false
         return node.selected || node.find { it.id == "${IG}tab_icon" && it.selected } != null
     }
-
-    // YouTube
 
     private fun yt(id: String) = shown(YT + id)
 

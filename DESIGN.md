@@ -25,7 +25,7 @@ Passes a day are counted, never limited. The AI hears the number and mentions it
 
 Windows are `{ days, start, end }` in local minutes. `days` uses 0 = Sunday. Start is included, end is not. `end <= start` runs past midnight and belongs to the day it starts.
 
-`shared/vectors.json` holds the test cases. The Kotlin and TypeScript engines both run them. Change the model there first.
+`shared/vectors.json` holds the test cases. The Kotlin and TypeScript engines both run them. Change the model there first. Numbers both sides use are in `shared/limits.json`, the Gatekeeper's words in `shared/keeper.json`.
 
 ## The idea
 
@@ -44,7 +44,7 @@ Minwise is dark in both system themes. The photographs and glows are made for th
 | Focus | The water stays behind everything. The dial from 5 to 120 minutes, rounds, breaks, what stays closed, presets. |
 | Session | The countdown, when the break is, one bar with a part for every round and break, "Hold to end". |
 | Rules | A tile for each rule with its hours or its limit, in one line of words. A rule that is off has no glow. |
-| Gatekeeper | A sample chat on the card of the Gate that answers as the chosen strictness and voice would. Five buttons with rising bars for the strictness, chips for the voice. |
+| Gatekeeper | A sample chat on the card of the Gate that answers as the chosen strictness would. Five buttons with rising bars for the strictness, each with its own voice. |
 | Settings, sites, setup, editor, popup | The ground of their place, tiles, the same controls. |
 | Feed note and cover | The ground and glow of the Gate: what is closed, until when, what still works, a line to think about, the button. |
 | Widget | The mountains with the minute arc. While a pass runs: the minutes left of it. |

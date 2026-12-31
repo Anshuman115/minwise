@@ -1,7 +1,8 @@
 /** The drawn parts. Plain SVG that takes numbers and takes its colours from the CSS variables around it. */
 import { useEffect, useRef } from 'preact/hooks';
+import { DAY_MIN as DAY, type Stretch } from '../engine';
+import { timeText } from '../words';
 
-const DAY = 1440;
 const TAU = Math.PI * 2;
 const bound = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 /** A point on a circle, with the angle clockwise from twelve o'clock. */
@@ -35,11 +36,10 @@ type DialProps = {
   /** What one full turn stands for. */
   scale?: number;
   step?: number;
-  label?: string;
-  valueText?: string;
+  label: string;
+  valueText: string;
   autoFocus?: boolean;
-  /** Without it the dial only shows. */
-  onInput?: (value: number) => void;
+  onInput: (value: number) => void;
 };
 
 export function Dial({ value, unit, min = 1, max = 60, scale = 60, step = 1, label, valueText, autoFocus, onInput }: DialProps) {
@@ -51,7 +51,7 @@ export function Dial({ value, unit, min = 1, max = 60, scale = 60, step = 1, lab
   }, []);
   const set = (raw: number) => {
     const next = bound(Math.round(raw / step) * step, min, max);
-    if (next !== value) onInput!(next);
+    if (next !== value) onInput(next);
   };
   const pointed = (e: PointerEvent) => {
     const box = ref.current!.getBoundingClientRect();
@@ -71,7 +71,7 @@ export function Dial({ value, unit, min = 1, max = 60, scale = 60, step = 1, lab
     else rest += path;
   }
   const [x, y] = at(122, 122, 88, value / scale * TAU);
-  const slider = onInput && {
+  const slider = {
     role: 'slider' as const, tabindex: 0, 'aria-label': label, 'aria-valuemin': min, 'aria-valuemax': max, 'aria-valuenow': value, 'aria-valuetext': valueText,
     onPointerDown: (e: PointerEvent) => {
       if (e.button) return;
@@ -98,7 +98,7 @@ export function Dial({ value, unit, min = 1, max = 60, scale = 60, step = 1, lab
     },
   };
   return (
-    <svg ref={ref} class="dial" viewBox="0 0 244 244" width="244" height="244" {...(slider ?? { role: 'img', 'aria-label': label ?? `${value} ${unit}` })}>
+    <svg ref={ref} class="dial" viewBox="0 0 244 244" width="244" height="244" {...slider}>
       <circle cx="122" cy="122" r="78" fill="#0d0e1a" fill-opacity=".55" />
       <g stroke-width="2.4" stroke-linecap="round" fill="none">
         <path d={lit} style={{ stroke: 'var(--accent)' }} />
@@ -116,13 +116,13 @@ export function Dial({ value, unit, min = 1, max = 60, scale = 60, step = 1, lab
 }
 
 /** A day from midnight to midnight: the closed part lit, a dot at now. */
-export function Strip({ shut, now }: { shut: [from: number, to: number][]; now?: number }) {
+export function Strip({ shut, now }: { shut: Stretch[]; now: number }) {
   const x = (minute: number) => `${minute / DAY * 100}%`;
   return (
     <svg class="strip" width="100%" height="12" aria-hidden="true" stroke-width="4" stroke-linecap="round" style={{ display: 'block', boxSizing: 'border-box', padding: '0 6px', overflow: 'visible' }}>
       <line x1="0" x2="100%" y1="6" y2="6" stroke="#fff" stroke-opacity=".3" />
       {shut.map(([from, to]) => <line key={from} x1={x(from)} x2={x(to)} y1="6" y2="6" style={{ stroke: 'var(--accent)' }} />)}
-      {now !== undefined && <circle cx={x(now)} cy="6" r="5.5" fill="#fff" />}
+      <circle cx={x(now)} cy="6" r="5.5" fill="#fff" />
     </svg>
   );
 }
@@ -162,7 +162,7 @@ const POINTS = 160;
 const HEIGHT = 62;
 
 /** The day so far as one smooth line. `quarters` holds the seconds used in each quarter of an hour. */
-export function DayCurve({ quarters, minute, ticks, label }: { quarters: Record<string, number>; minute: number; ticks: { minute: number; text: string }[]; label: string }) {
+export function DayCurve({ quarters, minute, label }: { quarters: Record<string, number>; minute: number; label: string }) {
   const uses = Object.entries(quarters).map(([q, seconds]) => [(Number(q) + .5) * QUARTER, seconds / 60] as const);
   const level = Array.from({ length: POINTS + 1 }, (_, i) => {
     const t = i / POINTS * DAY;
@@ -178,7 +178,7 @@ export function DayCurve({ quarters, minute, ticks, label }: { quarters: Record<
       </svg>
       <line x1="0" x2="100%" y1={HEIGHT + 6} y2={HEIGHT + 6} stroke="#fff" stroke-opacity=".25" />
       <circle cx={`${now / POINTS * 100}%`} cy={y(now)} r="5" fill="#fff" />
-      {ticks.map(t => <text key={t.minute} x={`${t.minute / DAY * 100}%`} y={HEIGHT + 25} text-anchor="middle" font-size="13" fill="#fff" fill-opacity=".75">{t.text}</text>)}
+      {[6, 12, 18].map(hour => <text key={hour} x={`${hour / 24 * 100}%`} y={HEIGHT + 25} text-anchor="middle" font-size="13" fill="#fff" fill-opacity=".75">{timeText(hour * 60)}</text>)}
     </svg>
   );
 }

@@ -3,6 +3,8 @@ package app.minwise.engine
 import java.net.MalformedURLException
 import java.net.URL
 import kotlin.math.floor
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -15,17 +17,15 @@ import kotlinx.serialization.json.put
 
 /** The Gatekeeper: an AI model decides who gets a pass. Without one, an app opens after a long press. Mirrors extension/src/keeper.ts. */
 
-private const val KEEP_NOTES = 20
-const val NOTE_LENGTH = 160
-
+/** An empty [key] is never written, so a backup does not even name it. */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
-data class Ai(val url: String = "", val model: String = "", val key: String = "")
+data class Ai(val url: String = "", val model: String = "", @EncodeDefault(EncodeDefault.Mode.NEVER) val key: String = "")
 
 @Serializable
 data class KeeperConfig(
     val name: String = "Keeper",
-    val persona: String = "calm",
-    val level: Int = 3,
+    val level: Int = Limits.LEVEL,
     val goals: String = "",
     val memory: List<String> = emptyList(),
     val aiOn: Boolean = false,
@@ -33,7 +33,7 @@ data class KeeperConfig(
 )
 
 fun KeeperConfig.withNote(note: String): KeeperConfig =
-    copy(memory = (memory.filterNot { it.equals(note, ignoreCase = true) } + note).takeLast(KEEP_NOTES))
+    copy(memory = (memory.filterNot { it.equals(note, ignoreCase = true) } + note).takeLast(Limits.KEEP_NOTES))
 
 val KeeperConfig.usesAi: Boolean get() = aiOn && ai.url.isNotBlank()
 
@@ -44,10 +44,14 @@ val LEVELS = 1..5
 data class Level(
     val level: Int,
     val name: String,
-    /** What it says to a request, shown with the name. */
-    val says: String,
-    /** How long the chat pauses after three noes in ten minutes. */
+    /** How long the chat pauses after too many noes. */
     val pauseMin: Int,
+    /** How the AI is told to sound. */
+    val voice: String,
+    val greet: String,
+    /** How it says no and yes in a sample. */
+    val no: String,
+    val yes: String,
     /** What it does with a few requests, to show how strict it is. */
     val sample: List<Sample>,
 )
@@ -56,25 +60,24 @@ data class Level(
 @Serializable
 data class Sample(val you: String, val minutes: Int)
 
+/** What Minwise says itself when there is no answer from the AI. `{n}` is a number. */
 @Serializable
-data class Persona(
-    val id: String,
-    val name: String,
-    val about: String,
-    val greet: String,
-    /** How it says no and yes in a sample. */
-    val no: String,
-    val yes: String,
+data class Messages(
+    val badAddress: String,
+    val notEncrypted: String,
+    val unreachable: String,
+    val timeout: String,
+    val status: String,
+    val unreadable: String,
 )
 
 @Serializable
 private data class KeeperData(
     val levels: List<Level>,
-    val maxPass: Int,
     val quick: List<String>,
-    val defaultMinutes: Int,
+    val test: String,
+    val messages: Messages,
     val ownNetwork: String,
-    val personas: List<Persona>,
     val system: String,
     val again: String,
 )
@@ -102,9 +105,12 @@ class Keeper(json: String) {
     private val data = lenient.decodeFromString<KeeperData>(json)
     private val ownNetwork = Regex(data.ownNetwork, RegexOption.IGNORE_CASE)
 
-    val personas: List<Persona> get() = data.personas
     val levels: List<Level> get() = data.levels
     val quick: List<String> get() = data.quick
+    val messages: Messages get() = data.messages
+
+    /** The request that tries out a connection. */
+    val test: String get() = data.test
 
     /** Asks the model to repeat an answer that could not be read. */
     val again: String get() = data.again
@@ -113,7 +119,6 @@ class Keeper(json: String) {
         require(levels.map { it.level } == LEVELS.toList()) { "keeper.json must describe levels $LEVELS in order" }
     }
 
-    fun persona(id: String): Persona = data.personas.find { it.id == id } ?: data.personas.first()
     fun level(level: Int): Level = data.levels[level - 1]
 
     /** Why this address of an AI service is not used, or null when it is fine. */
@@ -124,40 +129,30 @@ class Keeper(json: String) {
             null
         }
         return when {
-            url?.protocol != "https" && url?.protocol != "http" -> "The address must start with https:// or http://."
+            url?.protocol != "https" && url?.protocol != "http" -> messages.badAddress
             // Without https, the key and the conversation can be read on the way.
-            url.protocol == "http" && !ownNetwork.matches(url.host) ->
-                "Use https:// for this address. http:// is only for a computer on your own network."
+            url.protocol == "http" && !ownNetwork.matches(url.host) -> messages.notEncrypted
             else -> null
         }
     }
 
-    /** The longest pass, in minutes. */
-    val maxPass: Int get() = data.maxPass
-
-    /** Without an AI, a pass opens after holding a button: a second for each minute, and four more. */
-    fun holdSeconds(minutes: Int): Int = 4 + minutes
-
-    /** A short chat that shows how [keeper] answers. */
-    fun sample(keeper: KeeperConfig, app: String): List<Turn> {
-        val voice = persona(keeper.persona)
-        return listOf(Turn(mine = false, text = greeting(keeper, app))) + level(keeper.level).sample.flatMap {
-            listOf(Turn(mine = true, text = it.you), Turn(mine = false, text = if (it.minutes == 0) voice.no else fill(voice.yes, mapOf("n" to it.minutes))))
+    /** A short chat that shows how strict [level] is and how it sounds. */
+    fun sample(level: Level, app: String): List<Turn> =
+        listOf(Turn(mine = false, text = greeting(level, app))) + level.sample.flatMap {
+            listOf(Turn(mine = true, text = it.you), Turn(mine = false, text = if (it.minutes == 0) level.no else filled(level.yes, it.minutes)))
         }
-    }
 
-    fun greeting(keeper: KeeperConfig, app: String): String = fill(persona(keeper.persona).greet, mapOf("app" to app))
+    fun greeting(level: Level, app: String): String = fill(level.greet, mapOf("app" to app))
 
     fun systemPrompt(keeper: KeeperConfig, ask: Ask): String {
-        val persona = persona(keeper.persona)
         val level = level(keeper.level)
         return fill(
             data.system,
             mapOf(
                 "name" to keeper.name, "app" to ask.app, "because" to ask.because,
-                "persona" to "${persona.name}. ${persona.about}", "time" to ask.time,
+                "voice" to level.voice, "time" to ask.time,
                 "level" to level.level, "levelName" to level.name, "used" to ask.passesToday,
-                "next" to ask.passesToday + 1, "maxPass" to data.maxPass,
+                "next" to ask.passesToday + 1, "maxPass" to Limits.MAX_PASS,
                 "goals" to keeper.goals.trim().ifEmpty { "none given" },
                 "memory" to keeper.memory.joinToString("; ").ifEmpty { "none" },
             ),
@@ -166,15 +161,15 @@ class Keeper(json: String) {
 
     /** Turns model output into a reply. A pass is never longer than an hour, whatever the model says. Throws when it cannot be read. */
     fun parseReply(content: String): Reply {
-        val json = requireNotNull(answerIn(content)) { UNREADABLE }
+        val json = requireNotNull(answerIn(content)) { messages.unreadable }
         val action = json.action()!!
         val wanted = (json["minutes"] as? JsonPrimitive)?.takeIf { !it.isString }?.doubleOrNull
-            ?.takeIf { it.isFinite() }?.let(::jsRound) ?: data.defaultMinutes
+            ?.takeIf { it.isFinite() }?.let(::jsRound) ?: Limits.UNSAID_PASS
         return Reply(
             say = json.string("say")!!.trim(),
             action = action,
-            minutes = if (action == Action.PASS) wanted.coerceIn(1, data.maxPass) else 0,
-            remember = json.string("remember")?.trim()?.take(NOTE_LENGTH)?.ifEmpty { null },
+            minutes = if (action == Action.PASS) wanted.coerceIn(1, Limits.MAX_PASS) else 0,
+            remember = json.string("remember")?.trim()?.take(Limits.NOTE_LENGTH)?.ifEmpty { null },
         )
     }
 
@@ -208,7 +203,12 @@ class Keeper(json: String) {
         string("action")?.trim()?.lowercase()?.let { word -> Action.entries.find { it.name.lowercase() == word } }
 
     companion object {
-        const val UNREADABLE = "The model answered in a form Minwise cannot read."
+        /** Without an AI, a pass opens after holding a button: a second for each minute, and a few more. */
+        fun holdSeconds(minutes: Int): Int = Limits.HOLD_EXTRA_SECONDS + minutes
+
+        /** [text] with the number in it. */
+        fun filled(text: String, n: Int): String = fill(text, mapOf("n" to n))
+
         private val control = Regex("[\\u0000-\\u001f]+")
         private val lenient = Json { ignoreUnknownKeys = true }
         private val slot = Regex("\\{(\\w+)\\}")

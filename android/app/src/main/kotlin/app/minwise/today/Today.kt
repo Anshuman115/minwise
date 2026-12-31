@@ -38,6 +38,8 @@ import androidx.compose.ui.unit.dp
 import app.minwise.access.ServiceOff
 import app.minwise.access.openAccessibilitySettings
 import app.minwise.access.rememberAccess
+import app.minwise.apps.AppIcon
+import app.minwise.apps.rememberAppName
 import app.minwise.data.AppData
 import app.minwise.data.Apps
 import app.minwise.data.Store
@@ -52,7 +54,6 @@ import app.minwise.engine.Close
 import app.minwise.engine.DAY_MIN
 import app.minwise.engine.Stretch
 import app.minwise.gate.GateActivity
-import app.minwise.kit.AppIcon
 import app.minwise.kit.DayCurve
 import app.minwise.kit.GlassButton
 import app.minwise.kit.HoursStrip
@@ -71,7 +72,6 @@ import app.minwise.kit.TopLine
 import app.minwise.kit.Type
 import app.minwise.kit.dayCurve
 import app.minwise.kit.minuteArc
-import app.minwise.kit.rememberAppName
 import app.minwise.kit.rememberNow
 import app.minwise.kit.weekBars
 import java.time.format.TextStyle

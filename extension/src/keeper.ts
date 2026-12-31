@@ -1,19 +1,13 @@
 import data from '../../shared/keeper.json';
+import limits from '../../shared/limits.json';
 
 /** The Gatekeeper: an AI model decides who gets a pass. Without one, a feed opens after a long press. Mirrored by android Keeper.kt. */
 
-type Persona = (typeof data.personas)[number];
-type Level = (typeof data.levels)[number];
+export type Level = (typeof data.levels)[number];
 type Action = 'ask' | 'pass' | 'hold';
-
-const KEEP_NOTES = 20;
-const NOTE_LENGTH = 160;
-const TIMEOUT_MS = 20_000;
-const UNREADABLE = 'The model answered in a form Minwise cannot read.';
 
 export type KeeperConfig = {
   name: string;
-  persona: string;
   level: number;
   goals: string;
   memory: string[];
@@ -26,26 +20,23 @@ export type Turn = { from: 'you'; text: string } | { from: 'keeper'; text: strin
 type Ask = { app: string; because: string; passesToday: number; at: Date };
 export type Reply = { say: string; action: Action; minutes: number; remember: string | null };
 
-export const personas = data.personas;
-export const levels = data.levels;
-export const quick = data.quick;
-export const personaOf = (id: string): Persona => data.personas.find(p => p.id === id) ?? data.personas[0]!;
+export const { levels, quick, test } = data;
 export const levelOf = (level: number): Level => data.levels[level - 1]!;
 
 /** Without an AI, a pass is earned by holding a button: the more minutes, the longer the hold. */
-export const holdSeconds = (minutes: number): number => 4 + minutes;
+export const holdSeconds = (minutes: number): number => limits.holdExtraSeconds + minutes;
 
 export const usesAi = (keeper: KeeperConfig): boolean => keeper.aiOn && !!keeper.ai.url.trim();
 
 export const fill = (text: string, values: Record<string, string | number>) =>
   text.replace(/\{(\w+)\}/g, (all, key: string) => (key in values ? String(values[key]) : all));
 
-export const greeting = (keeper: KeeperConfig, app: string): string => fill(personaOf(keeper.persona).greet, { app });
+export const greeting = (level: Level, app: string): string => fill(level.greet, { app });
 
 /** The model said something, but not in the form the prompt asks for. */
 class Unreadable extends Error {
   constructor() {
-    super(UNREADABLE);
+    super(data.messages.unreadable);
   }
 }
 
@@ -77,12 +68,12 @@ function answerIn(content: string) {
 /** Turns model output into a reply. A pass is never longer than an hour, whatever the model says. */
 export function parseReply(content: string): Reply {
   const { say, action, minutes, remember }: { say: string; action: Action; minutes?: unknown; remember?: unknown } = answerIn(content);
-  const wanted = typeof minutes === 'number' && Number.isFinite(minutes) ? Math.round(minutes) : data.defaultMinutes;
+  const wanted = typeof minutes === 'number' && Number.isFinite(minutes) ? Math.round(minutes) : limits.unsaidPass;
   return {
     say: say.trim(),
     action,
-    minutes: action === 'pass' ? Math.max(1, Math.min(wanted, data.maxPass)) : 0,
-    remember: typeof remember === 'string' && remember.trim() ? remember.trim().slice(0, NOTE_LENGTH) : null,
+    minutes: action === 'pass' ? Math.max(1, Math.min(wanted, limits.maxPass)) : 0,
+    remember: typeof remember === 'string' && remember.trim() ? remember.trim().slice(0, limits.noteLength) : null,
   };
 }
 
@@ -91,8 +82,8 @@ const OWN_NETWORK = new RegExp(data.ownNetwork, 'i');
 /** Why an address cannot be used, or null. Without https, the key and the conversation can be read on the way. */
 export function refusal(address: string): string | null {
   const { protocol, hostname } = URL.canParse(address.trim()) ? new URL(address.trim()) : { protocol: '', hostname: '' };
-  if (!/^https?:$/.test(protocol)) return 'The address must start with https:// or http://.';
-  if (protocol === 'http:' && !OWN_NETWORK.test(hostname)) return 'Use https:// for this address. http:// is only for a computer on your own network.';
+  if (!/^https?:$/.test(protocol)) return data.messages.badAddress;
+  if (protocol === 'http:' && !OWN_NETWORK.test(hostname)) return data.messages.notEncrypted;
   return null;
 }
 
@@ -103,15 +94,14 @@ export function refusal(address: string): string | null {
 export async function answerOnline(keeper: KeeperConfig, key: string, chat: string, turns: Turn[], ask: Ask): Promise<Reply> {
   const refused = refusal(keeper.ai.url);
   if (refused) throw new Error(refused);
-  const persona = personaOf(keeper.persona);
   const level = levelOf(keeper.level);
   const system = fill(data.system, {
-    name: keeper.name, app: ask.app, because: ask.because, persona: `${persona.name}. ${persona.about}`,
+    name: keeper.name, app: ask.app, because: ask.because, voice: level.voice,
     time: ask.at.toLocaleString('en-GB', { weekday: 'long', hour: '2-digit', minute: '2-digit' }),
-    level: level.level, levelName: level.name, used: ask.passesToday, next: ask.passesToday + 1, maxPass: data.maxPass,
+    level: level.level, levelName: level.name, used: ask.passesToday, next: ask.passesToday + 1, maxPass: limits.maxPass,
     goals: keeper.goals.trim() || 'none given', memory: keeper.memory.join('; ') || 'none',
   });
-  const signal = AbortSignal.timeout(TIMEOUT_MS);
+  const signal = AbortSignal.timeout(limits.aiSeconds * 1000);
   const messages = [
     { role: 'system', content: system },
     ...turns.map(t => ({ role: t.from === 'you' ? 'user' : 'assistant', content: sent(t) })),
@@ -125,7 +115,7 @@ export async function answerOnline(keeper: KeeperConfig, key: string, chat: stri
       body: JSON.stringify({ model: keeper.ai.model, messages }),
       signal,
     });
-    if (!response.ok) throw new Error(`The AI service answered ${response.status}.`);
+    if (!response.ok) throw new Error(fill(data.messages.status, { n: response.status }));
     const body = (await response.json()) as { choices?: { message?: { content?: string | null } }[] };
     return body.choices?.[0]?.message?.content ?? '';
   };
@@ -141,12 +131,12 @@ export async function answerOnline(keeper: KeeperConfig, key: string, chat: stri
 }
 
 export const withNote = (keeper: KeeperConfig, note: string): KeeperConfig =>
-  ({ ...keeper, memory: [...keeper.memory.filter(m => m.toLowerCase() !== note.toLowerCase()), note].slice(-KEEP_NOTES) });
+  ({ ...keeper, memory: [...keeper.memory.filter(m => m.toLowerCase() !== note.toLowerCase()), note].slice(-limits.keepNotes) });
 
 /** Why there is no answer, in words for the user. */
 export function failure(error: unknown): string {
   if (!(error instanceof Error)) return String(error);
-  if (error.name === 'TimeoutError') return `No answer within ${TIMEOUT_MS / 1000} seconds.`;
-  if (error instanceof TypeError) return 'Could not reach the AI service. Check your connection and the address.';
-  return error instanceof SyntaxError ? UNREADABLE : error.message;
+  if (error.name === 'TimeoutError') return fill(data.messages.timeout, { n: limits.aiSeconds });
+  if (error instanceof TypeError) return data.messages.unreachable;
+  return error instanceof SyntaxError ? data.messages.unreadable : error.message;
 }

@@ -25,7 +25,11 @@ let note: { host: HTMLElement; region: Region; text: HTMLElement } | null = null
 let gate: HTMLIFrameElement | null = null;
 let covered = false;
 
-const site = () => siteForHost(state.sites, location.hostname);
+/** The site of this page, while it is one the user has added. */
+const site = () => {
+  const found = siteForHost(state.sites, location.hostname);
+  return found && state.sites.on.includes(found.id) ? found : undefined;
+};
 
 let since = 0;
 let unsent = 0;
@@ -44,8 +48,9 @@ function count() {
 
 function flush() {
   count();
-  const seconds = Math.floor(unsent / 1000);
   const id = site()?.id;
+  if (!id) unsent = 0;
+  const seconds = Math.floor(unsent / 1000);
   if (!seconds || !id) return;
   unsent -= seconds * 1000;
   tellWorker({ type: 'use', site: id, seconds }).catch(() => undefined);
@@ -98,7 +103,7 @@ const NOTE_CSS = `
 :host{all:initial;display:block;width:100%;contain:content}
 section{color-scheme:dark;${cssVars()};box-sizing:border-box;max-width:min(420px,100% - 24px);margin:24px auto;padding:28px 22px 22px;border-radius:30px;text-align:center;background:radial-gradient(100% 58% at 50% 0,${card.glow},#0000),${card.base};font:400 16px/24px ${PAGE_FONT};color:var(--text)}
 h2{margin:0;font:500 28px/33px ${PAGE_FONT};letter-spacing:-.015em;text-wrap:balance}
-p{margin:10px 0 0;color:#c6c9d8;text-wrap:pretty}p:empty{display:none}.line{margin-top:16px;color:var(--text)}
+p{margin:10px 0 0;color:${card.muted};text-wrap:pretty}p:empty{display:none}.line{margin-top:16px;color:var(--text)}
 button{all:unset;display:block;box-sizing:border-box;width:100%;cursor:pointer;margin-top:22px;height:56px;border-radius:28px;background:var(--fill);color:var(--on-fill);font:600 17px/56px ${PAGE_FONT};text-align:center}
 button:hover{opacity:.92}
 button:focus-visible{outline:2px solid var(--text);outline-offset:3px}
@@ -140,7 +145,16 @@ function place() {
 
 function apply() {
   const here = site();
-  if (!here) return;
+  clearTimeout(timer);
+  if (!here) {
+    regions = [];
+    style.remove();
+    cover(false);
+    closeGate();
+    place();
+    observer.disconnect();
+    return;
+  }
   href = location.href;
   count();
   const at = clockAt();
@@ -169,7 +183,6 @@ function apply() {
   if (regions.length || covered) observer.observe(root, { childList: true, subtree: true });
   else observer.disconnect();
 
-  clearTimeout(timer);
   const wait = nextCheckMs(here.id, state.rules, usage, state.live, at);
   // Long timers drift through sleep, so look again at least every 15 minutes.
   if (wait !== null) timer = window.setTimeout(apply, Math.min(wait, 900_000));

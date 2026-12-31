@@ -1,13 +1,13 @@
 {
-  "comment": "Run by extension/test/engine.test.ts and android EngineTest.kt. day: 0 = Sunday. minute: local minute of the day. Times in ms are relative: now = 0 unless given. windows \"myHours\" stands for MY_HOURS, which each engine keeps itself.",
+  "comment": "Run by extension/test/engine.test.ts and android EngineTest.kt. day: 0 = Sunday. minute: local minute of the day. Times in ms are relative: now = 0 unless given.",
   "windows": [
-    { "name": "before the morning window", "windows": "myHours", "day": 1, "minute": 569, "active": false, "flipIn": 1 },
-    { "name": "start is included", "windows": "myHours", "day": 1, "minute": 570, "active": true, "flipIn": 90 },
-    { "name": "end is excluded", "windows": "myHours", "day": 1, "minute": 660, "active": false, "flipIn": 495 },
-    { "name": "gap between evening windows", "windows": "myHours", "day": 1, "minute": 1380, "active": false, "flipIn": 45 },
-    { "name": "before midnight", "windows": "myHours", "day": 6, "minute": 1439, "active": true, "flipIn": 181 },
-    { "name": "after midnight", "windows": "myHours", "day": 0, "minute": 0, "active": true, "flipIn": 180 },
-    { "name": "overnight end is excluded", "windows": "myHours", "day": 0, "minute": 180, "active": false, "flipIn": 390 },
+    { "name": "before the morning window", "windows": [{ "days": [0, 1, 2, 3, 4, 5, 6], "start": 570, "end": 660 }, { "days": [0, 1, 2, 3, 4, 5, 6], "start": 1155, "end": 1380 }, { "days": [0, 1, 2, 3, 4, 5, 6], "start": 1425, "end": 180 }], "day": 1, "minute": 569, "active": false, "flipIn": 1 },
+    { "name": "start is included", "windows": [{ "days": [0, 1, 2, 3, 4, 5, 6], "start": 570, "end": 660 }, { "days": [0, 1, 2, 3, 4, 5, 6], "start": 1155, "end": 1380 }, { "days": [0, 1, 2, 3, 4, 5, 6], "start": 1425, "end": 180 }], "day": 1, "minute": 570, "active": true, "flipIn": 90 },
+    { "name": "end is excluded", "windows": [{ "days": [0, 1, 2, 3, 4, 5, 6], "start": 570, "end": 660 }, { "days": [0, 1, 2, 3, 4, 5, 6], "start": 1155, "end": 1380 }, { "days": [0, 1, 2, 3, 4, 5, 6], "start": 1425, "end": 180 }], "day": 1, "minute": 660, "active": false, "flipIn": 495 },
+    { "name": "gap between evening windows", "windows": [{ "days": [0, 1, 2, 3, 4, 5, 6], "start": 570, "end": 660 }, { "days": [0, 1, 2, 3, 4, 5, 6], "start": 1155, "end": 1380 }, { "days": [0, 1, 2, 3, 4, 5, 6], "start": 1425, "end": 180 }], "day": 1, "minute": 1380, "active": false, "flipIn": 45 },
+    { "name": "before midnight", "windows": [{ "days": [0, 1, 2, 3, 4, 5, 6], "start": 570, "end": 660 }, { "days": [0, 1, 2, 3, 4, 5, 6], "start": 1155, "end": 1380 }, { "days": [0, 1, 2, 3, 4, 5, 6], "start": 1425, "end": 180 }], "day": 6, "minute": 1439, "active": true, "flipIn": 181 },
+    { "name": "after midnight", "windows": [{ "days": [0, 1, 2, 3, 4, 5, 6], "start": 570, "end": 660 }, { "days": [0, 1, 2, 3, 4, 5, 6], "start": 1155, "end": 1380 }, { "days": [0, 1, 2, 3, 4, 5, 6], "start": 1425, "end": 180 }], "day": 0, "minute": 0, "active": true, "flipIn": 180 },
+    { "name": "overnight end is excluded", "windows": [{ "days": [0, 1, 2, 3, 4, 5, 6], "start": 570, "end": 660 }, { "days": [0, 1, 2, 3, 4, 5, 6], "start": 1155, "end": 1380 }, { "days": [0, 1, 2, 3, 4, 5, 6], "start": 1425, "end": 180 }], "day": 0, "minute": 180, "active": false, "flipIn": 390 },
     { "name": "overnight belongs to its start day", "windows": [{ "days": [5], "start": 1320, "end": 120 }], "day": 6, "minute": 60, "active": true, "flipIn": 60 },
     { "name": "next night is not covered", "windows": [{ "days": [5], "start": 1320, "end": 120 }], "day": 0, "minute": 60, "active": false, "flipIn": 8460 },
     { "name": "same start and end is a full day", "windows": [{ "days": [1], "start": 0, "end": 0 }], "day": 1, "minute": 700, "active": true, "flipIn": 740 },
@@ -18,17 +18,17 @@
   "verdicts": [
     {
       "name": "feeds close during hours",
-      "rules": [{ "id": "a", "on": true, "targets": ["x"], "close": "feeds", "when": "during", "windows": "myHours", "limitMin": null }],
+      "rules": [{ "id": "a", "on": true, "targets": ["x"], "close": "feeds", "when": "during", "windows": [{ "days": [0, 1, 2, 3, 4, 5, 6], "start": 570, "end": 660 }, { "days": [0, 1, 2, 3, 4, 5, 6], "start": 1155, "end": 1380 }, { "days": [0, 1, 2, 3, 4, 5, 6], "start": 1425, "end": 180 }], "limitMin": null }],
       "target": "x", "day": 1, "minute": 600, "usage": {}, "state": {}, "close": "feeds", "why": "schedule", "by": "a"
     },
     {
       "name": "open outside hours",
-      "rules": [{ "id": "a", "on": true, "targets": ["x"], "close": "feeds", "when": "during", "windows": "myHours", "limitMin": null }],
+      "rules": [{ "id": "a", "on": true, "targets": ["x"], "close": "feeds", "when": "during", "windows": [{ "days": [0, 1, 2, 3, 4, 5, 6], "start": 570, "end": 660 }, { "days": [0, 1, 2, 3, 4, 5, 6], "start": 1155, "end": 1380 }, { "days": [0, 1, 2, 3, 4, 5, 6], "start": 1425, "end": 180 }], "limitMin": null }],
       "target": "x", "day": 1, "minute": 800, "usage": {}, "state": {}, "close": "none", "why": null, "by": null
     },
     {
       "name": "except inverts the hours",
-      "rules": [{ "id": "a", "on": true, "targets": ["x"], "close": "feeds", "when": "except", "windows": "myHours", "limitMin": null }],
+      "rules": [{ "id": "a", "on": true, "targets": ["x"], "close": "feeds", "when": "except", "windows": [{ "days": [0, 1, 2, 3, 4, 5, 6], "start": 570, "end": 660 }, { "days": [0, 1, 2, 3, 4, 5, 6], "start": 1155, "end": 1380 }, { "days": [0, 1, 2, 3, 4, 5, 6], "start": 1425, "end": 180 }], "limitMin": null }],
       "target": "x", "day": 1, "minute": 800, "usage": {}, "state": {}, "close": "feeds", "why": "schedule", "by": "a"
     },
     {
@@ -53,7 +53,7 @@
     },
     {
       "name": "a limit outside its hours does not close",
-      "rules": [{ "id": "a", "on": true, "targets": ["x"], "close": "all", "when": "during", "windows": "myHours", "limitMin": 30 }],
+      "rules": [{ "id": "a", "on": true, "targets": ["x"], "close": "all", "when": "during", "windows": [{ "days": [0, 1, 2, 3, 4, 5, 6], "start": 570, "end": 660 }, { "days": [0, 1, 2, 3, 4, 5, 6], "start": 1155, "end": 1380 }, { "days": [0, 1, 2, 3, 4, 5, 6], "start": 1425, "end": 180 }], "limitMin": 30 }],
       "target": "x", "day": 1, "minute": 800, "usage": { "x": 9000 }, "state": {}, "close": "none", "why": null, "by": null
     },
     {
@@ -109,7 +109,7 @@
     { "name": "waits for the rest of the limit", "rules": [{ "id": "a", "on": true, "targets": ["x"], "close": "all", "when": "always", "windows": [], "limitMin": 10 }], "target": "x", "now": 30000, "day": 1, "minute": 600, "usage": { "x": 540 }, "state": {}, "waitMs": 60000 },
     { "name": "a used limit is looked at every full hour, until midnight clears it", "rules": [{ "id": "a", "on": true, "targets": ["x"], "close": "all", "when": "always", "windows": [], "limitMin": 10 }], "target": "x", "now": 30000, "day": 1, "minute": 600, "usage": { "x": 600 }, "state": {}, "waitMs": 3570000 },
     { "name": "the end of a pass comes first", "rules": [{ "id": "a", "on": true, "targets": ["x"], "close": "all", "when": "always", "windows": [], "limitMin": 10 }], "target": "x", "now": 30000, "day": 1, "minute": 600, "usage": { "x": 600 }, "state": { "passes": { "x": 35000 } }, "waitMs": 5000 },
-    { "name": "hours wait for their next edge", "rules": [{ "id": "a", "on": true, "targets": ["x"], "close": "feeds", "when": "during", "windows": "myHours", "limitMin": null }], "target": "x", "now": 30000, "day": 1, "minute": 600, "usage": {}, "state": {}, "waitMs": 3570000 },
+    { "name": "hours wait for their next edge", "rules": [{ "id": "a", "on": true, "targets": ["x"], "close": "feeds", "when": "during", "windows": [{ "days": [0, 1, 2, 3, 4, 5, 6], "start": 570, "end": 660 }, { "days": [0, 1, 2, 3, 4, 5, 6], "start": 1155, "end": 1380 }, { "days": [0, 1, 2, 3, 4, 5, 6], "start": 1425, "end": 180 }], "limitMin": null }], "target": "x", "now": 30000, "day": 1, "minute": 600, "usage": {}, "state": {}, "waitMs": 3570000 },
     { "name": "no rule, nothing to wait for", "rules": [{ "id": "a", "on": true, "targets": ["x"], "close": "all", "when": "always", "windows": [], "limitMin": 10 }], "target": "y", "now": 30000, "day": 1, "minute": 600, "usage": {}, "state": {}, "waitMs": null }
   ],
   "openings": [
@@ -178,7 +178,6 @@
     { "name": "a no from ten minutes ago no longer counts", "log": [{ "kind": "hold", "target": "x", "agoMin": 10, "minutes": 0 }, { "kind": "hold", "target": "x", "agoMin": 1, "minutes": 0 }], "pauses": false },
     { "name": "a no about another feed does not count", "log": [{ "kind": "hold", "target": "y", "agoMin": 2, "minutes": 0 }, { "kind": "hold", "target": "x", "agoMin": 1, "minutes": 0 }], "pauses": false },
     { "name": "a pass starts the count again", "log": [{ "kind": "hold", "target": "x", "agoMin": 4, "minutes": 0 }, { "kind": "hold", "target": "x", "agoMin": 3, "minutes": 0 }, { "kind": "pass", "target": "x", "agoMin": 2, "minutes": 1 }, { "kind": "hold", "target": "x", "agoMin": 1, "minutes": 0 }], "pauses": false },
-    { "name": "a pause starts the count again", "log": [{ "kind": "hold", "target": "x", "agoMin": 6, "minutes": 0 }, { "kind": "hold", "target": "x", "agoMin": 5, "minutes": 0 }, { "kind": "hold", "target": "x", "agoMin": 4, "minutes": 2 }, { "kind": "hold", "target": "x", "agoMin": 1, "minutes": 0 }], "pauses": false },
-    { "name": "turning back does not start the count again", "log": [{ "kind": "hold", "target": "x", "agoMin": 3, "minutes": 0 }, { "kind": "leave", "target": "x", "agoMin": 2, "minutes": 0 }, { "kind": "hold", "target": "x", "agoMin": 1, "minutes": 0 }], "pauses": true }
+    { "name": "a pause starts the count again", "log": [{ "kind": "hold", "target": "x", "agoMin": 6, "minutes": 0 }, { "kind": "hold", "target": "x", "agoMin": 5, "minutes": 0 }, { "kind": "hold", "target": "x", "agoMin": 4, "minutes": 2 }, { "kind": "hold", "target": "x", "agoMin": 1, "minutes": 0 }], "pauses": false }
   ]
 }

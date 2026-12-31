@@ -25,11 +25,11 @@ class ModelTest {
     }
 
     @Test
-    fun dataWithAnEmergencyPassFromAnOlderVersionStillReads() {
-        val old = """{"goalMin":45,"live":{"emergencyUntil":${now + MIN}},"events":[{"at":$now,"kind":"emergency","minutes":60}]}"""
+    fun dataFromOlderVersionsStillReads() {
+        val old = """{"goalMin":45,"live":{"emergencyUntil":${now + MIN}},"keeper":{"persona":"dry","level":4},"events":[
+            {"at":$now,"kind":"emergency","minutes":60},{"at":$now,"kind":"leave","target":"x"},{"at":$now,"kind":"pass","target":"x","minutes":5,"why":"reply"}]}"""
         val data = Store.json.decodeFromString<AppData>(old)
-        assertEquals(45, data.goalMin)
-        assertEquals(60, data.events.single().minutes)
+        assertEquals(listOf(45, 4, 3), listOf(data.goalMin, data.keeper.level, data.events.size))
     }
 
     @Test
@@ -55,10 +55,10 @@ class ModelTest {
 
     @Test
     fun aPassEndsTheHoldAndCountsToday() {
-        val data = AppData(live = Live(holds = mapOf("x" to now + MIN))).withPass("x", 5, "reply", now)
+        val data = AppData(live = Live(holds = mapOf("x" to now + MIN))).withPass("x", 5, byAi = true, now)
         assertEquals(Live(passes = mapOf("x" to now + 5 * MIN)), data.live)
         assertEquals(1, data.countToday(EventKind.PASS, now))
         assertEquals(0, data.countToday(EventKind.PASS, now + 2 * 24 * 60 * MIN))
-        assertEquals("time earned by holding the button is not an AI pass", 1, data.withPass("x", 5, null, now).aiPassesToday(now))
+        assertEquals("time earned by holding the button is not an AI pass", 1, data.withPass("x", 5, byAi = false, now).aiPassesToday(now))
     }
 }

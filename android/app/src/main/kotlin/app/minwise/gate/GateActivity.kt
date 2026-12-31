@@ -15,7 +15,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import app.minwise.data.Store
 import app.minwise.data.verdictFor
-import app.minwise.data.withLeave
 import app.minwise.engine.Close
 import app.minwise.guard.Hush
 import app.minwise.kit.Look
@@ -88,12 +87,8 @@ class GateActivity : ComponentActivity() {
     }
 
     private fun notNow() {
-        val target = model.target
-        val now = System.currentTimeMillis()
-        val close = Store.now.verdictFor(target, now).close
-        if (close != Close.NONE) Store.update { it.withLeave(target, now) }
         // With only its feeds closed the app itself is open, so there is something to go back to.
-        if (isOver && close == Close.ALL) {
+        if (isOver && Store.now.verdictFor(model.target, System.currentTimeMillis()).close == Close.ALL) {
             startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
         finish()

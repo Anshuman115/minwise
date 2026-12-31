@@ -6,7 +6,6 @@ import { Rounds } from './instruments';
 import { HoldButton } from './hold';
 import { now } from './kit';
 
-/** A session that is under way. */
 export function Running({ session }: { session: NonNullable<Data['live']['session']> }) {
   const { phase, round, leftMs } = phaseAt(session, now.value);
   const time = (at: number) => timeText(clockAt(at).minute);
@@ -21,7 +20,7 @@ export function Running({ session }: { session: NonNullable<Data['live']['sessio
   return (
     <div class="running">
       <p class="count" role="timer" aria-label={`${span(Math.ceil(leftMs / MIN))} left`}>{countdown(leftMs)}</p>
-      <p class="next">{phase === 'break' ? `Back at ${time(now.value + leftMs)}` : round < session.rounds ? `Break at ${time(now.value + leftMs)}` : 'Last round'}</p>
+      <p>{phase === 'break' ? `Back at ${time(now.value + leftMs)}` : round < session.rounds ? `Break at ${time(now.value + leftMs)}` : 'Last round'}</p>
       <div class="progress">
         <Rounds parts={parts} />
         <p><span>{session.rounds > 1 ? `Round ${round} of ${session.rounds}` : span(session.focusMin)}</span><span>Done at {time(session.startedAt + sessionMs(session))}</span></p>

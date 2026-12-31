@@ -4,11 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -31,7 +29,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -55,14 +52,13 @@ import app.minwise.data.targets
 import app.minwise.engine.Ai
 import app.minwise.engine.KeeperConfig
 import app.minwise.engine.Level
-import app.minwise.engine.NOTE_LENGTH
+import app.minwise.engine.Limits
 import app.minwise.gate.Bubble
 import app.minwise.kit.Divide
 import app.minwise.kit.Field
 import app.minwise.kit.GlassButton
 import app.minwise.kit.Heading
 import app.minwise.kit.Icons
-import app.minwise.kit.Look
 import app.minwise.kit.Mw
 import app.minwise.kit.Note
 import app.minwise.kit.Page
@@ -72,7 +68,7 @@ import app.minwise.kit.SwitchRow
 import app.minwise.kit.TapIcon
 import app.minwise.kit.TopLine
 import app.minwise.kit.Type
-import app.minwise.kit.glow
+import app.minwise.kit.gateCard
 import kotlinx.coroutines.launch
 
 @Composable
@@ -82,18 +78,17 @@ fun KeeperScreen(data: AppData, onSettings: () -> Unit) {
     val gatekeeper = Gatekeeper.keeper
     val level = gatekeeper.level(k.level)
     Page(header = { TopLine("Gatekeeper") { TapIcon(Icons.Settings, "Settings", onSettings) } }) {
-        Sample(data)
+        Sample(level, data.targets.firstOrNull())
         Row(Modifier.fillMaxWidth().padding(start = 6.dp, top = 26.dp, end = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Text("Strictness", Modifier.weight(1f).semantics { heading() }, style = Type.row, color = c.text)
             Text(level.name, Modifier.clearAndSetSemantics {}, style = Type.row, color = c.text)
         }
         Strictness(level.level, gatekeeper.levels)
         Note(
-            "How good a reason the AI wants. You can argue with a no. Three within 10 min pause the chat for ${span(level.pauseMin)}.",
+            "How good a reason the AI wants, and how it talks. You can argue with a no. " +
+                "${Limits.NOES} noes within ${Limits.NOES_WITHIN_MIN} min pause the chat for ${span(level.pauseMin)}.",
             Modifier.padding(start = 6.dp, top = 12.dp, end = 6.dp), color = c.text,
         )
-
-        Voices(k)
         Note(
             "With an AI connected, the Gatekeeper asks what you need and only its answer opens something that is closed. Without one, you hold a button to open it.",
             Modifier.padding(start = 6.dp, top = 20.dp, end = 6.dp, bottom = 20.dp), color = c.text,
@@ -114,19 +109,16 @@ fun KeeperScreen(data: AppData, onSettings: () -> Unit) {
     }
 }
 
-/** How the chosen strictness and voice would answer, on the card of the Gate. */
+/** How [level] would answer, on the card of the Gate. */
 @Composable
-private fun Sample(data: AppData) {
+private fun Sample(level: Level, target: String?) {
     val context = LocalContext.current
-    val first = data.targets.firstOrNull()
-    val app = remember(first) { first?.let { Apps.name(context, it) } ?: "Instagram" }
+    val app = remember(target) { target?.let { Apps.name(context, it) } ?: "Instagram" }
     Column(
-        Modifier.padding(horizontal = 4.dp).fillMaxWidth().clip(Mw.card).drawBehind {
-            drawRect(Look.gate.ground)
-            glow(Look.gate.glow, .5f, 0f, 1f, .58f)
-        }.padding(horizontal = 18.dp, vertical = 20.dp).semantics(mergeDescendants = true) {},
+        Modifier.padding(horizontal = 4.dp).fillMaxWidth().gateCard()
+            .padding(horizontal = 18.dp, vertical = 20.dp).semantics(mergeDescendants = true) {},
         Arrangement.spacedBy(10.dp),
-    ) { Gatekeeper.keeper.sample(data.keeper, app).forEach { Bubble(it) } }
+    ) { Gatekeeper.keeper.sample(level, app).forEach { Bubble(it) } }
 }
 
 /** Five buttons with rising bars. */
@@ -142,27 +134,6 @@ private fun Strictness(chosen: Int, levels: List<Level>) {
                     .semantics { contentDescription = level.name }.padding(bottom = 11.dp),
                 Alignment.BottomCenter,
             ) { Box(Modifier.width(8.dp).height((10 + 7 * level.level).dp).background(if (on) Color(0xFF5B4BB8) else c.text.copy(alpha = .65f), RoundedCornerShape(4.dp))) }
-        }
-    }
-}
-
-@Composable
-private fun Voices(config: KeeperConfig) {
-    val c = Mw.colors
-    val chosen = Gatekeeper.keeper.persona(config.persona)
-    Row(Modifier.fillMaxWidth().padding(start = 6.dp, top = 24.dp, end = 6.dp, bottom = 10.dp), Arrangement.spacedBy(12.dp)) {
-        Text("Voice", Modifier.weight(1f).semantics { heading() }, style = Type.row, color = c.text)
-        Note(chosen.about, color = c.text)
-    }
-    FlowRow(Modifier.fillMaxWidth().selectableGroup(), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
-        Gatekeeper.keeper.personas.forEach { voice ->
-            val on = voice.id == chosen.id
-            Box(
-                Modifier.clip(RoundedCornerShape(22.dp)).background(if (on) c.fill else c.glass)
-                    .selectable(on, role = Role.RadioButton) { KeeperEdits.change { it.copy(persona = voice.id) } }
-                    .heightIn(min = 44.dp).padding(horizontal = 16.dp, vertical = 10.dp),
-                Alignment.Center,
-            ) { Text(voice.name, style = Type.label, color = if (on) c.onFill else c.text) }
         }
     }
 }
@@ -228,7 +199,7 @@ private fun Notes(notes: List<String>) {
             editing = notes.size
         }, Modifier.padding(top = 8.dp), icon = Icons.Plus)
     } else {
-        Field(text, { text = it.take(NOTE_LENGTH) }, "Note", Modifier.padding(top = 8.dp), keyboard = KeyboardOptions(KeyboardCapitalization.Sentences))
+        Field(text, { text = it.take(Limits.NOTE_LENGTH) }, "Note", Modifier.padding(top = 8.dp), keyboard = KeyboardOptions(KeyboardCapitalization.Sentences))
         Row(Modifier.padding(top = 8.dp), Arrangement.spacedBy(8.dp)) {
             GlassButton("Save note", ::save)
             QuietButton("Cancel", { editing = null })
@@ -251,7 +222,7 @@ private fun AiSection(k: KeeperConfig) {
     Panel {
         SwitchRow(
             "Let an AI decide", k.aiOn, { on -> KeeperEdits.change { it.copy(aiOn = on) } },
-            about = "Off, you hold a button to open an app. Nothing is sent.",
+            about = if (k.aiOn) "Only its answer opens something that is closed." else "Off. You hold a button to open an app. Nothing is sent.",
         )
     }
     if (!k.aiOn) return

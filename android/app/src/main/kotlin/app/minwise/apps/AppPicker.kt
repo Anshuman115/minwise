@@ -1,4 +1,4 @@
-package app.minwise.kit
+package app.minwise.apps
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -39,6 +39,19 @@ import androidx.compose.ui.unit.dp
 import app.minwise.data.AppInfo
 import app.minwise.data.Apps
 import app.minwise.data.FeedApp
+import app.minwise.kit.Divide
+import app.minwise.kit.Field
+import app.minwise.kit.Head
+import app.minwise.kit.Icons
+import app.minwise.kit.LocalBarSpace
+import app.minwise.kit.LocalRailSpace
+import app.minwise.kit.MainButton
+import app.minwise.kit.Mw
+import app.minwise.kit.Note
+import app.minwise.kit.TapIcon
+import app.minwise.kit.Tick
+import app.minwise.kit.Type
+import app.minwise.kit.WIDTH
 
 @Composable
 fun AppPicker(picked: List<String>, onPicked: (List<String>) -> Unit, modifier: Modifier = Modifier) {

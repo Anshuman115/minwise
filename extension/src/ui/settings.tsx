@@ -1,14 +1,16 @@
 import { useState } from 'preact/hooks';
+import limits from '../../../shared/limits.json';
 import { fromBackup, toBackup } from '../backup';
-import { originsOf } from '../sites';
-import { change, save } from '../store';
-import { data, Head, Range, say, sitesOn, Switch } from './kit';
+import { originsOf, sitesOn } from '../sites';
+import { change, save, type Data } from '../store';
+import { data, Head, Range, say, Switch } from './kit';
 
 export function SettingsPage() {
   const { prefs } = data.value;
   const [goal, setGoal] = useState(prefs.goalMin);
   const [error, setError] = useState('');
   const [missing, setMissing] = useState(false);
+  const origins = (sites: Data['sites']) => ({ origins: sitesOn(sites).flatMap(originsOf) });
   const setPrefs = (patch: Partial<typeof prefs>) => void change('prefs', p => ({ ...p, ...patch }));
 
   const download = () => {
@@ -28,8 +30,12 @@ export function SettingsPage() {
       await save(next);
       setGoal(next.prefs.goalMin);
       setError('');
-      setMissing(!(await chrome.permissions.contains({ origins: sitesOn().flatMap(originsOf) })));
-      say('Backup imported.', () => void save({ rules, sites, presets, keeper, prefs }));
+      setMissing(!(await chrome.permissions.contains(origins(next.sites ?? sites))));
+      say('Backup imported.', () => {
+        setGoal(prefs.goalMin);
+        setMissing(false);
+        void save({ rules, sites, presets, keeper, prefs });
+      });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -41,7 +47,7 @@ export function SettingsPage() {
         <section class="box">
           <h2>Daily goal</h2>
           <p class="muted">For all your sites together. Rules do the closing.</p>
-          <Range label="Daily goal" value={goal} max={240} min={5} onInput={min => { setGoal(min); setPrefs({ goalMin: min }); }} />
+          <Range label="Daily goal" value={goal} max={limits.goalTo} min={limits.goalFrom} onInput={min => { setGoal(min); setPrefs({ goalMin: min }); }} />
         </section>
         <section class="box">
           <div class="row"><h2 class="grow">Lines on closed feeds</h2>
@@ -58,7 +64,7 @@ export function SettingsPage() {
           </div>
           {error && <p class="stop" role="alert">{error}</p>}
           {missing && <div class="notice row wrap"><span class="grow">The browser has not given access to every site in this backup.</span>
-            <button class="btn main" onClick={async () => setMissing(!(await chrome.permissions.request({ origins: sitesOn().flatMap(originsOf) })))}>Give access</button></div>}
+            <button class="btn main" onClick={async () => setMissing(!(await chrome.permissions.request(origins(data.value.sites))))}>Give access</button></div>}
         </section>
       </div>
     </div>

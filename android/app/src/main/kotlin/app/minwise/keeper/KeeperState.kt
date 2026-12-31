@@ -1,10 +1,11 @@
 package app.minwise.keeper
 
 import app.minwise.data.AiClient
+import app.minwise.data.Gatekeeper
 import app.minwise.data.Store
 import app.minwise.engine.Ask
 import app.minwise.engine.KeeperConfig
-import app.minwise.engine.NOTE_LENGTH
+import app.minwise.engine.Limits
 import app.minwise.engine.Turn
 import app.minwise.engine.withNote
 import java.io.IOException
@@ -15,7 +16,7 @@ object KeeperEdits {
 
     /** Changes the note at [index], adds one past the end, and removes one that was emptied. */
     fun setNote(index: Int, text: String) {
-        val note = text.trim().take(NOTE_LENGTH)
+        val note = text.trim().take(Limits.NOTE_LENGTH)
         change { k ->
             when {
                 index !in k.memory.indices -> if (note.isEmpty()) k else k.withNote(note)
@@ -37,7 +38,7 @@ data class Tested(val ok: Boolean, val said: String)
 /** One real question to the connected model, so a good result means the Gate will work. */
 suspend fun testAi(keeper: KeeperConfig): Tested = try {
     val reply = AiClient.answer(
-        keeper, UUID.randomUUID().toString(), listOf(Turn(mine = true, text = "I need to tell Sam when dinner is, 5 minutes.")),
+        keeper, UUID.randomUUID().toString(), listOf(Turn(mine = true, text = Gatekeeper.keeper.test)),
         Ask("Instagram", "this is a test of the connection", 0, "Monday 12:00"),
     )
     Tested(true, "It answered: \"${reply.say}\"")

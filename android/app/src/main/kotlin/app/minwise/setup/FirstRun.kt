@@ -37,13 +37,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.minwise.access.AccessList
 import app.minwise.access.rememberAccess
-import app.minwise.data.list
+import app.minwise.apps.AppPicker
 import app.minwise.data.span
 import app.minwise.data.windowText
-import app.minwise.engine.MY_HOURS
-import app.minwise.engine.inWindows
-import app.minwise.engine.stretches
-import app.minwise.kit.AppPicker
+import app.minwise.engine.Limits
+import app.minwise.engine.Stretch
+import app.minwise.engine.WORK_HOURS
 import app.minwise.kit.ChoiceRow
 import app.minwise.kit.Divide
 import app.minwise.kit.GlassButton
@@ -55,9 +54,9 @@ import app.minwise.kit.Note
 import app.minwise.kit.Panel
 import app.minwise.kit.Photo
 import app.minwise.kit.QuietButton
-import app.minwise.kit.Slide
 import app.minwise.kit.Type
 import app.minwise.kit.WIDTH
+import app.minwise.kit.minutesSlide
 import app.minwise.kit.photo
 import app.minwise.kit.rememberPhoto
 import app.minwise.setup.SetupState.Plan
@@ -81,9 +80,9 @@ fun FirstRun() {
         ) {
             Panel {
                 ChoiceRow(plan == Plan.HOURS, { state.plan = Plan.HOURS }) {
-                    Text("My mornings and evenings", style = Type.row, color = Mw.colors.text)
-                    Note("${list(MY_HOURS.map(::windowText))}, every day")
-                    HoursStrip(stretches { inWindows(MY_HOURS, 1, it) }, Mw.colors.accent, Modifier.padding(top = 10.dp).clearAndSetSemantics {})
+                    Text("At set hours", style = Type.row, color = Mw.colors.text)
+                    Note("${windowText(WORK_HOURS)}, Monday to Friday")
+                    HoursStrip(listOf(Stretch(WORK_HOURS.start, WORK_HOURS.end)), Mw.colors.accent, Modifier.padding(top = 10.dp).clearAndSetSemantics {})
                 }
                 Divide(52.dp)
                 ChoiceRow(plan == Plan.ALWAYS, { state.plan = Plan.ALWAYS }) {
@@ -99,7 +98,7 @@ fun FirstRun() {
             if (plan == Plan.LIMIT) {
                 Text("${span(state.limit)} a day", Modifier.padding(start = 16.dp, top = 24.dp), style = Type.word, color = Mw.colors.text)
                 LineSlider(
-                    Slide(state.limit, 1..180, "Daily limit", from = 1, step = { if (it >= 60) 5 else 1 }, state = { "${span(it)} a day" }) { state.limit = it },
+                    minutesSlide(state.limit, Limits.LIMIT_FROM..Limits.LIMIT_TO, "Daily limit", state = { "${span(it)} a day" }) { state.limit = it },
                     Modifier.padding(horizontal = 16.dp),
                 )
             }

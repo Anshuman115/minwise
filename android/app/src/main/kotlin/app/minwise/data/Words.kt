@@ -114,5 +114,5 @@ fun AppData.reason(verdict: Verdict): String {
     }
 }
 
-/** "at 23:00", "at midnight", "tomorrow at 09:30". */
+/** "at 23:00", "at midnight", "tomorrow 09:30". */
 fun opening(at: Long, now: Long): String = moment(at, now).let { if (it.first().isDigit() || it == "midnight") "at $it" else it }

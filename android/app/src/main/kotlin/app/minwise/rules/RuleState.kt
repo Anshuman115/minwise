@@ -10,9 +10,10 @@ import app.minwise.data.Store
 import app.minwise.data.list
 import app.minwise.data.withRule
 import app.minwise.engine.Close
-import app.minwise.engine.MY_HOURS
+import app.minwise.engine.Limits
 import app.minwise.engine.Rule
 import app.minwise.engine.WEEK
+import app.minwise.engine.WORK_HOURS
 import app.minwise.engine.When
 import app.minwise.engine.Window
 import java.util.UUID
@@ -34,7 +35,7 @@ class RuleState(private val start: Rule, draft: Rule = start) {
     val wholeApps: List<String> get() = if (draft.close == Close.FEEDS) draft.targets.filter { FeedApp.of(it) == null } else emptyList()
 
     fun setTiming(timing: When) {
-        val windows = if (timing != When.ALWAYS && draft.windows.isEmpty()) listOf(Window(WEEK, 1200, 1380)) else draft.windows
+        val windows = if (timing != When.ALWAYS && draft.windows.isEmpty()) listOf(WORK_HOURS) else draft.windows
         draft = draft.copy(timing = timing, windows = windows)
     }
 
@@ -50,12 +51,8 @@ class RuleState(private val start: Rule, draft: Rule = start) {
         draft = draft.copy(windows = draft.windows.filterIndexed { i, _ -> i != index })
     }
 
-    fun useMyHours() {
-        draft = draft.copy(windows = MY_HOURS)
-    }
-
     fun setLimited(on: Boolean) {
-        draft = draft.copy(limitMin = if (on) 30 else null)
+        draft = draft.copy(limitMin = if (on) Limits.LIMIT else null)
     }
 
     fun save(nameOf: (String) -> String) {

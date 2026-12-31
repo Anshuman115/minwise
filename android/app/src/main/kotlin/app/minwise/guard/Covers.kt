@@ -31,12 +31,12 @@ class Covers(private val context: Context, private val onCheckIn: () -> Unit) {
     private var cover: CoverView? = null
     private var curtain: View? = null
     private val hush = Hush(context)
-    private var look = context.resources.configuration.look()
+    private var sizes = context.resources.configuration.sizes()
 
     /** What is up has read its sizes, so a new font size takes it down. */
     fun onConfiguration(now: Configuration) {
-        if (now.look() == look) return
-        look = now.look()
+        if (now.sizes() == sizes) return
+        sizes = now.sizes()
         hide()
         liftCurtain()
     }
@@ -188,4 +188,4 @@ private class CoverView(context: Context, onCheckIn: () -> Unit) : LinearLayout(
     }
 }
 
-private fun Configuration.look(): List<Any> = listOf(fontScale, densityDpi)
+private fun Configuration.sizes(): List<Any> = listOf(fontScale, densityDpi)

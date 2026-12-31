@@ -1,4 +1,4 @@
 <resources>
-    <!-- Behind the first frame. Every other colour is in kit/Theme.kt. -->
+    <!-- Behind the first frame. The same as Look.today.ground in kit/Theme.kt. -->
     <color name="ground">#16272B</color>
 </resources>

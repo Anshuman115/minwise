@@ -1,4 +1,5 @@
 import { useState } from 'preact/hooks';
+import limits from '../../../shared/limits.json';
 import { startSession } from '../actions';
 import { clockAt, sessionMs, type Plan } from '../engine';
 import { change, newId } from '../store';
@@ -6,8 +7,6 @@ import { span, timeText } from '../words';
 import { Dial } from './instruments';
 import { Choice, data, Head, Icon, now, say, SitePick, sitesOn } from './kit';
 import { Running } from './running';
-
-const LONGEST = 120;
 
 const standard: [string, Plan][] = [
   ['25 and 5, four rounds', { focusMin: 25, breakMin: 5, rounds: 4 }],
@@ -40,7 +39,7 @@ export function FocusPage() {
     <>
       <div class="hero water">
         <Head title="Focus" />
-        <Dial value={plan.focusMin} min={5} max={LONGEST} scale={LONGEST} step={5} unit="minutes" label="Focus length" valueText={span(plan.focusMin)}
+        <Dial value={plan.focusMin} min={limits.focusFrom} max={limits.focusTo} scale={limits.focusTo} step={limits.focusStep} unit="minutes" label="Focus length" valueText={span(plan.focusMin)}
           onInput={focusMin => setPlan({ ...plan, focusMin })} />
         <p>Done at {timeText(clockAt(now.value + sessionMs(plan)).minute)}</p>
         <button class="btn main begin" disabled={!targets.length} onClick={start}>Start {span(plan.focusMin)}</button>

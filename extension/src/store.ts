@@ -1,3 +1,4 @@
+import limits from '../../shared/limits.json';
 import lines from '../../shared/lines.json';
 import { dayKey, type Live, type Plan, type Rule } from './engine';
 import type { KeeperConfig } from './keeper';
@@ -9,11 +10,11 @@ export type Usage = Record<string, number>;
 type Today = { key: string; usage: Usage; quarters?: Record<string, number> };
 export type LogEntry = {
   at: number;
-  /** A hold with no minutes is a no that left the chat open. Logs from before version 1.2.0 also hold "emergency". */
-  kind: 'pass' | 'hold' | 'leave' | 'session';
+  /** A hold with no minutes is a no that left the chat open. */
+  kind: 'pass' | 'hold';
   target: string;
   minutes: number;
-  why?: string;
+  byAi?: boolean;
 };
 export type Prefs = { goalMin: number; welcomed: boolean; showLines: boolean; lines: string[] };
 
@@ -37,10 +38,10 @@ export const defaults = (): Data => ({
   today: { key: dayKey(), usage: {} },
   days: {},
   log: [],
-  keeper: { name: 'Keeper', persona: 'calm', level: 3, goals: '', memory: [], aiOn: false, ai: { url: '', model: '' } },
+  keeper: { name: 'Keeper', level: limits.level, goals: '', memory: [], aiOn: false, ai: { url: '', model: '' } },
   presets: [],
   prefs: {
-    goalMin: 90,
+    goalMin: limits.goal,
     welcomed: false,
     showLines: true,
     lines,

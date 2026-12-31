@@ -12,6 +12,7 @@ import app.minwise.data.moment
 import app.minwise.data.settled
 import app.minwise.data.withSession
 import app.minwise.data.withoutSession
+import app.minwise.engine.Limits
 import app.minwise.engine.MIN
 import app.minwise.engine.Phase
 import app.minwise.engine.Session
@@ -50,7 +51,7 @@ class FocusState(minutes: Int = 25, rounds: Int = 1, rest: Int = 5, apps: List<S
     }
 
     companion object {
-        val MINUTES = 1..120
+        val MINUTES = Limits.FOCUS_FROM..Limits.FOCUS_TO
         val ROUNDS = 1..8
         val REST = 1..30
 

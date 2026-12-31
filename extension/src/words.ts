@@ -18,6 +18,8 @@ export function span(minutes: number): string {
   return m % 60 === 0 ? `${m / 60} h` : `${Math.floor(m / 60)} h ${m % 60} min`;
 }
 
+export const minutesUnit = (minutes: number): string => (minutes === 1 ? 'minute' : 'minutes');
+
 export function countdown(ms: number): string {
   const s = Math.max(0, Math.ceil(ms / 1000));
   const h = Math.floor(s / 3600);
@@ -34,6 +36,8 @@ export const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday'
 /** Monday first, the way a week is read. */
 export const WEEK = [1, 2, 3, 4, 5, 6, 0];
 
+export const rangeText = (w: Window): string => (w.start === w.end ? 'all day' : `${timeText(w.start)} to ${timeText(w.end)}`);
+
 function days(d: number[]): string {
   const key = [...d].sort().join('');
   if (key === '0123456') return 'every day';
@@ -46,7 +50,7 @@ function hours(windows: Window[]): string {
   const groups = new Map<string, string[]>();
   for (const w of windows) {
     const when = days(w.days);
-    groups.set(when, [...(groups.get(when) ?? []), w.start === w.end ? 'all day' : `${timeText(w.start)} to ${timeText(w.end)}`]);
+    groups.set(when, [...(groups.get(when) ?? []), rangeText(w)]);
   }
   return list([...groups].map(([when, times]) => `${list(times)} ${when}`));
 }

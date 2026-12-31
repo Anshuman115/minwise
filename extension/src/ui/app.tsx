@@ -1,10 +1,11 @@
 import { signal } from '@preact/signals';
 import type { ComponentType } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { clockAt, dayKey, flipIn, MIN, MY_HOURS, scheduled, stretches, verdict, type Rule } from '../engine';
+import limits from '../../../shared/limits.json';
+import { clockAt, dayKey, flipIn, MIN, scheduled, stretches, usedSeconds, verdict, WORK_HOURS, type Rule } from '../engine';
 import { builtin, type Site } from '../sites';
 import { change, newId, quartersNow } from '../store';
-import { places } from '../tokens';
+import { dayPair, inPair, places, weekPair } from '../tokens';
 import { DAY_NAMES, moment, span, timeText, until } from '../words';
 import { FocusPage } from './focus';
 import { DayCurve, MinuteArc, Segments, Strip, Week } from './instruments';
@@ -64,7 +65,7 @@ function SiteTile({ of }: { of: Site }) {
   const v = statusOf(of.id);
   const mine = rules.filter(r => r.on && r.targets.includes(of.id));
   const limits = mine.filter(r => r.limitMin !== null && scheduled(r, day, minute))
-    .map(r => ({ limit: r.limitMin!, spent: r.targets.reduce((sum, t) => sum + (used[t] ?? 0), 0) / 60 }))
+    .map(r => ({ limit: r.limitMin!, spent: usedSeconds(r, used) / 60 }))
     .sort((a, b) => (a.limit - a.spent) - (b.limit - b.spent));
   const tight = limits[0];
   const shut = stretches(m => mine.some(r => r.limitMin === null && scheduled(r, day, m)));
@@ -101,9 +102,11 @@ function Today() {
   const used = Math.round(total);
   const at = new Date(now.value);
   const { minute } = clockAt(now.value);
+  // The day before moves into `days` with the first use of a new one.
+  const recorded = { ...days, [today.key]: today.usage };
   const week = Array.from({ length: 7 }, (_, i) => {
     const d = new Date(at.getFullYear(), at.getMonth(), at.getDate() - 6 + i);
-    const record = i === 6 ? undefined : days[dayKey(d)];
+    const record = i === 6 ? undefined : recorded[dayKey(d)];
     return { name: i === 6 ? 'Today' : DAY_NAMES[d.getDay()]!, minutes: i === 6 ? total : minutesOf(record ?? {}), known: !!record };
   });
   const past = week.filter(d => d.known);
@@ -129,16 +132,16 @@ function Today() {
       </div>
       <div class="page">
         <div class="tiles">
-          <section class="tile half" style={{ '--accent': '#8fe0dc', '--glow': '#2f7f83' }}>
+          <section class="tile half" style={inPair(dayPair)}>
             <h2 class="head">Your day</h2>
-            <DayCurve quarters={quarters} minute={minute} label={`${span(total)} today. ${word}.`} ticks={[6, 12, 18].map(h => ({ minute: h * 60, text: timeText(h * 60) }))} />
+            <DayCurve quarters={quarters} minute={minute} label={`${span(total)} today. ${word}.`} />
             <p class="word">{word}</p>
           </section>
           {sites.map(s => <SiteTile key={s.id} of={s} />)}
           {!sites.length && (
             <a class="tile" href="#sites"><span class="head">Sites</span><span class="word">No sites yet</span><small>Add one to see its time</small></a>
           )}
-          <section class="tile" style={{ '--accent': '#9cc4f5', '--glow': '#3b5c86' }}>
+          <section class="tile" style={inPair(weekPair)}>
             <h2 class="head">This week</h2>
             <Week days={week} goal={goal} />
             <p class="word">{span(usual)}</p>
@@ -158,7 +161,7 @@ function Welcome() {
     if (!(await enable(builtin.filter(s => picked.includes(s.id))))) return setRefused(true);
     const rule: Rule = {
       id: newId(), name: 'Feeds', on: true, targets: picked, close: 'feeds',
-      when: start === 'during' ? 'during' : 'always', windows: start === 'during' ? MY_HOURS : [], limitMin: start === 'limit' ? 30 : null,
+      when: start === 'during' ? 'during' : 'always', windows: start === 'during' ? [WORK_HOURS] : [], limitMin: start === 'limit' ? limits.limit : null,
     };
     await change('rules', r => [...r, rule]);
     await change('prefs', p => ({ ...p, welcomed: true }));
@@ -175,7 +178,7 @@ function Welcome() {
         <div class="tiles forms">
           <section class="box wide"><h2>Sites</h2><SitePick from={builtin} value={picked} set={setPicked} /></section>
           <section class="box wide"><h2>When?</h2>
-            <Choice label="When feeds close" value={start} set={setStart} of={[['always', 'All the time'], ['during', 'At set hours'], ['limit', 'After 30 min']]} />
+            <Choice label="When feeds close" value={start} set={setStart} of={[['always', 'All the time'], ['during', 'At set hours'], ['limit', `After ${limits.limit} min`]]} />
           </section>
         </div>
         {refused && <p class="notice bad" role="alert">The browser did not give access, so nothing was closed. Minwise only runs on the sites you pick here.</p>}
@@ -228,7 +231,7 @@ function App() {
           </a>
         ))}
       </nav>
-      <main ref={main} tabIndex={-1} class={plus ? 'has-plus' : ''}><Page key={hash.value} arg={arg} /></main>
+      <main ref={main} tabIndex={-1}><Page key={hash.value} arg={arg} /></main>
       {plus && <a class="plus" href="#rules/new" aria-label="New rule"><Icon name="add" size={26} /></a>}
       <Toasts />
     </>

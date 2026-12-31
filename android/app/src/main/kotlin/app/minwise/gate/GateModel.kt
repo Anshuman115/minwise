@@ -100,7 +100,7 @@ class GateModel(private val app: Application) : AndroidViewModel(app) {
                 }
                 Action.HOLD -> {
                     val pauseMin = Gatekeeper.keeper.level(data.keeper.level).pauseMin
-                    Store.update { it.withRefusal(id, pauseMin, why(), System.currentTimeMillis()) }
+                    Store.update { it.withRefusal(id, pauseMin, System.currentTimeMillis()) }
                 }
                 Action.ASK -> Unit
             }
@@ -112,13 +112,11 @@ class GateModel(private val app: Application) : AndroidViewModel(app) {
         problem = AiClient.failure(e)
     }
 
-    /** A pass without a reason, after holding the button. */
-    fun passFor(minutes: Int) = Store.update { it.withPass(target, minutes, null, System.currentTimeMillis()) }
+    /** A pass after holding the button. */
+    fun passFor(minutes: Int) = Store.update { it.withPass(target, minutes, byAi = false, System.currentTimeMillis()) }
 
     fun takePass() {
         val minutes = chosen
-        Store.update { it.withPass(target, minutes, why(), System.currentTimeMillis()) }
+        Store.update { it.withPass(target, minutes, byAi = true, System.currentTimeMillis()) }
     }
-
-    private fun why() = turns.filter { it.mine }.joinToString(" / ") { it.text }.take(200)
 }

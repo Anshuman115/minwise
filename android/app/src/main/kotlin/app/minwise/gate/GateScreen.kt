@@ -34,7 +34,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -50,6 +49,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.minwise.apps.AppIcon
+import app.minwise.apps.rememberAppName
 import app.minwise.data.AppData
 import app.minwise.data.Gatekeeper
 import app.minwise.data.Store
@@ -63,18 +64,18 @@ import app.minwise.data.spanLeft
 import app.minwise.data.time
 import app.minwise.data.verdictFor
 import app.minwise.engine.Close
+import app.minwise.engine.Keeper
+import app.minwise.engine.Limits
 import app.minwise.engine.Session
 import app.minwise.engine.Turn
 import app.minwise.engine.Why
 import app.minwise.engine.phaseAt
 import app.minwise.engine.usesAi
-import app.minwise.kit.AppIcon
 import app.minwise.kit.Dial
 import app.minwise.kit.Field
 import app.minwise.kit.GlassButton
 import app.minwise.kit.HoldButton
 import app.minwise.kit.Icons
-import app.minwise.kit.Look
 import app.minwise.kit.MainButton
 import app.minwise.kit.Mw
 import app.minwise.kit.Note
@@ -84,13 +85,10 @@ import app.minwise.kit.Slide
 import app.minwise.kit.Spinner
 import app.minwise.kit.TapIcon
 import app.minwise.kit.Type
-import app.minwise.kit.glow
-import app.minwise.kit.rememberAppName
+import app.minwise.kit.gateCard
 import app.minwise.kit.rememberNow
 import kotlinx.coroutines.delay
 
-/** What the dial stands on before anybody turns it. */
-private const val FIRST_MINUTES = 5
 private val HoldFill = Color(0xFF7164D6)
 
 /** A card in the middle, with the closed app behind it. [blurred] is whether that app is out of focus. */
@@ -147,11 +145,7 @@ fun GateScreen(model: GateModel, blurred: Boolean, onOpen: () -> Unit, onNotNow:
 @Composable
 private fun Card(width: Dp = 420.dp, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        Modifier.widthIn(max = width).fillMaxWidth().clip(Mw.card)
-            .drawBehind {
-                drawRect(Look.gate.ground)
-                glow(Look.gate.glow, .5f, 0f, 1f, .58f)
-            }
+        Modifier.widthIn(max = width).fillMaxWidth().gateCard()
             .verticalScroll(rememberScrollState()).padding(start = 22.dp, top = 26.dp, end = 22.dp, bottom = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         content = content,
@@ -238,18 +232,17 @@ private fun DialCard(slide: Slide, onNotNow: () -> Unit, title: @Composable () -
 /** The model said yes. Its minutes are the most the dial gives. */
 @Composable
 private fun Offer(model: GateModel, most: Int, onNotNow: () -> Unit, onPass: () -> Unit) = DialCard(
-    Slide(model.chosen, 1..most, "Length of the pass", scale = Gatekeeper.keeper.maxPass) { model.chosen = it }, onNotNow,
+    Slide(model.chosen, 1..most, "Length of the pass", scale = Limits.MAX_PASS) { model.chosen = it }, onNotNow,
     title = { Asked(model.turns.last().text, top = 4.dp) },
 ) { MainButton("Open for ${span(model.chosen)}", onPass, Modifier.fillMaxWidth()) }
 
 /** Without an AI: set the minutes, then hold for them. */
 @Composable
 private fun Hold(target: String, onNotNow: () -> Unit, onPass: (Int) -> Unit) {
-    val keeper = Gatekeeper.keeper
-    var minutes by rememberSaveable(target) { mutableIntStateOf(FIRST_MINUTES) }
-    val seconds = keeper.holdSeconds(minutes)
+    var minutes by rememberSaveable(target) { mutableIntStateOf(Limits.FIRST_PASS) }
+    val seconds = Keeper.holdSeconds(minutes)
     DialCard(
-        Slide(minutes, 1..keeper.maxPass, "Length of the pass") { minutes = it }, onNotNow,
+        Slide(minutes, 1..Limits.MAX_PASS, "Length of the pass") { minutes = it }, onNotNow,
         title = {
             AppIcon(target, 44.dp)
             Asked("How long do you need?")
@@ -272,7 +265,7 @@ private fun Chat(model: GateModel, data: AppData, name: String, state: String, h
         Modifier.padding(top = 20.dp, bottom = 16.dp).heightIn(max = 320.dp).fillMaxWidth().verticalScroll(scroll),
         Arrangement.spacedBy(10.dp),
     ) {
-        Bubble(Turn(mine = false, text = Gatekeeper.keeper.greeting(data.keeper, name)))
+        Bubble(Turn(mine = false, text = Gatekeeper.keeper.run { greeting(level(data.keeper.level), name) }))
         model.turns.forEachIndexed { i, turn -> Bubble(turn, Modifier.semantics { if (i == model.turns.lastIndex && !turn.mine) liveRegion = LiveRegionMode.Polite }) }
         if (model.thinking && model.problem == null) Row(
             Modifier.clip(BubbleShape).background(c.glass).padding(horizontal = 16.dp, vertical = 13.dp)

@@ -49,7 +49,7 @@ function pick() {
     form{${cssVars()};color-scheme:dark;font:400 16px/24px ${PAGE_FONT};pointer-events:auto;position:fixed;left:50%;bottom:16px;translate:-50% 0;width:min(600px,calc(100vw - 24px));padding:20px;border-radius:30px;background:radial-gradient(100% 90% at 50% 0,${card.glow},#0000),${card.base};color:var(--text);display:grid;gap:14px;box-shadow:0 24px 60px #0008}
     header,.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
     header svg{flex:none}p{margin:0;font-size:17px;font-weight:500}
-    label{display:grid;gap:6px;flex:1 1 180px;color:#d5d7e4}
+    label{display:grid;gap:6px;flex:1 1 180px;color:${card.quiet}}
     input,select,button{font:inherit;color:inherit;min-height:44px}
     input,select{width:100%;padding:0 14px;border-radius:15px;background:var(--well);color:var(--text);border:1px solid var(--edge)}option{background:${card.base}}
     button{cursor:pointer;padding:2px 18px;border-radius:24px;background:var(--glass);font-weight:600;border:0}

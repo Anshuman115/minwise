@@ -79,6 +79,10 @@ class Slide(
     }
 }
 
+/** Minutes on a line: single ones up to an hour, then by five. */
+fun minutesSlide(value: Int, range: IntRange, label: String, state: (Int) -> String = ::span, onValue: (Int) -> Unit) =
+    Slide(value, range, label, from = range.first, step = { if (it >= 60) 5 else 1 }, state = state, onValue = onValue)
+
 /** Keys, focus and a screen reader for [slide]. Returns what a drag calls with a new value. */
 @Composable
 private fun rememberChoose(slide: Slide): (Int) -> Unit {

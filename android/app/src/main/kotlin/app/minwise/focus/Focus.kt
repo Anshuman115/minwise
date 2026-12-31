@@ -42,6 +42,10 @@ import androidx.core.view.WindowInsetsControllerCompat
 import app.minwise.access.ServiceOff
 import app.minwise.access.openAccessibilitySettings
 import app.minwise.access.rememberAccess
+import app.minwise.apps.AppIcons
+import app.minwise.apps.AppsRow
+import app.minwise.apps.PickerPage
+import app.minwise.apps.rememberAppName
 import app.minwise.data.AppData
 import app.minwise.data.EventKind
 import app.minwise.data.Preset
@@ -55,10 +59,9 @@ import app.minwise.data.span
 import app.minwise.data.spanLeft
 import app.minwise.data.targets
 import app.minwise.data.time
+import app.minwise.engine.Limits
 import app.minwise.engine.MIN
 import app.minwise.engine.Session
-import app.minwise.kit.AppIcons
-import app.minwise.kit.AppsRow
 import app.minwise.kit.Dial
 import app.minwise.kit.Divide
 import app.minwise.kit.Field
@@ -74,7 +77,6 @@ import app.minwise.kit.Num
 import app.minwise.kit.Page
 import app.minwise.kit.Panel
 import app.minwise.kit.Photo
-import app.minwise.kit.PickerPage
 import app.minwise.kit.QuietButton
 import app.minwise.kit.SessionBar
 import app.minwise.kit.Slide
@@ -83,14 +85,10 @@ import app.minwise.kit.TapIcon
 import app.minwise.kit.TopLine
 import app.minwise.kit.Type
 import app.minwise.kit.photo
-import app.minwise.kit.rememberAppName
 import app.minwise.kit.rememberNow
 import app.minwise.kit.rememberPhoto
 
 private const val HOLD_TO_END_MS = 2000
-
-/** What the dial chooses from. */
-private val DRAGGED = 5..120
 
 @Composable
 fun FocusScreen(data: AppData, onSettings: () -> Unit) {
@@ -114,7 +112,7 @@ fun FocusScreen(data: AppData, onSettings: () -> Unit) {
     Page(photo = Photo.WATER, still = true, header = {
         TopLine("Focus") { TapIcon(Icons.Settings, "Settings", onSettings) }
         Dial(
-            Slide(minutes.coerceIn(DRAGGED), DRAGGED, "Length of a round", scale = DRAGGED.last, step = { 5 }) { state.minutes = it },
+            Slide(minutes, FocusState.MINUTES, "Length of a round", step = { Limits.FOCUS_STEP }) { state.minutes = it },
             "minutes", Modifier.padding(top = 12.dp), size = 272.dp,
         )
         Text(

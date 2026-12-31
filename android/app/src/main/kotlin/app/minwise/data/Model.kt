@@ -3,6 +3,7 @@ package app.minwise.data
 import app.minwise.engine.Clock
 import app.minwise.engine.Close
 import app.minwise.engine.KeeperConfig
+import app.minwise.engine.Limits
 import app.minwise.engine.Live
 import app.minwise.engine.MIN
 import app.minwise.engine.Rule
@@ -21,22 +22,15 @@ import java.time.ZoneId
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-const val DEFAULT_GOAL = 90
-const val KEEP_DAYS = 120L
-
-/** This many noes within this time pause the chat. */
-private const val NOES = 3
-private const val NOES_WITHIN_MS = 10 * MIN
-
 @Serializable
 enum class EventKind {
     @SerialName("pass") PASS,
     /** A no from the AI. One with minutes paused the chat, one without left it open. */
     @SerialName("hold") HOLD,
-    @SerialName("leave") LEAVE,
-    /** Written before version 1.2.0. Data that holds one could not be read without it. */
-    @SerialName("emergency") EMERGENCY,
     @SerialName("session") SESSION,
+    /** No longer written. Data that holds one could not be read without them. */
+    @SerialName("leave") LEAVE,
+    @SerialName("emergency") EMERGENCY,
 }
 
 @Serializable
@@ -45,7 +39,8 @@ data class Event(
     val kind: EventKind,
     val target: String? = null,
     val minutes: Int = 0,
-    val why: String? = null,
+    /** False for a pass earned by holding the button. */
+    val byAi: Boolean = false,
 )
 
 @Serializable
@@ -83,7 +78,7 @@ fun IntArray.addSpan(from: Long, to: Long, day: LocalDate, zone: ZoneId) {
 @Serializable
 data class AppData(
     val setupDone: Boolean = false,
-    val goalMin: Int = DEFAULT_GOAL,
+    val goalMin: Int = Limits.GOAL,
     val rules: List<Rule> = emptyList(),
     val live: Live = Live(),
     val keeper: KeeperConfig = KeeperConfig(),
@@ -94,8 +89,8 @@ data class AppData(
     val line: DayLine = DayLine(),
 )
 
-fun clockAt(now: Long, zone: ZoneId = ZoneId.systemDefault()): Clock {
-    val t = Instant.ofEpochMilli(now).atZone(zone)
+fun clockAt(now: Long): Clock {
+    val t = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault())
     return Clock(now, t.dayOfWeek.value % 7, t.hour * 60 + t.minute)
 }
 
@@ -123,35 +118,32 @@ fun AppData.opensAtFor(target: String, now: Long, usage: Map<String, Int> = usag
 
 fun AppData.runningSession(now: Long): Session? = live.session?.takeIf { it.phaseAt(now).stage != Stage.DONE }
 
-fun AppData.countToday(kind: EventKind, now: Long): Int {
+fun AppData.countToday(kind: EventKind, now: Long, counts: (Event) -> Boolean = { true }): Int {
     val midnight = dayOf(now).startMs()
-    return events.count { it.kind == kind && it.at >= midnight }
+    return events.count { it.kind == kind && it.at >= midnight && counts(it) }
 }
 
-/** Passes the AI gave today. Those earned by holding the button have no reason and do not count. */
-fun AppData.aiPassesToday(now: Long): Int = copy(events = events.filter { it.why != null }).countToday(EventKind.PASS, now)
+fun AppData.aiPassesToday(now: Long): Int = countToday(EventKind.PASS, now) { it.byAi }
 
-fun AppData.withPass(target: String, minutes: Int, why: String?, now: Long): AppData = copy(
+fun AppData.withPass(target: String, minutes: Int, byAi: Boolean, now: Long): AppData = copy(
     live = live.copy(passes = live.passes + (target to now + minutes * MIN), holds = live.holds - target),
-    events = events + Event(now, EventKind.PASS, target, minutes, why),
+    events = events + Event(now, EventKind.PASS, target, minutes, byAi),
 )
 
 /** Whether one more no pauses the chat. A pass or a pause starts the count again. */
 fun AppData.pauses(target: String, now: Long): Boolean {
-    val recent = events.filter { it.target == target && it.at > now - NOES_WITHIN_MS }
+    val recent = events.filter { it.target == target && it.at > now - Limits.NOES_WITHIN_MIN * MIN }
     val fresh = recent.indexOfLast { it.kind == EventKind.PASS || it.kind == EventKind.HOLD && it.minutes > 0 } + 1
-    return recent.drop(fresh).count { it.kind == EventKind.HOLD } >= NOES - 1
+    return recent.drop(fresh).count { it.kind == EventKind.HOLD } >= Limits.NOES - 1
 }
 
-fun AppData.withRefusal(target: String, pauseMin: Int, why: String?, now: Long): AppData {
+fun AppData.withRefusal(target: String, pauseMin: Int, now: Long): AppData {
     val minutes = if (pauses(target, now)) pauseMin else 0
     return copy(
         live = if (minutes > 0) live.copy(holds = live.holds + (target to now + minutes * MIN)) else live,
-        events = events + Event(now, EventKind.HOLD, target, minutes, why),
+        events = events + Event(now, EventKind.HOLD, target, minutes),
     )
 }
-
-fun AppData.withLeave(target: String, now: Long): AppData = copy(events = events + Event(now, EventKind.LEAVE, target))
 
 fun AppData.withoutPass(target: String): AppData = copy(live = live.copy(passes = live.passes - target))
 
@@ -190,7 +182,7 @@ fun AppData.withUsage(target: String, seconds: Int, until: Long, zone: ZoneId = 
 }
 
 fun AppData.trimmed(now: Long): AppData {
-    val first = dayOf(now).minusDays(KEEP_DAYS)
+    val first = dayOf(now).minusDays(Limits.KEEP_DAYS.toLong())
     val firstKey = first.toString()
     val firstMs = first.startMs()
     return copy(

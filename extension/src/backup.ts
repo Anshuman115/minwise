@@ -49,15 +49,15 @@ const isWeb = shape<NonNullable<Backup['web']>>({
   sites: shape<SiteSettings>({ on: arr(str), custom: arr(isSite), regions: map(bool), picked: map(arr(isRegion)) }),
 });
 const isKeeper = shape<Backup['keeper']>({
-  name: str, persona: str, level: int(1, levels.length), goals: str, memory: arr(str), aiOn: bool, ai: shape({ url: str, model: str }),
+  name: str, level: int(1, levels.length), goals: str, memory: arr(str), aiOn: bool, ai: shape({ url: str, model: str }),
 });
 
 export function toBackup(d: Pick<Data, 'rules' | 'sites' | 'presets' | 'keeper' | 'prefs'>, at: Date): Backup {
-  const { url, model } = d.keeper.ai;
+  const { name, level, goals, memory, aiOn, ai: { url, model } } = d.keeper;
   return {
     format: 'minwise', version: 1, exportedAt: at.toISOString(), goalMin: d.prefs.goalMin,
-    // Named one by one: settings saved by version 1.0.0 still hold an empty key.
-    keeper: { ...d.keeper, ai: { url, model } },
+    // Named one by one: settings saved by an older version still hold parts that are gone.
+    keeper: { name, level, goals, memory, aiOn, ai: { url, model } },
     web: { rules: d.rules, sites: d.sites, presets: d.presets, showLines: d.prefs.showLines, lines: d.prefs.lines },
   };
 }

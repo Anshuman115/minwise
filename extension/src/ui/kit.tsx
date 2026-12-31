@@ -6,7 +6,7 @@ import {
 import { clockAt, opensAt, verdict } from '../engine';
 import { siteById, sitesOn as onIn, type Site } from '../sites';
 import { defaults, follow, usageNow, type Data, type Usage } from '../store';
-import { pairs } from '../tokens';
+import { inPair, pairs } from '../tokens';
 import { moment, span } from '../words';
 
 const icons = {
@@ -48,11 +48,7 @@ export function opening(id: string): string | null {
 
 export const minutesOf = (use: Usage): number => Object.values(use).reduce((a, b) => a + b, 0) / 60;
 
-/** The colours of the thing at this position in a list. */
-export function pair(position: number) {
-  const [accent, glow] = pairs[position % pairs.length]!;
-  return { '--accent': accent, '--glow': glow };
-}
+export const pair = (position: number) => inPair(pairs[position % pairs.length]!);
 export const sitePair = (id: string) => pair(Math.max(0, sitesOn().findIndex(s => s.id === id)));
 
 export const Spinner = () => <span class="spinner" aria-hidden="true" />;
@@ -133,7 +129,6 @@ export function Toasts() {
   );
 }
 
-/** The title row of a page. */
 export function Head({ title, children }: { title: string; children?: ComponentChildren }) {
   return <header class="top"><h1>{title}</h1>{children}</header>;
 }

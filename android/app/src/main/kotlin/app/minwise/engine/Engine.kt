@@ -65,8 +65,8 @@ private const val WEEK_MIN = 7 * DAY_MIN
 /** Monday first, the way a week is read. 0 is Sunday in the data. */
 val WEEK = listOf(1, 2, 3, 4, 5, 6, 0)
 
-/** 09:30 to 11:00, 19:15 to 23:00 and 23:45 to 03:00, every day. */
-val MY_HOURS = listOf(Window(WEEK, 570, 660), Window(WEEK, 1155, 1380), Window(WEEK, 1425, 180))
+/** The hours on offer before anybody sets their own: Monday to Friday, 9:00 to 17:00. */
+val WORK_HOURS = Window(listOf(1, 2, 3, 4, 5), Limits.WORK_FROM, Limits.WORK_TO)
 
 val Window.length: Int get() = if (end > start) end - start else end - start + DAY_MIN
 

@@ -1,3 +1,4 @@
+import groovy.json.JsonSlurper
 import java.util.Properties
 
 plugins {
@@ -95,6 +96,25 @@ abstract class CopyShared : DefaultTask() {
     }
 }
 
+/** Turns shared/limits.json into constants, so a number that both sides use is typed once. */
+abstract class WriteLimits : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val source: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val output: DirectoryProperty
+
+    @TaskAction
+    fun write() {
+        val limits = JsonSlurper().parse(source.get().asFile) as Map<*, *>
+        val lines = limits.map { (name, value) -> "    const val ${"$name".replace(Regex("[A-Z]"), "_$0").uppercase()} = $value" }
+        val file = output.get().asFile.resolve("app/minwise/engine/Limits.kt")
+        file.parentFile.mkdirs()
+        file.writeText("package app.minwise.engine\n\nobject Limits {\n${lines.joinToString("\n")}\n}\n")
+    }
+}
+
 androidComponents.onVariants { variant ->
     val name = variant.name.replaceFirstChar { it.uppercase() }
     val font = tasks.register<CopyShared>("copyFont$name") {
@@ -112,6 +132,8 @@ androidComponents.onVariants { variant ->
         into = ""
         prefix = ""
     }
+    val limits = tasks.register<WriteLimits>("writeLimits$name") { source = shared.file("limits.json") }
+    variant.sources.kotlin?.addGeneratedSourceDirectory(limits, WriteLimits::output)
     variant.sources.res?.addGeneratedSourceDirectory(font, CopyShared::output)
     variant.sources.res?.addGeneratedSourceDirectory(photo, CopyShared::output)
     variant.sources.assets?.addGeneratedSourceDirectory(keeper, CopyShared::output)

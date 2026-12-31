@@ -9,15 +9,16 @@ import androidx.compose.runtime.setValue
 import app.minwise.data.Store
 import app.minwise.data.withRule
 import app.minwise.engine.Close
-import app.minwise.engine.MY_HOURS
+import app.minwise.engine.Limits
 import app.minwise.engine.Rule
+import app.minwise.engine.WORK_HOURS
 import app.minwise.engine.When
 import java.util.UUID
 
 class SetupState private constructor(private val ruleId: String, step: Int, apps: List<String>, plan: Plan, limit: Int) {
-    constructor() : this(UUID.randomUUID().toString(), 0, emptyList(), Plan.HOURS, 30)
+    constructor() : this(UUID.randomUUID().toString(), 0, emptyList(), Plan.HOURS, Limits.LIMIT)
 
-    enum class Plan(val title: String) { HOURS("Mornings and evenings"), ALWAYS("Always"), LIMIT("Daily limit") }
+    enum class Plan(val title: String) { HOURS("Work hours"), ALWAYS("Always"), LIMIT("Daily limit") }
 
     var step by mutableIntStateOf(step)
         private set
@@ -43,7 +44,7 @@ class SetupState private constructor(private val ruleId: String, step: Int, apps
             targets = apps,
             close = Close.FEEDS,
             timing = if (plan == Plan.HOURS) When.DURING else When.ALWAYS,
-            windows = if (plan == Plan.HOURS) MY_HOURS else emptyList(),
+            windows = if (plan == Plan.HOURS) listOf(WORK_HOURS) else emptyList(),
             limitMin = if (plan == Plan.LIMIT) limit else null,
         )
         // Going back and forward again changes the rule, it does not add another.

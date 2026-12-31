@@ -1,35 +1,37 @@
 import { render, type ComponentChild } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { MIN, clockAt, type Window } from '../extension/src/engine';
-import { fill, holdSeconds, levelOf, levels, personaOf, personas, quick } from '../extension/src/keeper';
-import { pairs } from '../extension/src/tokens';
+import { clockAt, inWindows, MIN, stretches, WORK_HOURS, type Window } from '../extension/src/engine';
+import { fill, greeting, holdSeconds, levelOf, quick } from '../extension/src/keeper';
+import { dayPair, inPair, pairs, weekPair } from '../extension/src/tokens';
 import { HoldButton } from '../extension/src/ui/hold';
 import { HoursScale } from '../extension/src/ui/hours-scale';
 import { DayCurve, Dial, MinuteArc, Segments, Strip, Week } from '../extension/src/ui/instruments';
-import { dayText, span, timeText } from '../extension/src/words';
+import { Levels } from '../extension/src/ui/levels';
+import { dayText, minutesUnit, span, timeText, WEEK } from '../extension/src/words';
+import limits from '../shared/limits.json';
 
 const APP = 'Instagram';
-const colour = ([accent, glow]: readonly [string, string]) => ({ '--accent': accent, '--glow': glow });
 const [pink, , amber, blue, green] = pairs;
 
-/** Minutes the example answers give each quick reply, from the easiest level to the strictest. 0 is a no. */
-const granted: Record<string, number[]> = {
-  'Reply to a message': [10, 10, 5, 0, 0],
-  'Look something up': [10, 5, 5, 0, 0],
-  'Just bored': [10, 3, 0, 0, 0],
-};
+/** Minutes the example answers give each of the quick replies, from the easiest level to the strictest. 0 is a no. */
+const granted = [
+  [10, 10, 5, 0, 0],
+  [10, 5, 5, 0, 0],
+  [10, 3, 0, 0, 0],
+];
 
 type Said = { from: 'keeper' | 'you'; text: string };
 type Stage = { view: 'ask' } | { view: 'chat'; turns: Said[]; noes: number } | { view: 'yes'; minutes: number; line: string } | { view: 'hold' } | { view: 'open'; minutes: number };
 
 /** The gate card, answered by examples instead of a model. */
-function Card({ ai, level, voice }: { ai: boolean; level: number; voice: string }) {
+function Card({ ai, level: chosen }: { ai: boolean; level: number }) {
   const start: Stage = { view: ai ? 'ask' : 'hold' };
   const [stage, setStage] = useState<Stage>(start);
-  const [minutes, setMinutes] = useState(5);
+  const [minutes, setMinutes] = useState(limits.firstPass);
   const card = useRef<HTMLDivElement>(null);
   const moved = useRef(false);
-  const persona = personaOf(voice);
+  const level = levelOf(chosen);
+  const fuller = level.sample.at(-1)!;
 
   // The button that was pressed is gone, so the keyboard goes on from the next one.
   useEffect(() => {
@@ -38,22 +40,20 @@ function Card({ ai, level, voice }: { ai: boolean; level: number; voice: string 
   const go = (next: Stage) => { moved.current = true; setStage(next); };
 
   const say = (said: string) => {
-    const specific = levelOf(level).sample.at(-1)!;
-    const give = said === specific.you ? specific.minutes : granted[said]![level - 1]!;
+    const give = said === fuller.you ? fuller.minutes : granted[quick.indexOf(said)]![chosen - 1]!;
     if (give) {
       setMinutes(give);
-      return go({ view: 'yes', minutes: give, line: fill(persona.yes, { n: give }) });
+      return go({ view: 'yes', minutes: give, line: fill(level.yes, { n: give }) });
     }
-    const before: Said[] = stage.view === 'chat' ? stage.turns : [{ from: 'keeper', text: fill(persona.greet, { app: APP }) }];
-    go({ view: 'chat', turns: [...before, { from: 'you', text: said }, { from: 'keeper', text: persona.no }], noes: stage.view === 'chat' ? stage.noes + 1 : 1 });
+    const before: Said[] = stage.view === 'chat' ? stage.turns : [{ from: 'keeper', text: greeting(level, APP) }];
+    go({ view: 'chat', turns: [...before, { from: 'you', text: said }, { from: 'keeper', text: level.no }], noes: stage.view === 'chat' ? stage.noes + 1 : 1 });
   };
   const open = () => go({ view: 'open', minutes });
-  const again = () => { setMinutes(5); go(start); };
+  const again = () => { setMinutes(limits.firstPass); go(start); };
   const no = (label: string) => <button class="no" onClick={again}>{label}</button>;
-  const dial = (max: number) => <Dial value={minutes} max={max} unit={minutes === 1 ? 'minute' : 'minutes'} label="Minutes to open" valueText={span(minutes)} onInput={setMinutes} />;
-  const extra = levelOf(level).sample.at(-1)!;
+  const dial = (max: number) => <Dial value={minutes} max={max} unit={minutesUnit(minutes)} label="Minutes to open" valueText={span(minutes)} onInput={setMinutes} />;
   // The two strict levels say no to every quick reply, so they also offer the fuller reason that gets through.
-  const replies = level > 3 ? [...quick, extra.you] : quick;
+  const replies = chosen > 3 ? [...quick, fuller.you] : quick;
 
   return (
     <div ref={card} class={`card view-${stage.view}`} role="group" aria-label="Try the gate">
@@ -67,9 +67,9 @@ function Card({ ai, level, voice }: { ai: boolean; level: number; voice: string 
         <div class="talk" role="log" aria-label="Chat">
           {stage.turns.slice(-4).map((t, i) => <p key={i} class={`bubble ${t.from}`}>{t.text}</p>)}
         </div>
-        {stage.noes < 3
+        {stage.noes < limits.noes
           ? <div class="replies">{replies.map(q => <button key={q} class="btn" onClick={() => say(q)}>{q}</button>)}</div>
-          : <p class="wait">Three noes pause the chat for {span(levelOf(level).pauseMin)}.</p>}
+          : <p class="wait">{limits.noes} noes pause the chat for {span(level.pauseMin)}.</p>}
         {no('Leave it closed')}
       </>}
       {stage.view === 'yes' && <>
@@ -80,7 +80,7 @@ function Card({ ai, level, voice }: { ai: boolean; level: number; voice: string 
       </>}
       {stage.view === 'hold' && <>
         <h3>How long do you need?</h3>
-        {dial(60)}
+        {dial(limits.maxPass)}
         <HoldButton seconds={holdSeconds(minutes)} label={`Hold for ${holdSeconds(minutes)} seconds`} onDone={open} />
         {no('Not now')}
       </>}
@@ -94,8 +94,7 @@ function Card({ ai, level, voice }: { ai: boolean; level: number; voice: string 
 
 function Gate() {
   const [ai, setAi] = useState(true);
-  const [level, setLevel] = useState(3);
-  const [voice, setVoice] = useState('calm');
+  const [level, setLevel] = useState(limits.level);
   const chosen = levelOf(level);
   return (
     <div class="gate-demo">
@@ -107,31 +106,24 @@ function Gate() {
         </div>
         {ai ? <>
           <div class="row"><h3 class="grow">Strictness</h3><strong>{chosen.name}</strong></div>
-          <div class="levels" role="radiogroup" aria-label="Strictness">
-            {levels.map(l => <label key={l.level}><input type="radio" name="level" aria-label={l.name} checked={l.level === level} onChange={() => setLevel(l.level)} /><span><i style={{ height: `${10 + l.level * 7}px` }} /></span></label>)}
-          </div>
-          <h3>Voice</h3>
-          <div class="voices" role="radiogroup" aria-label="Voice">
-            {personas.map(p => <label key={p.id}><input type="radio" name="voice" checked={p.id === voice} onChange={() => setVoice(p.id)} /><span>{p.name}</span></label>)}
-          </div>
-          <p class="muted" aria-live="polite">“{fill(personaOf(voice).greet, { app: APP })}”</p>
+          <Levels value={level} set={setLevel} />
+          <p class="muted" aria-live="polite">“{greeting(chosen, APP)}”</p>
           <p class="muted small">The answers here are examples. In the app, your AI writes them.</p>
         </> : <p>Set the minutes and hold the button. The longer the pass, the longer the hold.</p>}
       </div>
       <div class="behind">
-        <Card key={`${ai}-${level}-${voice}`} ai={ai} level={level} voice={voice} />
+        <Card key={`${ai}-${level}`} ai={ai} level={level} />
       </div>
     </div>
   );
 }
 
-const all = [0, 1, 2, 3, 4, 5, 6];
-/** The closed stretches of one window on a day from midnight to midnight. */
-const shut = ({ start, end }: Window): [number, number][] => (start < end ? [[start, end]] : [[0, end], [start, 1440]]);
+/** The closed stretches of one window, on a day that has it and follows one that has it. */
+const shut = (w: Window) => stretches(minute => inWindows([{ ...w, days: WEEK }], 0, minute));
 
 function Tile({ name, pair, word, small, children }: { name: string; pair: readonly [string, string]; word: string; small: string; children: ComponentChild }) {
   return (
-    <li class="tile" style={colour(pair)}>
+    <li class="tile" style={inPair(pair)}>
       <span class="head">{name}</span>
       {children}
       <span class="word">{word}</span>
@@ -141,10 +133,10 @@ function Tile({ name, pair, word, small, children }: { name: string; pair: reado
 }
 
 function Rules() {
-  const [windows, set] = useState<Window[]>([{ days: [1, 2, 3, 4, 5], start: 540, end: 1080 }]);
+  const [windows, set] = useState<Window[]>([WORK_HOURS]);
   const now = clockAt().minute;
   const work = windows[0]!;
-  const night: Window = { days: all, start: 1320, end: 420 };
+  const night: Window = { days: WEEK, start: 1320, end: 420 };
   const range = (w: Window) => `Closed ${timeText(w.start)} to ${timeText(w.end)}`;
   return (
     <>
@@ -162,7 +154,7 @@ function Focus() {
   const [minutes, setMinutes] = useState(25);
   return (
     <>
-      <Dial value={minutes} min={5} max={120} scale={120} step={5} unit="minutes" label="Focus length" valueText={span(minutes)} onInput={setMinutes} />
+      <Dial value={minutes} min={limits.focusFrom} max={limits.focusTo} scale={limits.focusTo} step={limits.focusStep} unit="minutes" label="Focus length" valueText={span(minutes)} onInput={setMinutes} />
       <p>Done at {timeText(clockAt(Date.now() + minutes * MIN).minute)}</p>
     </>
   );
@@ -171,22 +163,21 @@ function Focus() {
 const quarters = { 26: 200, 34: 320, 38: 260, 44: 780, 46: 420, 52: 220, 56: 120 };
 const week = Object.entries({ Thu: 52, Fri: 71, Sat: 104, Sun: 63, Mon: 80, Tue: 48, Wed: 37 }).map(([name, minutes]) => ({ name, minutes }));
 
-/** Sample figures. */
 function Today() {
   return (
     <ul class="tiles three">
-      <li class="tile arc-tile" style={colour(pink)}>
+      <li class="tile arc-tile" style={inPair(pink)}>
         <span class="head">Today</span>
         <MinuteArc used={37} total={90} />
         <p class="minutes">37</p>
         <p class="of">of 90 minutes</p>
       </li>
-      <li class="tile" style={colour(['#8fe0dc', '#2f7f83'])}>
+      <li class="tile" style={inPair(dayPair)}>
         <span class="head">Your day</span>
-        <DayCurve quarters={quarters} minute={15 * 60} ticks={[6, 12, 18].map(h => ({ minute: h * 60, text: timeText(h * 60) }))} label="Use through the day, busiest before noon" />
+        <DayCurve quarters={quarters} minute={15 * 60} label="Use through the day, busiest before noon" />
         <span class="word">Quiet since {timeText(14 * 60)}</span>
       </li>
-      <li class="tile" style={colour(['#9cc4f5', '#3b5c86'])}>
+      <li class="tile" style={inPair(weekPair)}>
         <span class="head">This week</span>
         <Week days={week} goal={90} />
         <span class="word">65 min</span>

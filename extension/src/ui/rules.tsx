@@ -1,13 +1,13 @@
 import { useState } from 'preact/hooks';
-import { clockAt, MY_HOURS, scheduled, stretches, type Rule, type Window } from '../engine';
+import limits from '../../../shared/limits.json';
+import { clockAt, scheduled, stretches, usedSeconds, WORK_HOURS, type Rule, type Window } from '../engine';
 import { regionsOf } from '../sites';
 import { change, newId } from '../store';
-import { DAY_NAMES, dayText, describe, hhmm, list, span, timeText, WEEK } from '../words';
+import { DAY_NAMES, dayText, describe, hhmm, list, rangeText, span, WEEK } from '../words';
 import { HoursScale } from './hours-scale';
 import { Segments, Strip } from './instruments';
 import { Choice, data, Fav, Head, Icon, pair, Range, say, site, SitePick, sitesOn, Switch, usage } from './kit';
 
-const OFFICE: Window = { days: [1, 2, 3, 4, 5], start: 540, end: 1020 };
 const minuteOf = (text: string) => Number(text.slice(0, 2)) * 60 + Number(text.slice(3, 5));
 
 function Hours({ value, when, set }: { value: Window[]; when: Rule['when']; set: (w: Window[]) => void }) {
@@ -29,10 +29,7 @@ function Hours({ value, when, set }: { value: Window[]; when: Rule['when']; set:
           {w.end < w.start && <span class="muted small">Runs into the next day.</span>}
         </div>
       ))}
-      <div class="row wrap">
-        <button type="button" class="btn" onClick={() => set([...value, OFFICE])}><Icon name="add" size={18} />Add hours</button>
-        <button type="button" class="btn plain" onClick={() => set(MY_HOURS)}>Use mornings and evenings</button>
-      </div>
+      <button type="button" class="btn start" onClick={() => set([...value, WORK_HOURS])}><Icon name="add" size={18} />Add hours</button>
     </>
   );
 }
@@ -74,14 +71,14 @@ function Editor({ start, isNew }: { start: Rule; isNew: boolean }) {
           {bare.length > 0 && <p class="notice">{list(bare.map(s => s.title))} has no feed picked yet. Close the whole site, or open it and choose “Pick a part to close” in the toolbar popup.</p>}
         </section>
         <section class="box">
-          <div class="row"><h2 class="grow">Daily limit</h2><Switch label="Daily limit" on={rule.limitMin !== null} set={on => edit({ limitMin: on ? 30 : null })} /></div>
+          <div class="row"><h2 class="grow">Daily limit</h2><Switch label="Daily limit" on={rule.limitMin !== null} set={on => edit({ limitMin: on ? limits.limit : null })} /></div>
           <p class="muted">{rule.limitMin === null ? 'Off. The rule closes as soon as it applies.'
             : `Open until this much time is used${rule.targets.length > 1 ? ', shared by its sites' : ''}. Starts again at midnight.`}</p>
-          {rule.limitMin !== null && <Range label="Daily limit" value={rule.limitMin} min={1} max={180} onInput={limitMin => edit({ limitMin })} />}
+          {rule.limitMin !== null && <Range label="Daily limit" value={rule.limitMin} min={limits.limitFrom} max={limits.limitTo} onInput={limitMin => edit({ limitMin })} />}
         </section>
         <section class="box wide"><h2>When</h2>
           <Choice label="When it closes" value={rule.when} of={[['always', 'All the time'], ['during', 'At set hours'], ['except', 'Outside set hours']]}
-            set={when => edit({ when, windows: when !== 'always' && !rule.windows.length ? [OFFICE] : rule.windows })} />
+            set={when => edit({ when, windows: when !== 'always' && !rule.windows.length ? [WORK_HOURS] : rule.windows })} />
           {rule.when !== 'always' && <Hours value={rule.windows} when={rule.when} set={windows => edit({ windows })} />}
         </section>
         <section class="box wide"><label class="field"><span>Name</span><input type="text" maxLength={40} value={rule.name} placeholder={list(rule.targets.map(t => site(t)?.title ?? t))} onInput={e => edit({ name: e.currentTarget.value })} /></label></section>
@@ -97,7 +94,7 @@ function Editor({ start, isNew }: { start: Rule; isNew: boolean }) {
 /** What a rule does, as the big words of its tile and the line under them. */
 function words(rule: Rule, used: number): [string, string] {
   const sameDays = rule.windows.every(w => dayText(w.days) === dayText(rule.windows[0]!.days));
-  const ranges = list(rule.windows.map(w => `${timeText(w.start)} to ${timeText(w.end)}`));
+  const ranges = list(rule.windows.map(rangeText));
   const days = rule.when === 'always' || !rule.windows.length ? '' : sameDays ? dayText(rule.windows[0]!.days) : 'Days differ';
   if (rule.limitMin !== null) return [`${span(rule.limitMin)} a day`, [`${Math.round(used)} used`, days].filter(Boolean).join(', ')];
   const closed = rule.close === 'all' ? 'Closed' : 'Feeds closed';
@@ -111,8 +108,7 @@ const colours = [4, 2, 3, 5, 0, 1];
 
 function RuleTile({ rule, position }: { rule: Rule; position: number }) {
   const { day, minute } = clockAt();
-  const use = usage();
-  const used = rule.targets.reduce((sum, t) => sum + (use[t] ?? 0), 0) / 60;
+  const used = usedSeconds(rule, usage()) / 60;
   const [word, small] = words(rule, used);
   return (
     <li class={`tile rule${rule.on ? '' : ' off'}`} style={pair(colours[position % colours.length]!)}>

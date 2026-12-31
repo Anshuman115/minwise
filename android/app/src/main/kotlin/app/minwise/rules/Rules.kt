@@ -37,6 +37,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.minwise.apps.AppIcons
+import app.minwise.apps.AppsRow
+import app.minwise.apps.PickerPage
 import app.minwise.data.AppData
 import app.minwise.data.Apps
 import app.minwise.data.DAY_NAMES
@@ -49,7 +52,7 @@ import app.minwise.data.usage
 import app.minwise.data.use24Hours
 import app.minwise.engine.Close
 import app.minwise.engine.DAY_MIN
-import app.minwise.engine.MY_HOURS
+import app.minwise.engine.Limits
 import app.minwise.engine.Rule
 import app.minwise.engine.WEEK
 import app.minwise.engine.When
@@ -57,8 +60,6 @@ import app.minwise.engine.Window
 import app.minwise.engine.scheduled
 import app.minwise.engine.stretches
 import app.minwise.engine.usedSeconds
-import app.minwise.kit.AppIcons
-import app.minwise.kit.AppsRow
 import app.minwise.kit.Field
 import app.minwise.kit.GlassButton
 import app.minwise.kit.Head
@@ -75,14 +76,13 @@ import app.minwise.kit.MwSwitch
 import app.minwise.kit.Note
 import app.minwise.kit.Page
 import app.minwise.kit.Panel
-import app.minwise.kit.PickerPage
 import app.minwise.kit.QuietButton
 import app.minwise.kit.Segments
-import app.minwise.kit.Slide
 import app.minwise.kit.SwitchRow
 import app.minwise.kit.TapIcon
 import app.minwise.kit.Tile
 import app.minwise.kit.Type
+import app.minwise.kit.minutesSlide
 import app.minwise.kit.rememberNow
 
 @Composable
@@ -220,12 +220,7 @@ fun RuleEditor(saved: Rule?, onBack: () -> Unit, onDelete: (Rule) -> Unit) {
                     }, onAdjust = { activeHours = i })
                 }
             }
-            FlowRow(Modifier.padding(top = 12.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
-                GlassButton("Add hours", { activeHours = draft.windows.size; state.addWindow() }, icon = Icons.Plus)
-                if (draft.windows != MY_HOURS) {
-                    GlassButton("Use my mornings and evenings", { activeHours = 0; state.useMyHours() })
-                }
-            }
+            GlassButton("Add hours", { activeHours = draft.windows.size; state.addWindow() }, Modifier.padding(top = 12.dp), icon = Icons.Plus)
         }
 
         Heading("Daily limit")
@@ -238,7 +233,7 @@ fun RuleEditor(saved: Rule?, onBack: () -> Unit, onDelete: (Rule) -> Unit) {
         draft.limitMin?.let { limit ->
             Text("${span(limit)} a day", Modifier.padding(start = 6.dp, top = 20.dp), style = Type.word, color = c.text)
             LineSlider(
-                Slide(limit, 1..180, "Daily limit", from = 1, step = { if (it >= 60) 5 else 1 }, state = { "${span(it)} a day" }) {
+                minutesSlide(limit, Limits.LIMIT_FROM..Limits.LIMIT_TO, "Daily limit", state = { "${span(it)} a day" }) {
                     state.draft = draft.copy(limitMin = it)
                 },
             )
@@ -269,7 +264,7 @@ private fun WindowEditor(w: Window, index: Int, onChange: (Window) -> Unit, onRe
     }
     editing?.let { which ->
         TimeDialog(
-            if (which == "start") "Closes at" else "Opens at", if (which == "start") w.start else w.end % DAY_MIN,
+            if (which == "start") "Starts at" else "Ends at", if (which == "start") w.start else w.end % DAY_MIN,
             onDismiss = { editing = null },
         ) {
             onChange(if (which == "start") w.copy(start = it) else w.copy(end = it))

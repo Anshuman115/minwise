@@ -3,9 +3,12 @@
   "version": "1.4.0",
   "private": true,
   "type": "module",
+  "engines": {
+    "chrome": "123"
+  },
   "scripts": {
     "build": "bun build.ts",
-    "check": "tsc --noEmit",
+    "check": "tsc --noEmit && tsc --noEmit -p ../site",
     "test": "bun test test"
   },
   "dependencies": {

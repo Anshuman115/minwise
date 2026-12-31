@@ -40,7 +40,7 @@ Minwise is dark in both system themes. The photographs and glows are made for th
 | Surface | Composition |
 | --- | --- |
 | Today | Weekday and settings. Over the mountains: the minute arc, the minutes used, "of 90 minutes", a title such as "Plenty left" or "18 min left", and the next thing that opens. Then tiles: Your day, one for each app or site, This week. |
-| Gate | A card in the middle. The app or page stays in view behind it, blurred and dimmed. It is never full screen and never at the bottom. With an AI: "What do you need on Instagram?", three quick replies and a field. On a phone the quick replies step aside while the keyboard is open. A yes brings the dial, up to the minutes it gave. A no or a question brings a short chat. Without an AI: "Hold for as long as you need", the dial with no knob, and a button to hold. |
+| Gate | A card in the middle. The app or page stays in view behind it, blurred and dimmed. It is never full screen and never at the bottom. With an AI: "What do you need on Instagram?", three quick replies and a field. On a phone the quick replies step aside while the keyboard is open. A yes brings the dial, up to the minutes it gave. A no or a question brings a short chat. Without an AI: "How long do you need?", the dial with no knob, and a button to hold. |
 | Focus | The water stays behind everything. The dial from 5 to 120 minutes, rounds, breaks, what stays closed, presets. |
 | Session | The countdown, when the break is, one bar with a part for every round and break, "Hold to end". |
 | Rules | A tile for each rule with its hours or its limit, in one line of words. A rule that is off has no glow. |
@@ -63,6 +63,17 @@ Minwise is dark in both system themes. The photographs and glows are made for th
 - **Your day.** Both apps keep today's seconds in 96 quarters of an hour. The line is the sum of a bell of 42 minutes for every quarter, `minutes × e^(−((t − middle) / 42)²)`, drawn from midnight to now and scaled to its highest point or 16, whichever is more.
 
 **Holding.** Without an AI, the minutes grow while the button is held: the first after 10 seconds, each further one after 5 more, up to 60. Both times are settings, in steps of 5 seconds. The dial shows the minutes earned, its ring filling towards the next, and the button says "Keep holding", then "Let go for N min". Only letting go opens. Letting go before the first minute goes back to the start and says how long it takes. Sliding off, losing focus or leaving the window cancels. A screen reader activates once to start the count and again to open.
+
+**Waiting.** Everything a press sets off that has to wait is in one of four states, the same in both apps (`extension/src/action.ts`, `kit/UserAction.kt`):
+
+| State | What the user sees |
+| --- | --- |
+| Idle | The control. It looks pressed the moment it is touched. |
+| Pending | The control takes no second press. After 200 ms it says that it is busy. A control that saves as it is moved is never locked: the last value wins. |
+| Success | The result in its place, or a short line such as "Backup saved." |
+| Error | Why, in words, with a way to try again. What was typed is still there. After 10 seconds, or 20 for an AI, waiting is an error too. |
+
+A view that can close in the middle, such as the popup or the Gate, shows how it went when it is opened again.
 
 ## Tokens
 

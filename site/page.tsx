@@ -80,7 +80,7 @@ function Card({ ai, level: chosen }: { ai: boolean; level: number }) {
         {no('Not now')}
       </>}
       {stage.view === 'hold' && <>
-        <h3>Hold for as long as you need</h3>
+        <h3>How long do you need?</h3>
         <HoldToOpen {...HOLD} onOpen={open} />
         {no('Not now')}
       </>}

@@ -1,12 +1,14 @@
 import { useState } from 'preact/hooks';
 import limits from '../../../shared/limits.json';
+import { Told } from '../action';
 import { clockAt, scheduled, stretches, usedSeconds, WORK_HOURS, type Rule, type Window } from '../engine';
-import { regionsOf } from '../sites';
+import { regionsOf, withItem } from '../sites';
 import { change, newId } from '../store';
 import { DAY_NAMES, dayText, describe, hhmm, list, rangeText, span, WEEK } from '../words';
+import { say, useAction } from './action';
 import { HoursScale } from './hours-scale';
 import { Segments, Strip } from './instruments';
-import { Choice, data, Fav, Head, Icon, pair, Range, say, site, SitePick, sitesOn, Switch, usage } from './kit';
+import { Act, ActionButton, Choice, data, Fav, Head, Icon, pair, Range, site, SitePick, sitesOn, Switch, usage } from './kit';
 
 const minuteOf = (text: string) => Number(text.slice(0, 2)) * 60 + Number(text.slice(3, 5));
 
@@ -36,32 +38,31 @@ function Hours({ value, when, set }: { value: Window[]; when: Rule['when']; set:
 
 function Editor({ start, isNew }: { start: Rule; isNew: boolean }) {
   const [rule, setRule] = useState(start);
-  const [error, setError] = useState('');
+  const save = useAction(async () => {
+    if (!rule.targets.length) throw new Told('Pick at least one site.');
+    if (rule.when !== 'always' && !rule.windows.length) throw new Told('Add the hours for this rule.');
+    if (rule.when !== 'always' && rule.windows.some(w => !w.days.length)) throw new Told('Every line of hours needs at least one day.');
+    const named = { ...rule, name: rule.name.trim() || list(rule.targets.map(t => site(t)?.title ?? t)), windows: rule.when === 'always' ? [] : rule.windows };
+    await change('rules', all => (isNew ? withItem(all, named) : all.map(r => (r.id === named.id ? named : r))));
+  }, {
+    once: true, inline: true, failed: 'The rule could not be saved.',
+    done: () => {
+      location.hash = 'rules';
+      say('Rule saved.');
+    },
+  });
+  const error = save.phase.is === 'error' && save.phase.why;
   const edit = (patch: Partial<Rule>) => {
     setRule(r => ({ ...r, ...patch }));
-    setError('');
+    if (error) save.reset();
   };
   const { sites } = data.value;
   const bare = rule.close === 'feeds' ? sitesOn().filter(s => rule.targets.includes(s.id) && !regionsOf(sites, s).length) : [];
-  const save = async (e: Event) => {
-    e.preventDefault();
-    if (!rule.targets.length) return setError('Pick at least one site.');
-    if (rule.when !== 'always' && !rule.windows.length) return setError('Add the hours for this rule.');
-    if (rule.when !== 'always' && rule.windows.some(w => !w.days.length)) return setError('Every line of hours needs at least one day.');
-    const named = { ...rule, name: rule.name.trim() || list(rule.targets.map(t => site(t)?.title ?? t)), windows: rule.when === 'always' ? [] : rule.windows };
-    await change('rules', all => (isNew ? [...all, named] : all.map(r => (r.id === named.id ? named : r))));
-    location.hash = 'rules';
-    say('Rule saved.');
-  };
-  const remove = async () => {
-    await change('rules', all => all.filter(r => r.id !== start.id));
-    location.hash = 'rules';
-    say('Rule deleted.', () => void change('rules', all => [...all, start]));
-  };
   return (
-    <form class="page editor" onSubmit={save}>
+    <form class="page editor" onSubmit={e => { e.preventDefault(); save.run(); }}>
       <Head title={isNew ? 'New rule' : start.name}>
-        {!isNew && <button type="button" class="btn plain danger" onClick={remove}><Icon name="bin" />Delete</button>}
+        {!isNew && <Act class="btn plain danger" once failed="The rule could not be deleted." work={() => change('rules', all => all.filter(r => r.id !== start.id))}
+          done={() => { location.hash = 'rules'; say('Rule deleted.', () => change('rules', all => withItem(all, start))); }}><Icon name="bin" />Delete</Act>}
       </Head>
       <div class="tiles forms">
         <section class="box wide"><h2>Sites</h2><SitePick from={sitesOn()} value={rule.targets} set={targets => edit({ targets })} />
@@ -85,7 +86,7 @@ function Editor({ start, isNew }: { start: Rule; isNew: boolean }) {
       </div>
       <div class="dock">
         <span class={`grow summary ${error ? 'stop' : ''}`} role={error ? 'alert' : undefined}>{error || describe(rule)}</span>
-        <a class="btn" href="#rules">Cancel</a><button class="btn main">Save rule</button>
+        <a class="btn" href="#rules">Cancel</a><ActionButton class="btn main" of={save}>Save rule</ActionButton>
       </div>
     </form>
   );
@@ -120,7 +121,7 @@ function RuleTile({ rule, position }: { rule: Rule; position: number }) {
         <span class="word">{rule.on ? word : 'Off'}</span>
         <small>{rule.on ? small : word}</small>
       </a>
-      <Switch label={`${rule.name} on`} on={rule.on} set={on => void change('rules', all => all.map(x => (x.id === rule.id ? { ...x, on } : x)))} />
+      <Switch label={`${rule.name} on`} on={rule.on} set={on => change('rules', all => all.map(x => (x.id === rule.id ? { ...x, on } : x)))} />
     </li>
   );
 }

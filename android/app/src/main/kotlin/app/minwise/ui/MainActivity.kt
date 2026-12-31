@@ -169,6 +169,12 @@ private fun Home(asked: Asked?) {
             page = null
         }
     }
+    val unsaved by Store.unsaved.collectAsStateWithLifecycle()
+    LaunchedEffect(unsaved) {
+        if (unsaved == 0) return@LaunchedEffect
+        val answer = snacks.showSnackbar("Your last change is not stored yet. Your phone may be full.", "Try again", duration = SnackbarDuration.Indefinite)
+        if (answer == SnackbarResult.ActionPerformed) Store.saveAgain()
+    }
     LifecycleResumeEffect(Unit) {
         SessionView.settle()
         val job = scope.launch { Usage.refresh(context, 7) }

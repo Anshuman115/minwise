@@ -12,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
@@ -25,6 +26,11 @@ object Store {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val loaded = CompletableFuture<MutableStateFlow<AppData>>()
     private val state: MutableStateFlow<AppData> by lazy { loaded.join() }
+    private val tries = MutableStateFlow(0)
+    private val failures = MutableStateFlow(0)
+
+    /** How often in a row the newest data could not be written. Until it is, it only lives as long as the app runs. */
+    val unsaved: StateFlow<Int> get() = failures
 
     /** Waits for the first read, which [start] runs beside the rest of the launch. */
     val data: StateFlow<AppData> get() = state
@@ -38,17 +44,20 @@ object Store {
             // A StateFlow only hands over the newest value, so changes made during a write end up in one next write.
             scope.launch {
                 var written = first
-                state.collect {
-                    if (it !== written) {
-                        save(file, it)
+                combine(state, tries) { data, _ -> data }.collect {
+                    if (it === written) return@collect
+                    if (save(file, it)) {
                         written = it
-                    }
+                        failures.value = 0
+                    } else failures.value++
                 }
             }
         }
     }
 
     fun update(change: (AppData) -> AppData) = state.update(change)
+
+    fun saveAgain() = tries.update { it + 1 }
 
     private fun load(file: AtomicFile): AppData {
         val text = try {
@@ -69,19 +78,21 @@ object Store {
         }
     }
 
-    private fun save(file: AtomicFile, value: AppData) {
+    private fun save(file: AtomicFile, value: AppData): Boolean {
         val out = try {
             file.startWrite()
         } catch (e: IOException) {
             Log.e(TAG, "Could not write the data file", e)
-            return
+            return false
         }
-        try {
+        return try {
             out.write(json.encodeToString(AppData.serializer(), value).encodeToByteArray())
             file.finishWrite(out)
+            true
         } catch (e: IOException) {
             Log.e(TAG, "Could not write the data file", e)
             file.failWrite(out)
+            false
         }
     }
 }

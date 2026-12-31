@@ -164,7 +164,7 @@ fun FocusScreen(data: AppData, onSettings: () -> Unit) {
         MwDialog("Name this preset", { naming = false }, buttons = {
             QuietButton("Cancel", { naming = false })
             MainButton("Save", {
-                state.saveAs(name)
+                if (naming) state.saveAs(name)
                 naming = false
             }, enabled = name.isNotBlank())
         }) { Field(name, { name = it }, "Name", placeholder = "Deep work") }

@@ -1,6 +1,7 @@
+import { logged, refused } from './action';
 import { addUse, settleSession } from './actions';
 import { MIN, phaseAt, type Live } from './engine';
-import type { ToWorker } from './messages';
+import { answer, type ToWorker } from './messages';
 import { originsOf, sitesOn } from './sites';
 import { load } from './store';
 import { BADGE } from './tokens';
@@ -24,17 +25,19 @@ async function syncScripts() {
   // Pages that are already open join in without a reload.
   for (const tab of await chrome.tabs.query({ url: matches })) {
     if (tab.id !== undefined) {
-      chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['content.js'], injectImmediately: true }).catch(() => undefined);
+      chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['content.js'], injectImmediately: true }).catch(refused('join an open tab'));
     }
   }
 }
 
 /** Overlapping runs would race on the one registration, so they queue. */
 let syncing = Promise.resolve();
-const sync = () => (syncing = syncing.then(syncScripts).catch(console.error));
+const sync = () => {
+  syncing = syncing.then(syncScripts).catch(logged('update the sites'));
+};
 
 /** Shows the minutes left and wakes for the next one, so the badge stays right and the phase change lands on time. */
-async function syncSession() {
+async function readSession() {
   const { live: { session } } = await load('live');
   const now = Date.now();
   const at = session && phaseAt(session, now);
@@ -46,8 +49,11 @@ async function syncSession() {
   // Named after the phase it was set in, so the wake can tell whether another one has begun.
   await chrome.alarms.create(at.phase, { when: now + (at.leftMs % MIN || MIN) });
 }
+const syncSession = () => {
+  readSession().catch(logged('update the session'));
+};
 
-async function wake(before: string) {
+async function tellPhase(before: string) {
   const { live: { session } } = await load('live');
   if (session) {
     const { phase, round } = phaseAt(session, Date.now());
@@ -60,32 +66,32 @@ async function wake(before: string) {
       await chrome.notifications.create({ type: 'basic', iconUrl: 'icon128.png', title, message });
     }
   }
-  await syncSession();
 }
 
 chrome.runtime.onInstalled.addListener(({ reason }) => {
-  void sync();
-  void syncSession();
-  if (reason === 'install') void chrome.tabs.create({ url: 'app.html' });
+  sync();
+  syncSession();
+  if (reason === 'install') chrome.tabs.create({ url: 'app.html' }).catch(logged('open the first page'));
 });
-chrome.runtime.onStartup.addListener(() => void syncSession());
-chrome.permissions.onAdded.addListener(() => void sync());
-chrome.permissions.onRemoved.addListener(() => void sync());
-chrome.alarms.onAlarm.addListener(alarm => void wake(alarm.name));
+chrome.runtime.onStartup.addListener(syncSession);
+chrome.permissions.onAdded.addListener(sync);
+chrome.permissions.onRemoved.addListener(sync);
+// A notification that fails must not stop the clock of the session.
+chrome.alarms.onAlarm.addListener(alarm => {
+  tellPhase(alarm.name).catch(logged('announce the phase')).finally(syncSession);
+});
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local') return;
-  if (changes.sites) void sync();
+  if (changes.sites) sync();
   if (changes.live) {
     const was = changes.live.oldValue as Live | undefined;
     const is = changes.live.newValue as Live | undefined;
-    if (was?.session?.startedAt !== is?.session?.startedAt) void syncSession();
+    if (was?.session?.startedAt !== is?.session?.startedAt) syncSession();
   }
 });
 
-chrome.runtime.onMessage.addListener((message: ToWorker, sender) => {
-  if (message.type === 'use') void addUse(message.site, message.seconds);
-  else if (sender.tab?.id !== undefined) {
-    // Going back could land on another closed page of the same site.
-    void chrome.tabs.update(sender.tab.id, { url: 'chrome://newtab/' });
-  }
+chrome.runtime.onMessage.addListener((message: ToWorker, sender, reply) => {
+  if (message.type === 'use') return answer(addUse(message.site, message.seconds), reply);
+  // Going back could land on another closed page of the same site.
+  return answer(chrome.tabs.update(sender.tab!.id!, { url: 'chrome://newtab/' }), reply);
 });

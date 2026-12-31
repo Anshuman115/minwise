@@ -6,9 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -53,7 +51,6 @@ import app.minwise.kit.CountDial
 import app.minwise.kit.Dim
 import app.minwise.kit.Ink
 import app.minwise.kit.Mw
-import app.minwise.kit.Note
 import app.minwise.kit.Space
 import app.minwise.kit.Type
 
@@ -197,23 +194,23 @@ fun CountingHoldButton(count: HoldCount, onOpen: (Int) -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val minutes = count.minutes
     val text = when {
+        count.early -> "Hold at least ${count.first} seconds"
         !count.running -> "Hold to open"
         minutes > 0 -> "${if (count.byReader) "Open" else "Let go"} for $minutes min"
         count.byReader -> "Counting"
         else -> "Keep holding"
     }
-    Column(verticalArrangement = Arrangement.spacedBy(Space.sm), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            Modifier.fillMaxWidth().clip(Mw.pill).background(if (count.running) Ink.holdFill else c.press).heightIn(min = Dim.main)
-                .then(if (focused) Modifier.border(Dim.line, c.text, Mw.pill) else Modifier)
-                .onFocusChanged { focused = it.isFocused }
-                .then(with(count) { Modifier.holds { open } })
-                .padding(horizontal = Space.lg),
-            Alignment.Center,
-        ) { Text(text, style = Type.button, color = c.text, textAlign = TextAlign.Center) }
-        Note(
-            if (count.early) "Hold for ${count.first} seconds to get 1 minute." else "",
-            Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }, align = TextAlign.Center,
+    Box(
+        Modifier.fillMaxWidth().clip(Mw.pill).background(if (count.running) Ink.holdFill else c.press).heightIn(min = Dim.main)
+            .then(if (focused) Modifier.border(Dim.line, c.text, Mw.pill) else Modifier)
+            .onFocusChanged { focused = it.isFocused }
+            .then(with(count) { Modifier.holds { open } })
+            .padding(horizontal = Space.lg),
+        Alignment.Center,
+    ) {
+        Text(
+            text, Modifier.semantics { if (count.early) liveRegion = LiveRegionMode.Polite },
+            style = Type.button, color = c.text, textAlign = TextAlign.Center,
         )
     }
 }

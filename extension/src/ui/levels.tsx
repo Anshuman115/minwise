@@ -11,7 +11,7 @@ export function Levels({ value, set }: { value: number; set: (level: number) => 
       <input type="range" min={first} max={last} value={value} aria-label="Strictness" aria-valuetext={levels.find(l => l.level === value)?.name}
         style={part(value)} onInput={e => set(e.currentTarget.valueAsNumber)} />
       <div class="level-names" aria-hidden="true">
-        {levels.map(({ level, name }) => <span key={level} class={level === value ? 'on' : ''} style={part(level)} onClick={() => set(level)}>{name}</span>)}
+        {levels.map(({ level, name }) => <button key={level} type="button" tabIndex={-1} class={level === value ? 'on' : ''} style={part(level)} onClick={() => set(level)}>{name}</button>)}
       </div>
     </div>
   );

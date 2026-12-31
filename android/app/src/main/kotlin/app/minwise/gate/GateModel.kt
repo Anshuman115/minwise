@@ -1,15 +1,11 @@
 package app.minwise.gate
 
-import android.app.Application
+import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.viewModelScope
 import app.minwise.data.AiClient
-import app.minwise.data.Apps
 import app.minwise.data.Gatekeeper
 import app.minwise.data.Store
 import app.minwise.data.aiPassesToday
@@ -19,104 +15,102 @@ import app.minwise.data.withPass
 import app.minwise.data.withRefusal
 import app.minwise.engine.Action
 import app.minwise.engine.Ask
+import app.minwise.engine.Limits
+import app.minwise.engine.MIN
+import app.minwise.engine.Reply
 import app.minwise.engine.Turn
 import app.minwise.engine.withNote
-import java.io.IOException
+import app.minwise.kit.ActionState
+import app.minwise.kit.UserAction
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.UUID
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
 
-/** One conversation at the Gate. Survives a rotation, not a departure. */
-class GateModel(private val app: Application) : AndroidViewModel(app) {
-    var target by mutableStateOf("")
-        private set
+/**
+ * One conversation at the Gate. It outlives the card: when the user goes elsewhere while the AI answers, the answer is
+ * there when they come back. It ends with a pass or a "Not now", or once its noes no longer count.
+ */
+class GateModel private constructor(val target: String, private val name: String) {
     val turns = mutableStateListOf<Turn>()
-    var thinking by mutableStateOf(false)
-        private set
-
-    /** Why the last message has no answer, or null. */
-    var problem by mutableStateOf<String?>(null)
-        private set
-
-    /** The longest pass on offer, or null. */
-    var offer by mutableStateOf<Int?>(null)
-        private set
     var chosen by mutableIntStateOf(1)
 
-    private var asking: Job? = null
-    private var chat = ""
+    private val chat = UUID.randomUUID().toString()
+    private var leftAt: Long? = null
+    private var passed = false
 
-    fun open(id: String) {
-        if (id == target) return
-        target = id
-        asking?.cancel()
-        chat = UUID.randomUUID().toString()
-        turns.clear()
-        thinking = false
-        offer = null
-        problem = null
-    }
-
-    fun say(text: String) {
-        val said = text.trim()
-        if (said.isEmpty() || thinking) return
-        turns += Turn(mine = true, text = said)
-        problem = null
-        ask()
-    }
-
-    /** Sends the conversation as it stands. Also tries again after a failure, which stays in view until there is an answer. */
-    fun ask() {
-        thinking = true
-        offer = null
+    private val asking = UserAction<List<Turn>, Reply>("There is no answer.", AiClient.TIMEOUT_MS, AiClient::failure) { said ->
         val now = System.currentTimeMillis()
         val data = Store.now
-        val id = target
         val ask = Ask(
-            app = Apps.name(app, id),
-            because = data.reason(data.verdictFor(id, now)).trimEnd('.'),
+            app = name,
+            because = data.reason(data.verdictFor(target, now)).trimEnd('.'),
             passesToday = data.aiPassesToday(now),
             time = LocalDateTime.now().format(DateTimeFormatter.ofPattern("EEEE HH:mm", Locale.UK)),
         )
-        asking = viewModelScope.launch {
-            val reply = try {
-                AiClient.answer(data.keeper, chat, turns.toList(), ask)
-            } catch (e: IOException) {
-                return@launch fail(e)
-            } catch (e: IllegalArgumentException) {
-                return@launch fail(e)
+        val reply = AiClient.answer(data.keeper, chat, said, ask)
+        turns += Turn(mine = false, text = reply.say, action = reply.action, minutes = reply.minutes)
+        reply.remember?.let { note -> Store.update { it.copy(keeper = it.keeper.withNote(note)) } }
+        when (reply.action) {
+            Action.PASS -> chosen = reply.minutes
+            Action.HOLD -> {
+                val pauseMin = Gatekeeper.keeper.level(data.keeper.level).pauseMin
+                Store.update { it.withRefusal(target, pauseMin, System.currentTimeMillis()) }
             }
-            thinking = false
-            problem = null
-            turns += Turn(mine = false, text = reply.say, action = reply.action, minutes = reply.minutes)
-            reply.remember?.let { note -> Store.update { it.copy(keeper = it.keeper.withNote(note)) } }
-            when (reply.action) {
-                Action.PASS -> {
-                    offer = reply.minutes
-                    chosen = reply.minutes
-                }
-                Action.HOLD -> {
-                    val pauseMin = Gatekeeper.keeper.level(data.keeper.level).pauseMin
-                    Store.update { it.withRefusal(id, pauseMin, System.currentTimeMillis()) }
-                }
-                Action.ASK -> Unit
-            }
+            Action.ASK -> Unit
         }
+        reply
     }
 
-    private fun fail(e: Exception) {
-        thinking = false
-        problem = AiClient.failure(e)
+    val thinking: Boolean get() = asking.state is ActionState.Pending
+
+    /** Why the last message has no answer, or null. */
+    val problem: String? get() = (asking.state as? ActionState.Failed)?.why
+
+    /** The longest pass on offer, or null. */
+    val offer: Int? get() = (asking.state as? ActionState.Success)?.value?.takeIf { it.action == Action.PASS }?.minutes
+
+    /** False when nothing was sent, so the field keeps its text. */
+    fun say(text: String): Boolean {
+        val said = text.trim()
+        if (said.isEmpty() || thinking) return false
+        turns += Turn(mine = true, text = said)
+        ask()
+        return true
     }
 
-    /** A pass after holding the button. */
-    fun passFor(minutes: Int) = Store.update { it.withPass(target, minutes, byAi = false, System.currentTimeMillis()) }
+    /** Sends the conversation as it stands. Also tries again after a failure. */
+    fun ask() = asking.run(turns.toList())
 
-    fun takePass() {
-        val minutes = chosen
-        Store.update { it.withPass(target, minutes, byAi = true, System.currentTimeMillis()) }
+    /** Gives one pass, however often the button is pressed on the way out. */
+    fun pass(minutes: Int, byAi: Boolean) {
+        if (passed) return
+        passed = true
+        Store.update { it.withPass(target, minutes, byAi, System.currentTimeMillis()) }
+    }
+
+    fun leave() {
+        leftAt = SystemClock.elapsedRealtime()
+    }
+
+    private fun isOver(): Boolean = leftAt?.let { SystemClock.elapsedRealtime() - it > Limits.NOES_WITHIN_MIN * MIN } ?: false
+
+    companion object {
+        private var last: GateModel? = null
+
+        /** The conversation about [target] that is still going on, or a new one. */
+        fun of(target: String, name: String): GateModel {
+            last?.takeIf { it.target == target && !it.isOver() }?.let {
+                it.leftAt = null
+                return it
+            }
+            end()
+            return GateModel(target, name).also { last = it }
+        }
+
+        fun end() {
+            last?.asking?.reset()
+            last = null
+        }
     }
 }

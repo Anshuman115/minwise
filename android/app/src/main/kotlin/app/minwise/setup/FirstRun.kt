@@ -74,17 +74,19 @@ fun FirstRun() {
     val state = rememberSaveable(saver = SetupState.Saver) { SetupState() }
     val step = state.step
     val plan = state.plan
-    BackHandler(step > 0, state::back)
+    val back = { state.back(step) }
+    val next = { state.next(step) }
+    BackHandler(step > 0, back)
 
     when (step) {
         0 -> StepPage(
             step, "Which apps take your time?", "Next you choose whether only their feeds close, or the whole app.",
-            next = "Next", enabled = state.apps.isNotEmpty(), onNext = state::next, skip = "Skip setup", onSkip = state::skip, scrolls = false,
+            next = "Next", enabled = state.apps.isNotEmpty(), onNext = next, skip = "Skip setup", onSkip = state::skip, scrolls = false,
         ) { AppPicker(state.apps, { state.apps = it }, Modifier.weight(1f)) }
 
         1 -> StepPage(
             step, "What should close, and when?", null,
-            next = "Next", onNext = state::next, skip = "Back", onSkip = state::back,
+            next = "Next", onNext = next, skip = "Back", onSkip = back,
         ) {
             Heading("What closes", first = true)
             ClosePicker(state.close, state.apps) { state.close = it }
@@ -124,7 +126,7 @@ fun FirstRun() {
             val access = rememberAccess()
             StepPage(
                 step, "Let Minwise close them", null,
-                next = if (access.service) "Done" else "Finish without it", quiet = !access.service, onNext = state::finish, skip = "Back", onSkip = state::back,
+                next = if (access.service) "Done" else "Finish without it", quiet = !access.service, onNext = state::finish, skip = "Back", onSkip = back,
             ) {
                 Text(
                     "Android calls this accessibility access. With it Minwise sees which app is in front, and in the apps you chose it looks for the feed " +

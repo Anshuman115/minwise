@@ -7,16 +7,12 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.lifecycle.compose.dropUnlessResumed
 import app.minwise.BuildConfig
 import app.minwise.access.AccessList
 import app.minwise.access.rememberAccess
@@ -29,6 +25,7 @@ import app.minwise.engine.KeeperConfig
 import app.minwise.engine.Limits
 import app.minwise.engine.holdFirst
 import app.minwise.engine.holdMore
+import app.minwise.kit.ActionState
 import app.minwise.kit.GlassButton
 import app.minwise.kit.Head
 import app.minwise.kit.Heading
@@ -41,8 +38,8 @@ import app.minwise.kit.Slide
 import app.minwise.kit.Space
 import app.minwise.kit.Tile
 import app.minwise.kit.Type
+import app.minwise.kit.launching
 import app.minwise.kit.minutesSlide
-import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsScreen(data: AppData, onBack: () -> Unit) {
@@ -101,14 +98,16 @@ private fun HoldTime(label: String, value: Int, range: IntRange, onValue: (Int) 
 private fun BackupSection() {
     val c = Mw.colors
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var said by remember { mutableStateOf<String?>(null) }
+    val files = context.applicationContext.contentResolver
+    BackupFiles.transfer.EndsWithScreen()
+    val state = BackupFiles.transfer.state
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { to ->
-        if (to != null) scope.launch { said = BackupFiles.export(context, to) }
+        if (to != null) BackupFiles.export(files, to)
     }
     val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { from ->
-        if (from != null) scope.launch { said = BackupFiles.import(context, from) }
+        if (from != null) BackupFiles.import(files, from)
     }
+    val noFiles = "This phone has no app for choosing a file."
     Heading("Backup")
     Note(
         "Holds your rules, presets, goal and Gatekeeper, not your AI key or your history. The Chrome extension reads the goal and the Gatekeeper from it. " +
@@ -116,14 +115,22 @@ private fun BackupSection() {
         Modifier.padding(bottom = Space.md),
     )
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
-        GlassButton("Export", { export.launch("minwise-${dayOf(System.currentTimeMillis())}.json") }, icon = Icons.Export)
+        val busy = state is ActionState.Pending && state.slow
+        GlassButton("Export", dropUnlessResumed {
+            context.launching(noFiles) { export.launch("minwise-${dayOf(System.currentTimeMillis())}.json") }
+        }, icon = Icons.Export, busy = busy)
         // Some file apps do not know the type of .json files, so every file can be picked and the content decides.
-        GlassButton("Import", { import.launch(arrayOf("application/json", "text/*", "application/octet-stream")) }, icon = Icons.Import)
+        GlassButton("Import", dropUnlessResumed {
+            context.launching(noFiles) { import.launch(arrayOf("application/json", "text/*", "application/octet-stream")) }
+        }, icon = Icons.Import, busy = busy)
     }
-    said?.let {
-        Text(
-            it, Modifier.padding(top = Space.md).semantics { liveRegion = LiveRegionMode.Polite },
-            style = Type.body, color = c.text,
-        )
+    val said = when (state) {
+        is ActionState.Success -> state.value
+        is ActionState.Failed -> state.why
+        else -> null
     }
+    if (said != null) Text(
+        said, Modifier.padding(top = Space.md).semantics { liveRegion = LiveRegionMode.Polite },
+        style = Type.body, color = if (state is ActionState.Failed) c.stop else c.text,
+    )
 }

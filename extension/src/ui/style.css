@@ -65,10 +65,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .btn.hold.held > i { transform: scaleX(1); transition: transform var(--seconds) linear; }
 .btn.hold > span { position: relative; }
 .btn.main.hold.counting { background: var(--card-hold); }
-.hold-line { min-height: 1lh; margin-top: var(--space-sm); color: var(--card-quiet); font: var(--type-label); }
 .sr { position: absolute; clip-path: inset(50%); white-space: nowrap; }
 .spinner { flex: none; width: var(--icon-sm); height: var(--icon-sm); border: var(--space-xxs) solid; border-right-color: transparent; border-radius: 50%; animation: turn 800ms linear infinite; }
-.btn:disabled:has(.spinner) { opacity: 1; }
+.btn[aria-disabled=true] { cursor: default; }
 @keyframes turn { to { rotate: 1turn; } }
 
 .field { display: grid; gap: var(--space-sm); min-width: 0; }
@@ -106,7 +105,7 @@ input[type=range]::-webkit-slider-thumb { appearance: none; width: var(--size-kn
 :is(.choice, .days) input:checked + span { background: var(--fill); color: var(--on-fill); }
 :is(.choice, .days) input:focus-visible + span { outline: var(--ring); outline-offset: var(--space-xxs); }
 .level-names { position: relative; height: var(--space-xl); margin-top: var(--space-xs); color: var(--muted); font: var(--type-label); }
-.level-names span { position: absolute; left: calc(100% * var(--part)); translate: calc(-100% * var(--part)); cursor: pointer; }
+.level-names button { position: absolute; left: calc(100% * var(--part)); translate: calc(-100% * var(--part)); padding: 0; border: 0; background: none; cursor: pointer; }
 .level-names .on { color: var(--text); }
 .preset { display: inline-flex; align-items: center; }
 
@@ -210,7 +209,8 @@ main .hero.water { min-height: var(--size-water-room); }
 .dock .btn { min-height: var(--size-tap); }
 .dock .summary { flex-basis: var(--width-nav); padding: var(--space-xs) var(--space-sm); font: var(--type-small); }
 .toast { position: fixed; z-index: 7; left: 50%; bottom: var(--foot); translate: -50% 0; display: flex; align-items: center; gap: var(--space-lg); width: max-content; max-width: calc(100% - 2 * var(--space-lg)); min-height: var(--size-main); padding: var(--space-sm) var(--space-sm) var(--space-sm) var(--space-xl); border-radius: var(--radius-card); background: var(--bar); box-shadow: var(--shadow-float); }
-.toast > span:last-child { padding-right: var(--space-lg); }
+.toast > span:only-child { padding-right: var(--space-lg); }
+.toast > .row { flex: none; gap: var(--space-xs); }
 
 .tile.rule { min-height: var(--size-tile-low); padding: 0; background: radial-gradient(90% 120% at 100% 100%, var(--glow) -10%, transparent 75%), var(--tile); }
 .tile.rule.off { background: var(--tile); }
@@ -270,6 +270,10 @@ html.session { background: var(--ground) url(water.webp) 50% 100% / cover fixed 
 /* Muted ink is too faint on the bright water. */
 .session-page > .muted { color: var(--text); }
 .session-page > .btn { margin-top: var(--space-lg); }
+
+/* A press shows at once, and stays while its action runs. */
+:is(.btn:not(.hold), .pick, .send, .no, .plus, .nav a, .level-names button, a.tile, .tile > a, .sitepick label, .switch):active:not(:disabled),
+:is(.choice, .days) input:active + span, .btn[aria-busy=true] { filter: brightness(.78); transition: none; }
 
 /* The gate and what looks like it */
 .card {

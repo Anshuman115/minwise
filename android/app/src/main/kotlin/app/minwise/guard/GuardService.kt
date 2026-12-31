@@ -32,6 +32,7 @@ import app.minwise.data.verdictFor
 import app.minwise.data.withUsage
 import app.minwise.engine.Close
 import app.minwise.gate.GateActivity
+import app.minwise.kit.tell
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -299,12 +300,13 @@ class GuardService : AccessibilityService() {
         main.postDelayed(gateLate, GATE_MS)
     }
 
-    /** The Gate did not come up over a closed app. Going Home still keeps the promise. */
+    /** The Gate did not come up. Over a closed app, going Home still keeps the promise. */
     private fun onGateLate() {
         gateAskedAt = 0
         val app = front
         if (app != null && closed(app)) performGlobalAction(GLOBAL_ACTION_HOME)
         covers.liftCurtain()
+        tell("Minwise could not open. Try again.")
     }
 
     private suspend fun readScreens() {

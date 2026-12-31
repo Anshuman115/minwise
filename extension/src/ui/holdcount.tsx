@@ -11,7 +11,7 @@ const READER = 'reader';
  * Without an AI: the minutes grow while the button is held, and letting go opens for them. A screen reader cannot hold, so
  * its first click starts the count and its second one ends it. Anything else that takes the finger away opens nothing.
  */
-export function HoldToOpen({ first, more, onOpen }: { first: number; more: number; onOpen: (minutes: number) => void }) {
+export function HoldToOpen({ first, more, busy = false, onOpen }: { first: number; more: number; busy?: boolean; onOpen: (minutes: number) => void }) {
   const hold = useRef<{ by: By; from: number; frame: number } | null>(null);
   const arc = useRef<SVGCircleElement>(null);
   /** The minutes earned by the hold that is running, or null at rest. */
@@ -26,7 +26,7 @@ export function HoldToOpen({ first, more, onOpen }: { first: number; more: numbe
     setMinutes(null);
   };
   const start = (by: By) => {
-    if (hold.current) return;
+    if (hold.current || busy) return;
     const running = (hold.current = { by, from: performance.now(), frame: 0 });
     const draw = () => {
       const held = heldSince(running.from);
@@ -61,16 +61,17 @@ export function HoldToOpen({ first, more, onOpen }: { first: number; more: numbe
 
   const holding = minutes !== null;
   const reader = hold.current?.by === READER;
-  const label = !holding ? 'Hold to open'
+  const tooShort = `Hold at least ${first} seconds`;
+  const label = !holding ? (early ? tooShort : 'Hold to open')
     : minutes ? `${reader ? 'Open' : 'Let go'} for ${minutes} min`
     : reader ? 'Counting' : 'Keep holding';
   const isKey = (key: string) => key === ' ' || key === 'Enter';
   return (
     <>
       <CountDial minutes={minutes ?? 0} unit={minutesUnit(minutes ?? 0)} arc={holding ? arc : null} />
-      <p class="sr" role="status">{minutes ? `${minutes} ${minutesUnit(minutes)}` : ''}</p>
+      <p class="sr" role="status">{minutes ? `${minutes} ${minutesUnit(minutes)}` : early ? tooShort : ''}</p>
       <button
-        type="button" class={`btn main hold${holding ? ' counting' : ''}`}
+        type="button" class={`btn main hold${holding ? ' counting' : ''}`} aria-busy={busy}
         aria-description="Hold, then let go. With a screen reader, activate once to start the count and again to open."
         onPointerDown={e => {
           if (e.button) return;
@@ -93,7 +94,6 @@ export function HoldToOpen({ first, more, onOpen }: { first: number; more: numbe
           release(e.key);
         }}
       >{label}</button>
-      <p class="hold-line" role="status">{early ? `Hold for ${first} seconds to get 1 minute.` : ''}</p>
     </>
   );
 }

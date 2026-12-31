@@ -1,7 +1,6 @@
 package app.minwise.access
 
 import android.Manifest
-import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -33,6 +32,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.dropUnlessResumed
 import app.minwise.guard.GuardService
 import app.minwise.guard.Sessions
 import app.minwise.guard.Usage
@@ -46,6 +46,7 @@ import app.minwise.kit.Note
 import app.minwise.kit.Panel
 import app.minwise.kit.Space
 import app.minwise.kit.Type
+import app.minwise.kit.launching
 
 data class Access(val service: Boolean, val usage: Boolean, val notes: Boolean)
 
@@ -82,7 +83,8 @@ fun Context.openAccessibilitySettings() {
 }
 
 private fun Context.openUsageSettings() {
-    if (!open(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, packageUri()))) open(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+    // Not every phone has a page for one app alone.
+    if (!launching(null) { startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, packageUri())) }) open(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
 }
 
 private fun Context.openNotificationSettings() {
@@ -95,12 +97,7 @@ private fun Context.openAppInfo() {
 
 private fun Context.packageUri() = Uri.fromParts("package", packageName, null)
 
-private fun Context.open(intent: Intent): Boolean = try {
-    startActivity(intent)
-    true
-} catch (_: ActivityNotFoundException) {
-    false
-}
+private fun Context.open(intent: Intent) = launching("This page could not be opened. Look for Minwise in the Settings of your phone.") { startActivity(intent) }
 
 /** Android 13 and later lock accessibility for apps that did not come from a store until the user lifts it. */
 private fun Context.mayBeRestricted(): Boolean =
@@ -112,7 +109,7 @@ fun ServiceOff(modifier: Modifier = Modifier, onFix: () -> Unit) {
     Column(modifier.fillMaxWidth().clip(Mw.control).background(c.stopGround).padding(Space.lg)) {
         Text("Minwise is off", style = Type.row, color = c.text)
         Text("Nothing is closed until you turn on its accessibility access.", style = Type.small, color = c.text)
-        MainButton("Turn on", onFix, Modifier.padding(top = Space.lg))
+        MainButton("Turn on", dropUnlessResumed(block = onFix), Modifier.padding(top = Space.lg))
     }
 }
 
@@ -143,7 +140,7 @@ fun AccessList(access: Access) {
                     "tap the menu at the top right and choose \"Allow restricted settings\".",
                 Modifier.padding(top = Space.xxs, bottom = Space.md),
             )
-            GlassButton("App info", { context.openAppInfo() })
+            GlassButton("App info", dropUnlessResumed { context.openAppInfo() })
         }
     }
 }
@@ -167,7 +164,8 @@ private fun AccessRow(icon: ImageVector, title: String, about: String, on: Boole
             Note(about)
             if (!on) {
                 val space = Modifier.padding(top = Space.md)
-                if (needed) MainButton("Turn on", onFix, space) else GlassButton("Turn on", onFix, space)
+                val fix = dropUnlessResumed(block = onFix)
+                if (needed) MainButton("Turn on", fix, space) else GlassButton("Turn on", fix, space)
             }
         }
     }

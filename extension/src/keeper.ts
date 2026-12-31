@@ -108,7 +108,7 @@ export function refusal(address: string): string | null {
  * One answer from the model. `chat` is a random ID, the same for every message of one conversation. Some services refuse a
  * request without it. An answer that cannot be read is asked for once more, within the same time limit.
  */
-export async function answerOnline(keeper: KeeperConfig, key: string, chat: string, turns: Turn[], ask: Ask): Promise<Reply> {
+export async function answerOnline(keeper: KeeperConfig, key: string, chat: string, turns: Turn[], ask: Ask, signal: AbortSignal): Promise<Reply> {
   const refused = refusal(keeper.ai.url);
   if (refused) throw new Error(refused);
   const level = levelOf(keeper.level);
@@ -118,7 +118,6 @@ export async function answerOnline(keeper: KeeperConfig, key: string, chat: stri
     level: level.level, levelName: level.name, used: ask.passesToday, next: ask.passesToday + 1, maxPass: limits.maxPass,
     goals: keeper.goals.trim() || 'none given', memory: keeper.memory.join('; ') || 'none',
   });
-  const signal = AbortSignal.timeout(limits.aiSeconds * 1000);
   const messages = [
     { role: 'system', content: system },
     ...turns.map(t => ({ role: t.from === 'you' ? 'user' : 'assistant', content: sent(t) })),

@@ -110,7 +110,7 @@ fun GateScreen(model: GateModel, blurred: Boolean, onOpen: () -> Unit, onNotNow:
     }
     val verdict = data.verdictFor(target, now)
     val holdUntil = (data.live.holds[target] ?: 0L).takeIf { it > now }
-    val offer = model.offer.takeIf { !model.thinking }
+    val offer = model.offer
 
     // Without the blur, what is behind must not be readable.
     Box(
@@ -124,11 +124,11 @@ fun GateScreen(model: GateModel, blurred: Boolean, onOpen: () -> Unit, onNotNow:
             verdict.close == Close.NONE -> Card { Open(name, data.live.passes[target]?.takeIf { it > now }, onOpen) }
             verdict.why == Why.SESSION && session != null -> Card { InFocus(session, onFocus, onNotNow) }
             !data.keeper.usesAi -> Hold(target, data.keeper, onNotNow) { minutes ->
-                model.passFor(minutes)
+                model.pass(minutes, byAi = false)
                 onOpen()
             }
             offer != null && holdUntil == null -> Offer(model, offer, onNotNow) {
-                model.takePass()
+                model.pass(model.chosen, byAi = true)
                 onOpen()
             }
             model.turns.isEmpty() && holdUntil == null -> Question(model, name, onNotNow)
@@ -222,10 +222,7 @@ private fun Answers(model: GateModel) {
 @Composable
 private fun Answer(model: GateModel, hint: String) {
     var text by rememberSaveable(model.target) { mutableStateOf("") }
-    val send = {
-        model.say(text)
-        text = ""
-    }
+    val send = { if (model.say(text)) text = "" }
     Field(
         text, { text = it.take(300) }, hint,
         keyboard = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
@@ -281,7 +278,7 @@ private fun Hold(target: String, keeper: KeeperConfig, onNotNow: () -> Unit, onP
         { HoldDial(count) }, onNotNow,
         title = {
             AppIcon(target, LogoSize.lg)
-            Asked("Hold for as long as you need")
+            Asked("How long do you need?")
         },
     ) { CountingHoldButton(count, onPass) }
 }
@@ -304,7 +301,7 @@ private fun Chat(model: GateModel, data: AppData, name: String, state: String, h
         ) {
             Bubble(Turn(mine = false, text = Gatekeeper.keeper.run { greeting(level(data.keeper.level), name) }))
             model.turns.forEachIndexed { i, turn -> Bubble(turn, Modifier.semantics { if (i == model.turns.lastIndex && !turn.mine) liveRegion = LiveRegionMode.Polite }) }
-            if (model.thinking && model.problem == null) Row(
+            if (model.thinking) Row(
                 Modifier.clip(Mw.control).background(c.glass).padding(horizontal = Space.lg, vertical = Space.md)
                     .semantics { liveRegion = LiveRegionMode.Polite; contentDescription = "Thinking" },
             ) { Spinner(c.text) }
@@ -314,7 +311,7 @@ private fun Chat(model: GateModel, data: AppData, name: String, state: String, h
                     Arrangement.spacedBy(Space.md),
                 ) {
                     Text("$it Nothing opens without an answer.", style = Type.body, color = c.text)
-                    GlassButton(if (model.thinking) "Trying again" else "Try again", model::ask, busy = model.thinking)
+                    GlassButton("Try again", model::ask)
                 }
             }
         }

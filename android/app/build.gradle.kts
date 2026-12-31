@@ -24,8 +24,8 @@ android {
         applicationId = "app.minwise"
         minSdk = 28
         targetSdk = 36
-        versionCode = 11
-        versionName = "1.4.4"
+        versionCode = 12
+        versionName = "1.5.0"
     }
 
     signingConfigs {
@@ -61,6 +61,9 @@ android {
         compose = true
         buildConfig = true
     }
+
+    // Android's own Log then does nothing in a unit test instead of failing it.
+    testOptions.unitTests.isReturnDefaultValues = true
 
     lint {
         abortOnError = true
@@ -151,7 +154,6 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.activity.compose)
     implementation(libs.lifecycle.runtime.compose)
-    implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.coroutines.android)
     implementation(libs.serialization.json)
     implementation(libs.core.ktx)

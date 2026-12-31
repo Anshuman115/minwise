@@ -1,18 +1,28 @@
 # Changelog
 
-## Unreleased
+## 1.5.0
 
-Without an AI, the hold now decides the minutes.
+Without an AI, the hold now decides the minutes. Every button answers at once, and nothing fails without telling you.
+
+**Added**
+
+- A "Hold to open" section in Settings, where you choose the seconds for the first minute and for each further one. Backups carry both.
 
 **Changed**
 
 - You no longer set the minutes first. Press and hold, and the minutes count up. Let go to open for them.
 - The first minute takes 10 seconds and each further minute 5 more, up to 1 hour. Letting go before the first minute opens nothing.
 - With a screen reader, the first activation starts the count and the second one opens.
+- A button looks pressed the moment you touch it. If its work takes longer than 0.2 seconds, it shows that it is busy.
+- Nothing waits for ever. After 10 seconds, or 20 for an AI, you see what went wrong and can try again. What you typed is still there.
+- If the check in closes while the AI is answering, you find the chat and the answer when you open it again within 10 minutes.
+- If a change cannot be stored, both apps now say so and offer "Try again".
 
-**Added**
+**Fixed**
 
-- A "Hold to open" section in Settings, where you choose the seconds for the first minute and for each further one. Backups carry both.
+- Two quick presses on "Open" could give two passes, and two quick presses on "Next" in setup could skip a page.
+- In Chrome, the popup lost its place when the browser asked for access to a site.
+- On Android, an app that could not be opened closed the Gatekeeper without a word.
 
 ## 1.4.4
 

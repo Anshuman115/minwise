@@ -1,13 +1,16 @@
-import { signal, useSignalEffect, type Signal } from '@preact/signals';
+import { signal } from '@preact/signals';
 import { h, render, type ComponentChild, type ComponentChildren } from 'preact';
+import { useEffect } from 'preact/hooks';
 import {
   ArrowUp, Check, ChevronLeft, ChevronRight, CircleDot, Crosshair, Gauge, Globe, Lock, MessageSquare, Plus, Settings, Trash2, X, type IconNode,
 } from 'lucide';
+import { logged, within, type Job } from '../action';
 import { clockAt, opensAt, verdict } from '../engine';
 import { siteById, sitesOn as onIn, type Site } from '../sites';
 import { defaults, follow, usageNow, type Data, type Usage } from '../store';
 import { icon, inPair, logo, pairs } from '../tokens';
 import { moment, span } from '../words';
+import { toast, useAction, useSaved, type HookOptions, type Toast } from './action';
 
 const icons = {
   up: ArrowUp, check: Check, back: ChevronLeft, next: ChevronRight, focus: CircleDot, pick: Crosshair, today: Gauge, sites: Globe, rules: Lock,
@@ -27,11 +30,18 @@ export const data = signal<Data>(start);
 export const now = signal(Date.now());
 
 export async function mount(view: () => ComponentChild): Promise<void> {
-  await follow(Object.keys(start) as (keyof Data)[], next => (data.value = next));
+  const root = document.getElementById('root')!;
+  try {
+    await within(follow(Object.keys(start) as (keyof Data)[], next => (data.value = next)));
+  } catch (error) {
+    logged('read the data')(error);
+    render(<div class="notice bad row wrap" role="alert"><p class="grow">Minwise could not read its data.</p><button class="btn" onClick={() => location.reload()}>Try again</button></div>, root);
+    return;
+  }
   setInterval(() => {
     if (document.visibilityState === 'visible') now.value = Date.now();
   }, 1000);
-  render(view(), document.getElementById('root')!);
+  render(<>{view()}<Toasts /></>, root);
 }
 
 export const site = (id: string): Site | undefined => siteById(data.value.sites, id);
@@ -61,8 +71,36 @@ export function Fav({ of, size = 'md' }: { of: Site; size?: keyof typeof logo })
   );
 }
 
-export function Switch({ on, label, set }: { on: boolean; label: string; set: (on: boolean) => void }) {
-  return <input class="switch" type="checkbox" role="switch" checked={on} aria-label={label} onChange={e => set(e.currentTarget.checked)} />;
+type ButtonProps = {
+  class?: string;
+  disabled?: boolean;
+  'aria-label'?: string;
+  children: ComponentChildren;
+  /** Beside the spinner instead of the label. */
+  busy?: ComponentChildren;
+};
+
+/** Shows how its action is going. Without `press` it submits the form it is in. It stays focusable while it waits. */
+export function ActionButton({ of, press, busy, children, class: name = 'btn', ...rest }: ButtonProps & {
+  of: { locked: boolean; phase: { is: string; slow?: boolean } };
+  press?: () => void;
+}) {
+  return (
+    <button {...rest} type={press ? 'button' : 'submit'} class={name} aria-busy={of.phase.is === 'pending'} aria-disabled={of.locked} onClick={press}>
+      {of.phase.slow ? <><Spinner />{busy === undefined ? children : busy}</> : children}
+    </button>
+  );
+}
+
+/** A button with an action of its own. */
+export function Act<T>({ work, done, once, failed, keep, ...button }: ButtonProps & Pick<HookOptions<[], T>, 'done' | 'once' | 'failed' | 'keep'> & { work: (job: Job) => T | Promise<T> }) {
+  const action = useAction<[], T>(work, { done, once, failed, keep });
+  return <ActionButton {...button} of={action} press={() => action.run()} />;
+}
+
+export function Switch({ on, label, set }: { on: boolean; label: string; set: (on: boolean) => void | Promise<void> }) {
+  const [shown, turn] = useSaved(on, set);
+  return <input class="switch" type="checkbox" role="switch" checked={shown} aria-label={label} onChange={e => turn(e.currentTarget.checked)} />;
 }
 
 export function Choice<T extends string>({ value, of, label, set }: { value: T; of: [T, string][]; label: string; set: (v: T) => void }) {
@@ -110,25 +148,40 @@ export function Range({ value, min, max, step = 1, show = span, label, onInput }
   );
 }
 
-type Toast = { text: string; undo?: () => void };
-const toast: Signal<Toast | null> = signal(null);
-export const say = (text: string, undo?: () => void): void => void (toast.value = { text, undo });
+const close = () => {
+  toast.value = null;
+};
 
-export function Toasts() {
-  useSignalEffect(() => {
-    if (!toast.value) return;
-    const timer = setTimeout(() => (toast.value = null), toast.value.undo ? 8000 : 4000);
-    return () => clearTimeout(timer);
-  });
+function Toasts() {
   const shown = toast.value;
+  const undo = useAction<[Toast], unknown>((job, { undo }) => undo!(job), {
+    failed: 'That could not be undone.', done: (_, undone) => toast.value === undone && close(),
+  });
+  useEffect(() => {
+    if (!shown || shown.bad || undo.locked) return;
+    const timer = setTimeout(close, shown.undo ? 8000 : 4000);
+    return () => clearTimeout(timer);
+  }, [shown, undo.locked]);
   return (
-    <div role="status">
-      {shown && (
-        <div class="toast"><span>{shown.text}</span>
-          {shown.undo && <button class="btn" onClick={() => { shown.undo!(); toast.value = null; }}>Undo</button>}
-        </div>
-      )}
-    </div>
+    <>
+      <div role="status">
+        {shown && !shown.bad && (
+          <div class="toast"><span>{shown.text}</span>
+            {shown.undo && <ActionButton of={undo} press={() => undo.run(shown)}>Undo</ActionButton>}
+          </div>
+        )}
+      </div>
+      <div role="alert">
+        {shown?.bad && (
+          <div class="toast"><span>{shown.text}</span>
+            <span class="row">
+              {shown.retry && <button class="btn" onClick={() => { close(); shown.retry!(); }}>Try again</button>}
+              <button class="btn plain icon" aria-label="Close message" onClick={close}><Icon name="close" /></button>
+            </span>
+          </div>
+        )}
+      </div>
+    </>
   );
 }
 

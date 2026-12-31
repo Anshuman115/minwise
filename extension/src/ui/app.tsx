@@ -3,14 +3,15 @@ import type { ComponentType } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import limits from '../../../shared/limits.json';
 import { clockAt, dayKey, flipIn, MIN, scheduled, stretches, usedSeconds, verdict, WORK_HOURS, type Rule } from '../engine';
-import { builtin, type Site } from '../sites';
-import { change, newId, quartersNow } from '../store';
+import { builtin, withItem, type Site } from '../sites';
+import { change, newId, quartersNow, update } from '../store';
 import { dayPair, inPair, places, weekPair } from '../tokens';
 import { DAY_NAMES, moment, span, timeText, until } from '../words';
+import { useAction } from './action';
 import { FocusPage } from './focus';
 import { DayCurve, MinuteArc, Segments, Strip, Week } from './instruments';
 import { KeeperPage } from './keeperpage';
-import { Choice, data, Fav, Icon, Mark, minutesOf, mount, now, opensFor, SitePick, sitePair, sitesOn, statusOf, Toasts, usage } from './kit';
+import { Act, ActionButton, Choice, data, Fav, Icon, Mark, minutesOf, mount, now, opensFor, SitePick, sitePair, sitesOn, statusOf, usage } from './kit';
 import { Rules } from './rules';
 import { SettingsPage } from './settings';
 import { enable, Sites } from './sitespage';
@@ -159,18 +160,22 @@ function Welcome() {
   const [picked, setPicked] = useState<string[]>(['youtube', 'instagram', 'x', 'reddit']);
   const [close, setClose] = useState<Rule['close']>('feeds');
   const [start, setStart] = useState<'always' | 'during' | 'limit'>('always');
-  const [refused, setRefused] = useState(false);
+  /** Set once, so that trying again saves the same rule. */
+  const [id] = useState(newId);
   const thing = close === 'all' ? 'site' : 'feed';
-  const go = async () => {
-    if (!(await enable(builtin.filter(s => picked.includes(s.id))))) return setRefused(true);
+  const go = useAction(async job => {
+    await enable(job, builtin.filter(s => picked.includes(s.id)));
     const rule: Rule = {
-      id: newId(), name: close === 'all' ? 'Sites' : 'Feeds', on: true, targets: picked, close,
+      id, name: close === 'all' ? 'Sites' : 'Feeds', on: true, targets: picked, close,
       when: start === 'during' ? 'during' : 'always', windows: start === 'during' ? [WORK_HOURS] : [], limitMin: start === 'limit' ? limits.limit : null,
     };
-    await change('rules', r => [...r, rule]);
-    await change('prefs', p => ({ ...p, welcomed: true }));
-    location.hash = start === 'always' ? 'today' : `rules/${rule.id}`;
-  };
+    await update(['rules', 'prefs'], ({ rules, prefs }) => ({ rules: withItem(rules, rule), prefs: { ...prefs, welcomed: true } }));
+  }, {
+    once: true, inline: true, failed: 'Your choices could not be saved.',
+    done: () => {
+      location.hash = start === 'always' ? 'today' : `rules/${id}`;
+    },
+  });
   return (
     <main class="welcome">
       <div class="hero peak">
@@ -189,9 +194,9 @@ function Welcome() {
             <Choice label="When it closes" value={start} set={setStart} of={[['always', 'All the time'], ['during', 'At set hours'], ['limit', `After ${limits.limit} min`]]} />
           </section>
         </div>
-        {refused && <p class="notice bad" role="alert">The browser did not give access, so nothing was closed. Minwise only runs on the sites you pick here.</p>}
-        <button class="btn main" disabled={!picked.length} onClick={go}>Close {picked.length === 1 ? `this ${thing}` : `${picked.length} ${thing}s`}</button>
-        <button class="btn plain" onClick={() => change('prefs', p => ({ ...p, welcomed: true }))}>Set up by hand</button>
+        {go.phase.is === 'error' && <p class="notice bad" role="alert">{go.phase.why} Nothing was closed. Minwise only runs on the sites you pick here.</p>}
+        <ActionButton class="btn main" disabled={!picked.length} of={go} press={() => go.run()}>Close {picked.length === 1 ? `this ${thing}` : `${picked.length} ${thing}s`}</ActionButton>
+        <Act class="btn plain" once failed="Minwise could not be set up." work={() => change('prefs', p => ({ ...p, welcomed: true }))}>Set up by hand</Act>
         <p class="muted small">Your browser asks for access to these sites next. Your time and rules stay on this computer.</p>
       </div>
     </main>
@@ -241,7 +246,6 @@ function App() {
       </nav>
       <main ref={main} tabIndex={-1}><Page key={hash.value} arg={arg} /></main>
       {plus && <a class="plus" href="#rules/new" aria-label="New rule"><Icon name="add" size="lg" /></a>}
-      <Toasts />
     </>
   );
 }

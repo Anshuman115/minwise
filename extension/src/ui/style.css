@@ -64,6 +64,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .btn.hold > i { position: absolute; inset: 0; background: var(--card-hold); transform: scaleX(0); transform-origin: left; }
 .btn.hold.held > i { transform: scaleX(1); transition: transform var(--seconds) linear; }
 .btn.hold > span { position: relative; }
+.btn.main.hold.counting { background: var(--card-hold); }
+.hold-line { min-height: 1lh; margin-top: var(--space-sm); color: var(--card-quiet); font: var(--type-label); }
+.sr { position: absolute; clip-path: inset(50%); white-space: nowrap; }
 .spinner { flex: none; width: var(--icon-sm); height: var(--icon-sm); border: var(--space-xxs) solid; border-right-color: transparent; border-radius: 50%; animation: turn 800ms linear infinite; }
 .btn:disabled:has(.spinner) { opacity: 1; }
 @keyframes turn { to { rotate: 1turn; } }

@@ -14,6 +14,9 @@ export type KeeperConfig = {
   aiOn: boolean;
   /** The key is kept apart, see secret.ts. */
   ai: { url: string; model: string };
+  /** Absent in settings and backups from before 1.5, so read them with [holdTimes]. */
+  holdFirstSeconds?: number;
+  holdMoreSeconds?: number;
 };
 
 export type Turn = { from: 'you'; text: string } | { from: 'keeper'; text: string; action: Action; minutes: number };
@@ -23,8 +26,22 @@ export type Reply = { say: string; action: Action; minutes: number; remember: st
 export const { levels, quick, test } = data;
 export const levelOf = (level: number): Level => data.levels[level - 1]!;
 
-/** Without an AI, a pass is earned by holding a button: the more minutes, the longer the hold. */
-export const holdSeconds = (minutes: number): number => limits.holdExtraSeconds + minutes;
+/** How long the hold takes for the first minute and for each one after it. */
+export const holdTimes = (keeper: Pick<KeeperConfig, 'holdFirstSeconds' | 'holdMoreSeconds'>) => ({
+  first: keeper.holdFirstSeconds ?? limits.holdFirstSeconds,
+  more: keeper.holdMoreSeconds ?? limits.holdMoreSeconds,
+});
+
+/** Without an AI, a pass is earned by holding a button: the longer the hold, the more minutes. */
+export const heldMinutes = (held: number, first: number, more: number): number =>
+  held < first ? 0 : Math.min(limits.maxPass, 1 + Math.floor((held - first) / more));
+
+/** The share of the way to the next minute, and 1 when there is none. */
+export function holdProgress(held: number, first: number, more: number): number {
+  const minutes = heldMinutes(held, first, more);
+  if (!minutes) return held / first;
+  return minutes < limits.maxPass ? ((held - first) % more) / more : 1;
+}
 
 export const usesAi = (keeper: KeeperConfig): boolean => keeper.aiOn && !!keeper.ai.url.trim();
 

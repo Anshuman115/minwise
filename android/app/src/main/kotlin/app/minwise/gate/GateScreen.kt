@@ -28,7 +28,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,18 +64,19 @@ import app.minwise.data.spanLeft
 import app.minwise.data.time
 import app.minwise.data.verdictFor
 import app.minwise.engine.Close
-import app.minwise.engine.Keeper
+import app.minwise.engine.KeeperConfig
 import app.minwise.engine.Limits
 import app.minwise.engine.Session
 import app.minwise.engine.Turn
 import app.minwise.engine.Why
+import app.minwise.engine.holdFirst
+import app.minwise.engine.holdMore
 import app.minwise.engine.phaseAt
 import app.minwise.engine.usesAi
 import app.minwise.kit.Dial
 import app.minwise.kit.Dim
 import app.minwise.kit.Field
 import app.minwise.kit.GlassButton
-import app.minwise.kit.HoldButton
 import app.minwise.kit.Icons
 import app.minwise.kit.Ink
 import app.minwise.kit.LogoSize
@@ -123,7 +123,7 @@ fun GateScreen(model: GateModel, blurred: Boolean, onOpen: () -> Unit, onNotNow:
         when {
             verdict.close == Close.NONE -> Card { Open(name, data.live.passes[target]?.takeIf { it > now }, onOpen) }
             verdict.why == Why.SESSION && session != null -> Card { InFocus(session, onFocus, onNotNow) }
-            !data.keeper.usesAi -> Hold(target, onNotNow) { minutes ->
+            !data.keeper.usesAi -> Hold(target, data.keeper, onNotNow) { minutes ->
                 model.passFor(minutes)
                 onOpen()
             }
@@ -244,10 +244,9 @@ private fun Answer(model: GateModel, hint: String) {
 
 /** The card of a dial. */
 @Composable
-private fun DialCard(slide: Slide, onNotNow: () -> Unit, title: @Composable () -> Unit, action: @Composable () -> Unit) {
-    val unit = if (slide.value == 1) "minute" else "minutes"
+private fun DialCard(dial: @Composable () -> Unit, onNotNow: () -> Unit, title: @Composable () -> Unit, action: @Composable () -> Unit) {
     if (isLow()) WideCard {
-        Dial(slide, unit)
+        dial()
         Column(Modifier.weight(1f), Arrangement.spacedBy(Space.lg), Alignment.CenterHorizontally) {
             title()
             action()
@@ -255,7 +254,7 @@ private fun DialCard(slide: Slide, onNotNow: () -> Unit, title: @Composable () -
         }
     } else Card {
         title()
-        Dial(slide, unit)
+        dial()
         action()
         Leave("Not now", onNotNow)
     }
@@ -264,22 +263,27 @@ private fun DialCard(slide: Slide, onNotNow: () -> Unit, title: @Composable () -
 /** The model said yes. Its minutes are the most the dial gives. */
 @Composable
 private fun Offer(model: GateModel, most: Int, onNotNow: () -> Unit, onPass: () -> Unit) = DialCard(
-    Slide(model.chosen, 1..most, "Length of the pass", scale = Limits.MAX_PASS) { model.chosen = it }, onNotNow,
+    {
+        Dial(
+            Slide(model.chosen, 1..most, "Length of the pass", scale = Limits.MAX_PASS) { model.chosen = it },
+            if (model.chosen == 1) "minute" else "minutes",
+        )
+    },
+    onNotNow,
     title = { Asked(model.turns.last().text) },
 ) { MainButton("Open for ${span(model.chosen)}", onPass, Modifier.fillMaxWidth()) }
 
-/** Without an AI: set the minutes, then hold for them. */
+/** Without an AI: hold, and the minutes grow. */
 @Composable
-private fun Hold(target: String, onNotNow: () -> Unit, onPass: (Int) -> Unit) {
-    var minutes by rememberSaveable(target) { mutableIntStateOf(Limits.FIRST_PASS) }
-    val seconds = Keeper.holdSeconds(minutes)
+private fun Hold(target: String, keeper: KeeperConfig, onNotNow: () -> Unit, onPass: (Int) -> Unit) {
+    val count = rememberHoldCount(target, keeper.holdFirst, keeper.holdMore)
     DialCard(
-        Slide(minutes, 1..Limits.MAX_PASS, "Length of the pass") { minutes = it }, onNotNow,
+        { HoldDial(count) }, onNotNow,
         title = {
             AppIcon(target, LogoSize.lg)
-            Asked("How long do you need?")
+            Asked("Hold for as long as you need")
         },
-    ) { HoldButton("Hold for $seconds seconds", "Keep holding", seconds * 1000, Ink.holdFill, Modifier.fillMaxWidth()) { onPass(minutes) } }
+    ) { CountingHoldButton(count, onPass) }
 }
 
 /** What was said, newest at the bottom. The answer to a no goes here too. */

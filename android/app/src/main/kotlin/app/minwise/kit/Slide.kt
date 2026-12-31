@@ -209,13 +209,28 @@ fun Dial(slide: Slide, unit: String, modifier: Modifier = Modifier, size: Dp = D
             .drawBehind { dial(slide.share, slide.range.last.toFloat() / slide.scale, c.accent) },
         Alignment.Center,
     ) {
-        Column(Modifier.clearAndSetSemantics {}, horizontalAlignment = Alignment.CenterHorizontally) {
-            // Both fit the plate of the dial, whatever the text size of the system is.
-            val density = LocalDensity.current
-            val number = with(density) { (size * .27f).toSp() }
-            Text("${slide.value}", style = Type.number(number.value), color = c.text, softWrap = false)
-            Text(unit, style = Type.label.copy(fontSize = with(density) { Type.label.fontSize.value.dp.toSp() }), color = c.text)
-        }
+        DialNumber(slide.value, unit, size, Modifier.clearAndSetSemantics {})
+    }
+}
+
+/** The dial with nothing to turn: a count of [value] out of [scale], its ring filled by [progress] towards the next one. */
+@Composable
+fun CountDial(value: Int, scale: Int, unit: String, progress: () -> Float, modifier: Modifier = Modifier, size: Dp = Dim.dial) {
+    val accent = Mw.colors.accent
+    Box(modifier.size(size).drawBehind { dial(value.toFloat() / scale, 1f, accent, arc = progress(), knob = false) }, Alignment.Center) {
+        DialNumber(value, unit, size)
+    }
+}
+
+@Composable
+private fun DialNumber(value: Int, unit: String, size: Dp, modifier: Modifier = Modifier) {
+    val c = Mw.colors
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        // Both fit the plate of the dial, whatever the text size of the system is.
+        val density = LocalDensity.current
+        val number = with(density) { (size * .27f).toSp() }
+        Text("$value", style = Type.number(number.value), color = c.text, softWrap = false)
+        Text(unit, style = Type.label.copy(fontSize = with(density) { Type.label.fontSize.value.dp.toSp() }), color = c.text)
     }
 }
 

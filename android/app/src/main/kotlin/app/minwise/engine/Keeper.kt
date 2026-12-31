@@ -30,7 +30,16 @@ data class KeeperConfig(
     val memory: List<String> = emptyList(),
     val aiOn: Boolean = false,
     val ai: Ai = Ai(),
+    /** Null in settings and backups from before 1.5, so read [holdFirst] and [holdMore]. */
+    val holdFirstSeconds: Int? = null,
+    val holdMoreSeconds: Int? = null,
 )
+
+/** How long the hold takes for the first minute. */
+val KeeperConfig.holdFirst: Int get() = holdFirstSeconds ?: Limits.HOLD_FIRST_SECONDS
+
+/** How long it takes for each further one. */
+val KeeperConfig.holdMore: Int get() = holdMoreSeconds ?: Limits.HOLD_MORE_SECONDS
 
 fun KeeperConfig.withNote(note: String): KeeperConfig =
     copy(memory = (memory.filterNot { it.equals(note, ignoreCase = true) } + note).takeLast(Limits.KEEP_NOTES))
@@ -203,8 +212,22 @@ class Keeper(json: String) {
         string("action")?.trim()?.lowercase()?.let { word -> Action.entries.find { it.name.lowercase() == word } }
 
     companion object {
-        /** Without an AI, a pass opens after holding a button: a second for each minute, and a few more. */
-        fun holdSeconds(minutes: Int): Int = Limits.HOLD_EXTRA_SECONDS + minutes
+        /** Without an AI, a pass is earned by holding a button: the longer the hold, the more minutes. */
+        fun heldMinutes(heldSeconds: Double, first: Int, more: Int): Int =
+            if (heldSeconds < first) 0 else (1 + floor((heldSeconds - first) / more).toInt()).coerceAtMost(Limits.MAX_PASS)
+
+        /** The share of the way to the next minute, and 1 when there is none. */
+        fun holdProgress(heldSeconds: Double, first: Int, more: Int): Double {
+            val minutes = heldMinutes(heldSeconds, first, more)
+            return when {
+                minutes == 0 -> heldSeconds / first
+                minutes < Limits.MAX_PASS -> (heldSeconds - first) % more / more
+                else -> 1.0
+            }
+        }
+
+        /** What the two times of the hold come to. */
+        fun holdSays(first: Int, more: Int): String = "$first s gives 1 min, ${first + 4 * more} s gives 5 min."
 
         /** [text] with the number in it. */
         fun filled(text: String, n: Int): String = fill(text, mapOf("n" to n))

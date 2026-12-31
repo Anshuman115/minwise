@@ -1,6 +1,6 @@
 name: release
 
-# A tag such as v1.1.0 builds the signed APK and the Chrome extension, and publishes them as a GitHub release.
+# A tag such as v1.1.0 builds the signed APK, the Chrome extension and the site, and publishes the first two as a GitHub release.
 # Run it by hand from the Actions tab to build and sign without publishing.
 on:
   push:
@@ -51,6 +51,10 @@ jobs:
           bun run check
           bun run test
           bun run build
+
+      - name: Build the site
+        working-directory: site
+        run: bun build.ts
 
       - name: Test the Android app
         working-directory: android

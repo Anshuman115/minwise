@@ -145,19 +145,13 @@
     { "address": "javascript:alert(1)", "ok": false }
   ],
   "holds": [
-    { "held": 0, "first": 10, "more": 5, "minutes": 0 },
-    { "held": 9.9, "first": 10, "more": 5, "minutes": 0 },
-    { "held": 10, "first": 10, "more": 5, "minutes": 1 },
-    { "held": 14.9, "first": 10, "more": 5, "minutes": 1 },
-    { "held": 15, "first": 10, "more": 5, "minutes": 2 },
-    { "held": 20, "first": 10, "more": 5, "minutes": 3 },
-    { "held": 25, "first": 10, "more": 5, "minutes": 4 },
-    { "held": 30, "first": 10, "more": 5, "minutes": 5 },
-    { "held": 305, "first": 10, "more": 5, "minutes": 60 },
-    { "held": 3600, "first": 10, "more": 5, "minutes": 60 },
-    { "held": 19.9, "first": 20, "more": 10, "minutes": 0 },
-    { "held": 29.9, "first": 20, "more": 10, "minutes": 1 },
-    { "held": 30, "first": 20, "more": 10, "minutes": 2 }
+    { "minutes": 1, "first": 10, "more": 5, "seconds": 10 },
+    { "minutes": 2, "first": 10, "more": 5, "seconds": 15 },
+    { "minutes": 3, "first": 10, "more": 5, "seconds": 20 },
+    { "minutes": 5, "first": 10, "more": 5, "seconds": 30 },
+    { "minutes": 60, "first": 10, "more": 5, "seconds": 305 },
+    { "minutes": 1, "first": 20, "more": 10, "seconds": 20 },
+    { "minutes": 2, "first": 20, "more": 10, "seconds": 30 }
   ],
   "replies": [
     { "name": "a pass is an hour at most", "content": "{\"say\":\"ok\",\"action\":\"pass\",\"minutes\":600}", "reply": { "action": "pass", "minutes": 60, "say": "ok" } },

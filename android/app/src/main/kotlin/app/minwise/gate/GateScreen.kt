@@ -28,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,6 +65,7 @@ import app.minwise.data.spanLeft
 import app.minwise.data.time
 import app.minwise.data.verdictFor
 import app.minwise.engine.Close
+import app.minwise.engine.Keeper
 import app.minwise.engine.KeeperConfig
 import app.minwise.engine.Limits
 import app.minwise.engine.Session
@@ -77,6 +79,7 @@ import app.minwise.kit.Dial
 import app.minwise.kit.Dim
 import app.minwise.kit.Field
 import app.minwise.kit.GlassButton
+import app.minwise.kit.HoldButton
 import app.minwise.kit.Icons
 import app.minwise.kit.Ink
 import app.minwise.kit.LogoSize
@@ -241,9 +244,10 @@ private fun Answer(model: GateModel, hint: String) {
 
 /** The card of a dial. */
 @Composable
-private fun DialCard(dial: @Composable () -> Unit, onNotNow: () -> Unit, title: @Composable () -> Unit, action: @Composable () -> Unit) {
+private fun DialCard(slide: Slide, onNotNow: () -> Unit, title: @Composable () -> Unit, action: @Composable () -> Unit) {
+    val unit = if (slide.value == 1) "minute" else "minutes"
     if (isLow()) WideCard {
-        dial()
+        Dial(slide, unit)
         Column(Modifier.weight(1f), Arrangement.spacedBy(Space.lg), Alignment.CenterHorizontally) {
             title()
             action()
@@ -251,7 +255,7 @@ private fun DialCard(dial: @Composable () -> Unit, onNotNow: () -> Unit, title: 
         }
     } else Card {
         title()
-        dial()
+        Dial(slide, unit)
         action()
         Leave("Not now", onNotNow)
     }
@@ -260,27 +264,22 @@ private fun DialCard(dial: @Composable () -> Unit, onNotNow: () -> Unit, title: 
 /** The model said yes. Its minutes are the most the dial gives. */
 @Composable
 private fun Offer(model: GateModel, most: Int, onNotNow: () -> Unit, onPass: () -> Unit) = DialCard(
-    {
-        Dial(
-            Slide(model.chosen, 1..most, "Length of the pass", scale = Limits.MAX_PASS) { model.chosen = it },
-            if (model.chosen == 1) "minute" else "minutes",
-        )
-    },
-    onNotNow,
+    Slide(model.chosen, 1..most, "Length of the pass", scale = Limits.MAX_PASS) { model.chosen = it }, onNotNow,
     title = { Asked(model.turns.last().text) },
 ) { MainButton("Open for ${span(model.chosen)}", onPass, Modifier.fillMaxWidth()) }
 
-/** Without an AI: hold, and the minutes grow. */
+/** Without an AI: set the minutes, then hold for them. */
 @Composable
 private fun Hold(target: String, keeper: KeeperConfig, onNotNow: () -> Unit, onPass: (Int) -> Unit) {
-    val count = rememberHoldCount(target, keeper.holdFirst, keeper.holdMore)
+    var minutes by rememberSaveable(target) { mutableIntStateOf(Limits.FIRST_PASS) }
+    val seconds = Keeper.holdSeconds(minutes, keeper.holdFirst, keeper.holdMore)
     DialCard(
-        { HoldDial(count) }, onNotNow,
+        Slide(minutes, 1..Limits.MAX_PASS, "Length of the pass") { minutes = it }, onNotNow,
         title = {
             AppIcon(target, LogoSize.lg)
             Asked("How long do you need?")
         },
-    ) { CountingHoldButton(count, onPass) }
+    ) { HoldButton("Hold for $seconds seconds", "Keep holding", seconds * 1000, Ink.holdFill, Modifier.fillMaxWidth()) { onPass(minutes) } }
 }
 
 /** What was said, newest at the bottom. The answer to a no goes here too. */

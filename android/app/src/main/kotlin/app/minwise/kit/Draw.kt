@@ -52,8 +52,8 @@ fun DrawScope.minuteArc(used: Int, goal: Int) {
     }
 }
 
-/** Sixty ticks round a dark plate, an arc up to [arc] with a [knob], the ticks lit up to [share] and faint past [most]. */
-fun DrawScope.dial(share: Float, most: Float, accent: Color, arc: Float = share, knob: Boolean = true) {
+/** Sixty ticks round a dark plate, an arc up to [share] with a knob, and what lies past [most] faint. */
+fun DrawScope.dial(share: Float, most: Float, accent: Color) {
     val unit = size.minDimension / Dim.dial.value
     val turn = 2 * PI.toFloat()
     drawCircle(Ink.plate, 78 * unit)
@@ -67,12 +67,11 @@ fun DrawScope.dial(share: Float, most: Float, accent: Color, arc: Float = share,
         ray(color, center, 98 * unit, 110 * unit, at * turn, 2.4f * unit)
     }
     val r = 88 * unit
-    // A round cap would show a dot for an arc of nothing.
-    if (arc > 0) drawArc(
-        accent, -90f, 360 * arc, false, Offset(center.x - r, center.y - r), Size(2 * r, 2 * r),
+    drawArc(
+        accent, -90f, 360 * share, false, Offset(center.x - r, center.y - r), Size(2 * r, 2 * r),
         style = Stroke(6 * unit, cap = StrokeCap.Round),
     )
-    if (knob) drawCircle(Ink.lit, 9 * unit, Offset(center.x + r * sin(arc * turn), center.y - r * cos(arc * turn)))
+    drawCircle(Ink.lit, 9 * unit, Offset(center.x + r * sin(share * turn), center.y - r * cos(share * turn)))
 }
 
 /** A bell of 42 minutes for every quarter of an hour, summed. */

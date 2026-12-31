@@ -41,7 +41,7 @@ function Ai() {
         <h2 class="grow">Let an AI decide</h2>
         {keeper.ai.url && <Switch label="Let an AI decide" on={keeper.aiOn} set={aiOn => edit({ aiOn })} />}
       </div>
-      <p>{usesAi(keeper) ? `${keeper.name} asks what you need. Only its answer opens a feed.` : 'Off. You hold a button to open a feed. The longer you hold, the more minutes.'}</p>
+      <p>{usesAi(keeper) ? `${keeper.name} asks what you need. Only its answer opens a feed.` : 'Off. You set the minutes and hold a button to open a feed.'}</p>
       {!editing && <div class="row"><strong class="grow">{keeper.ai.model}</strong><button class="btn plain" onClick={() => setEditing(true)}>Change</button></div>}
       {editing && <><p class="muted small">Connect any service with an OpenAI style address, or a model on this computer. Each time you ask, Minwise sends what you write, the site's name, the time, your passes today, your goals, what it remembers and a random ID for the chat to that service. Nothing else leaves this computer.</p>
       <form class="stack" onSubmit={e => { e.preventDefault(); connect.run({ url: url.trim(), model: model.trim() }, key.trim()); }}>

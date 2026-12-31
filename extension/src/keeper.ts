@@ -32,16 +32,13 @@ export const holdTimes = (keeper: Pick<KeeperConfig, 'holdFirstSeconds' | 'holdM
   more: keeper.holdMoreSeconds ?? limits.holdMoreSeconds,
 });
 
-/** Without an AI, a pass is earned by holding a button: the longer the hold, the more minutes. */
-export const heldMinutes = (held: number, first: number, more: number): number =>
-  held < first ? 0 : Math.min(limits.maxPass, 1 + Math.floor((held - first) / more));
+type HoldTimes = ReturnType<typeof holdTimes>;
 
-/** The share of the way to the next minute, and 1 when there is none. */
-export function holdProgress(held: number, first: number, more: number): number {
-  const minutes = heldMinutes(held, first, more);
-  if (!minutes) return held / first;
-  return minutes < limits.maxPass ? ((held - first) % more) / more : 1;
-}
+/** Without an AI, a pass opens after holding a button: the more minutes, the longer the hold. */
+export const holdSeconds = (minutes: number, { first, more }: HoldTimes): number => first + more * (minutes - 1);
+
+/** What the two times of the hold come to. */
+export const holdSays = (times: HoldTimes): string => `${times.first} s for 1 min, ${holdSeconds(5, times)} s for 5 min.`;
 
 export const usesAi = (keeper: KeeperConfig): boolean => keeper.aiOn && !!keeper.ai.url.trim();
 

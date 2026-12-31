@@ -2,10 +2,9 @@ import { useState } from 'preact/hooks';
 import limits from '../../../shared/limits.json';
 import { Told } from '../action';
 import { fromBackup, toBackup } from '../backup';
-import { holdTimes, type KeeperConfig } from '../keeper';
+import { holdSays, holdTimes, type KeeperConfig } from '../keeper';
 import { originsOf, sitesOn } from '../sites';
 import { change, save, type Data } from '../store';
-import { holdSays } from '../words';
 import { say, useAction, useSaved } from './action';
 import { Act, data, Head, Range, Switch } from './kit';
 
@@ -26,7 +25,7 @@ function HoldToOpenSettings() {
       <p>Each further minute</p>
       <Range label="Seconds for each further minute" value={more} min={limits.holdMoreFrom} max={limits.holdMoreTo} step={limits.holdStep} show={seconds}
         onInput={setMore} />
-      <p class="muted small">{holdSays(first, more)}</p>
+      <p class="muted small">{holdSays({ first, more })}</p>
     </section>
   );
 }

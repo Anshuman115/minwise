@@ -34,7 +34,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import app.minwise.access.AccessList
 import app.minwise.access.rememberAccess
 import app.minwise.apps.AppPicker
@@ -44,9 +43,12 @@ import app.minwise.engine.Limits
 import app.minwise.engine.Stretch
 import app.minwise.engine.WORK_HOURS
 import app.minwise.kit.ChoiceRow
+import app.minwise.kit.Dim
 import app.minwise.kit.Divide
 import app.minwise.kit.GlassButton
 import app.minwise.kit.HoursStrip
+import app.minwise.kit.IconSize
+import app.minwise.kit.Ink
 import app.minwise.kit.LineSlider
 import app.minwise.kit.MainButton
 import app.minwise.kit.Mw
@@ -54,8 +56,8 @@ import app.minwise.kit.Note
 import app.minwise.kit.Panel
 import app.minwise.kit.Photo
 import app.minwise.kit.QuietButton
+import app.minwise.kit.Space
 import app.minwise.kit.Type
-import app.minwise.kit.WIDTH
 import app.minwise.kit.minutesSlide
 import app.minwise.kit.photo
 import app.minwise.kit.rememberPhoto
@@ -82,27 +84,26 @@ fun FirstRun() {
                 ChoiceRow(plan == Plan.HOURS, { state.plan = Plan.HOURS }) {
                     Text("At set hours", style = Type.row, color = Mw.colors.text)
                     Note("${windowText(WORK_HOURS)}, Monday to Friday")
-                    HoursStrip(listOf(Stretch(WORK_HOURS.start, WORK_HOURS.end)), Mw.colors.accent, Modifier.padding(top = 10.dp).clearAndSetSemantics {})
+                    HoursStrip(listOf(Stretch(WORK_HOURS.start, WORK_HOURS.end)), Mw.colors.accent, Modifier.padding(top = Space.md).clearAndSetSemantics {})
                 }
-                Divide(52.dp)
+                Divide(RADIO_TEXT)
                 ChoiceRow(plan == Plan.ALWAYS, { state.plan = Plan.ALWAYS }) {
                     Text("Always", style = Type.row, color = Mw.colors.text)
                     Note("Open only while you have a pass")
                 }
-                Divide(52.dp)
+                Divide(RADIO_TEXT)
                 ChoiceRow(plan == Plan.LIMIT, { state.plan = Plan.LIMIT }) {
                     Text("After a daily limit", style = Type.row, color = Mw.colors.text)
                     Note("Open until the minutes are used, then closed until midnight")
                 }
             }
             if (plan == Plan.LIMIT) {
-                Text("${span(state.limit)} a day", Modifier.padding(start = 16.dp, top = 24.dp), style = Type.word, color = Mw.colors.text)
+                Text("${span(state.limit)} a day", Modifier.padding(top = Space.xl), style = Type.word, color = Mw.colors.text)
                 LineSlider(
                     minutesSlide(state.limit, Limits.LIMIT_FROM..Limits.LIMIT_TO, "Daily limit", state = { "${span(it)} a day" }) { state.limit = it },
-                    Modifier.padding(horizontal = 16.dp),
                 )
             }
-            Note("You can change hours, days and limits later in Rules.", Modifier.padding(top = 16.dp))
+            Note("You can change hours, days and limits later in Rules.", Modifier.padding(top = Space.lg))
         }
 
         else -> {
@@ -114,13 +115,16 @@ fun FirstRun() {
                 Text(
                     "Android calls this accessibility access. With it Minwise sees which app is in front, and in the apps you chose it looks for the feed " +
                         "by the names of the parts on screen. It does not read or keep your messages, what you type or your passwords, and nothing about your screen leaves this phone.",
-                    Modifier.padding(bottom = 20.dp), style = Type.body, color = Mw.colors.text,
+                    Modifier.padding(bottom = Space.xl), style = Type.body, color = Mw.colors.text,
                 )
                 AccessList(access)
             }
         }
     }
 }
+
+/** Where the words of a choice start, past its radio button. */
+private val RADIO_TEXT = Space.lg + IconSize.md + Space.lg
 
 @Composable
 private fun StepPage(
@@ -138,28 +142,28 @@ private fun StepPage(
 ) {
     val c = Mw.colors
     BoxWithConstraints(Modifier.fillMaxSize().background(c.ground).imePadding()) {
-        val wide = maxWidth >= 560.dp && maxHeight < 520.dp
-        val tight = maxHeight < 560.dp && !wide
+        val wide = maxWidth >= Dim.short && maxHeight < Dim.short
+        val tight = maxHeight < Dim.short && !wide
         val hero: @Composable (Modifier) -> Unit = { modifier ->
             // The mountains stand behind the title and end in the ground of the page.
             Column(modifier.photo(rememberPhoto(Photo.PEAK, isWide = !wide), cover = wide)) {
                 Column(
                     Modifier.fillMaxWidth().statusBarsPadding()
-                        .padding(start = 20.dp, top = 16.dp, end = 20.dp, bottom = if (tight) 8.dp else 16.dp),
+                        .padding(start = Space.lg, top = Space.lg, end = Space.lg, bottom = if (tight) Space.sm else Space.lg),
                 ) {
                     Row(
                         Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "Step ${step + 1} of ${SetupState.STEPS}" },
-                        Arrangement.spacedBy(6.dp),
+                        Arrangement.spacedBy(Space.sm),
                     ) {
                         repeat(SetupState.STEPS) {
-                            Box(Modifier.weight(1f).height(4.dp).background(if (it <= step) c.text else c.text.copy(alpha = .3f), Mw.control))
+                            Box(Modifier.weight(1f).height(Dim.track).background(if (it <= step) c.text else Ink.track, Mw.pill))
                         }
                     }
                     Text(
-                        title, Modifier.padding(top = if (tight) 12.dp else 88.dp).semantics { heading() },
+                        title, Modifier.padding(top = if (tight) Space.md else Space.x5).semantics { heading() },
                         style = if (tight) Type.title else Type.head, color = c.text,
                     )
-                    if (about != null) Text(about, Modifier.padding(top = 10.dp), style = Type.body, color = c.text)
+                    if (about != null) Text(about, Modifier.padding(top = Space.md), style = Type.body, color = c.text)
                 }
             }
         }
@@ -167,10 +171,10 @@ private fun StepPage(
             Column(modifier.navigationBarsPadding()) {
                 Column(
                     Modifier.weight(1f).fillMaxWidth().then(if (scrolls) Modifier.verticalScroll(rememberScrollState()) else Modifier)
-                        .padding(horizontal = 20.dp, vertical = 8.dp),
+                        .padding(horizontal = Space.lg, vertical = Space.sm),
                     content = content,
                 )
-                Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = Space.lg, vertical = Space.sm), Arrangement.spacedBy(Space.sm), Alignment.CenterVertically) {
                     QuietButton(skip, onSkip)
                     if (quiet) GlassButton(next, onNext, Modifier.weight(1f)) else MainButton(next, onNext, Modifier.weight(1f), enabled = enabled)
                 }
@@ -178,13 +182,13 @@ private fun StepPage(
         }
         if (wide) {
             Row(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout)) {
-                hero(Modifier.width(300.dp).fillMaxHeight())
+                hero(Modifier.width(Dim.narrow).fillMaxHeight())
                 controls(Modifier.weight(1f).fillMaxHeight().statusBarsPadding())
             }
         } else {
             Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                 hero(Modifier.fillMaxWidth())
-                controls(Modifier.weight(1f).widthIn(max = WIDTH).fillMaxWidth())
+                controls(Modifier.weight(1f).widthIn(max = Dim.form).fillMaxWidth())
             }
         }
     }

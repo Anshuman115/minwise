@@ -45,12 +45,14 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.dp
 import app.minwise.data.time
 import app.minwise.engine.DAY_MIN
 import app.minwise.engine.Window
 import app.minwise.engine.length
+import app.minwise.kit.Dim
+import app.minwise.kit.Ink
 import app.minwise.kit.Mw
+import app.minwise.kit.Space
 import app.minwise.kit.Type
 import app.minwise.kit.tick
 import kotlin.math.abs
@@ -83,30 +85,30 @@ internal fun RuleTimeline(window: Window, except: Boolean, onChange: (Window) ->
     val change by rememberUpdatedState(onChange)
     var width by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
-    val gutter = with(density) { 26.dp.toPx() }
-    val target = with(density) { 44.dp.toPx() }
+    val gutter = with(density) { Space.xl.toPx() }
+    val target = with(density) { Dim.tap.toPx() }
     // The hour numbers grow with the text size, and the lane under them moves down with them.
-    val laneTop = 22.dp + with(density) { measure.measure("00", Type.small).size.height.toDp() }
+    val laneTop = Space.xl + with(density) { measure.measure("00", Type.small).size.height.toDp() }
     fun position(minute: Int, size: Float) = gutter + (size - gutter * 2).coerceAtLeast(1f) * minute / DAY_MIN
 
     Box(
-        modifier.fillMaxWidth().height(laneTop + 82.dp).clip(Mw.tile).background(c.tile).onSizeChanged { width = it.width }
+        modifier.fillMaxWidth().height(laneTop + Space.x4 + Space.lg).clip(Mw.control).background(c.tile).onSizeChanged { width = it.width }
             .drawWithCache {
-                val step = if (size.width < 300.dp.toPx() * fontScale) 6 else 3
+                val step = if (size.width < Dim.narrow.toPx() * fontScale) 6 else 3
                 val marked = (0..24 step step).map { hour ->
                     val text = measure.measure(hour.toString().padStart(2, '0'), Type.small, softWrap = false)
                     text to position(hour * 60, size.width) - text.size.width / 2f
                 }
-                val line = laneTop.toPx() + 32.dp.toPx()
-                val bar = 18.dp.toPx()
-                val dot = 7.dp.toPx()
+                val line = laneTop.toPx() + Space.x2.toPx()
+                val bar = Space.lg.toPx()
+                val dot = Dim.dot.toPx() / 2
                 val lineStart = position(0, size.width)
                 val lineEnd = position(DAY_MIN, size.width)
                 val ink = if (except) c.text else c.accent
-                val fill = ink.copy(alpha = .28f)
+                val fill = ink.copy(alpha = Ink.BAND)
                 onDrawBehind {
-                    marked.forEach { (text, x) -> drawText(text, c.muted, Offset(x, 14.dp.toPx())) }
-                    drawRect(c.line, Offset(lineStart, line - 1.dp.toPx()), Size(lineEnd - lineStart, 2.dp.toPx()))
+                    marked.forEach { (text, x) -> drawText(text, c.muted, Offset(x, Space.lg.toPx())) }
+                    drawRect(c.line, Offset(lineStart, line - Dim.line.toPx() / 2), Size(lineEnd - lineStart, Dim.line.toPx()))
                     val w = latest
                     val from = position(w.start, size.width)
                     val to = position(w.end, size.width)
@@ -115,10 +117,11 @@ internal fun RuleTimeline(window: Window, except: Boolean, onChange: (Window) ->
                     if (w.end > w.start) block(from, to) else { block(lineStart, to); block(from, lineEnd) }
                     // The dash in the middle moves the whole window.
                     val middle = position((w.start + w.length / 2).mod(DAY_MIN), size.width)
-                    drawRoundRect(ink, Offset(middle - 8.dp.toPx(), line - 2.dp.toPx()), Size(16.dp.toPx(), 4.dp.toPx()), CornerRadius(2.dp.toPx()))
+                    val dash = Size(Space.lg.toPx(), Dim.track.toPx())
+                    drawRoundRect(ink, Offset(middle - dash.width / 2, line - dash.height / 2), dash, CornerRadius(dash.height / 2))
                     // The start sits above the line and the end below it, so they stay apart when the window is short.
-                    drawCircle(ink, dot, Offset(from, line - 8.dp.toPx()))
-                    drawCircle(ink, dot, Offset(to, line + 8.dp.toPx()))
+                    drawCircle(ink, dot, Offset(from, line - Space.sm.toPx()))
+                    drawCircle(ink, dot, Offset(to, line + Space.sm.toPx()))
                 }
             }
             .pointerInput(gutter, target) {
@@ -134,8 +137,8 @@ internal fun RuleTimeline(window: Window, except: Boolean, onChange: (Window) ->
                     val separation = abs(right - left)
                     val edge = if (inside && separation > target / 2) minOf(target / 2, separation / 3) else target / 2
                     val grip = when {
-                        inside && down.position.y > (laneTop + 48.dp).toPx() -> Grip.SPAN
-                        separation < 1f && distanceLeft <= edge -> if (down.position.y < (laneTop + 32.dp).toPx()) Grip.START else Grip.END
+                        inside && down.position.y > (laneTop + Space.x3).toPx() -> Grip.SPAN
+                        separation < 1f && distanceLeft <= edge -> if (down.position.y < (laneTop + Space.x2).toPx()) Grip.START else Grip.END
                         distanceLeft <= edge && distanceLeft <= distanceRight -> Grip.START
                         distanceRight <= edge -> Grip.END
                         inside -> Grip.SPAN
@@ -172,17 +175,18 @@ internal fun RuleTimeline(window: Window, except: Boolean, onChange: (Window) ->
             val max = if (grip == Grip.END) DAY_MIN else DAY_MIN - Quarter
             var focused by remember { mutableStateOf(false) }
             // Each target sits over its own mark: above the line, below it, or on it.
+            val onLine = Space.x2 - Dim.tap / 2
             val drop = when (grip) {
-                Grip.START -> (-8).dp
-                Grip.END -> 28.dp
-                Grip.SPAN -> 10.dp
+                Grip.START -> onLine - Space.lg
+                Grip.END -> onLine + Space.lg
+                Grip.SPAN -> onLine
             }
             Box(
                 Modifier.offset {
                     val x = position(if (grip == Grip.SPAN) spanCenter else at, width.toFloat()) - target / 2
                     IntOffset(x.coerceIn(0f, (width - target).coerceAtLeast(0f)).roundToInt(), (laneTop + drop).roundToPx())
-                }.size(44.dp).onFocusChanged { focused = it.isFocused }.drawBehind {
-                    if (focused) drawRoundRect(c.text, style = Stroke(2.dp.toPx()), cornerRadius = CornerRadius(14.dp.toPx()))
+                }.size(Dim.tap).onFocusChanged { focused = it.isFocused }.drawBehind {
+                    if (focused) drawRoundRect(c.text, style = Stroke(Dim.line.toPx()), cornerRadius = CornerRadius(Space.md.toPx()))
                 }.semantics {
                     contentDescription = label
                     stateDescription = if (grip == Grip.SPAN) "${time(window.start)} to ${time(window.end % DAY_MIN)}" else time(at % DAY_MIN)

@@ -6,7 +6,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
-import androidx.compose.ui.unit.dp
 
 /** Lucide icons (https://lucide.dev, ISC licence), all at one thin stroke. Built on first use. */
 object Icons {
@@ -94,7 +93,7 @@ object Icons {
     )
 
     private fun icon(vararg paths: String): Lazy<ImageVector> = lazy(LazyThreadSafetyMode.NONE) {
-        ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f).apply {
+        ImageVector.Builder(defaultWidth = IconSize.lg, defaultHeight = IconSize.lg, viewportWidth = 24f, viewportHeight = 24f).apply {
             paths.forEach {
                 addPath(
                     addPathNodes(it),

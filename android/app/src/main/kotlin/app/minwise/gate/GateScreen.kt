@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -34,7 +33,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -47,7 +45,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.minwise.apps.AppIcon
 import app.minwise.apps.rememberAppName
@@ -72,24 +69,26 @@ import app.minwise.engine.Why
 import app.minwise.engine.phaseAt
 import app.minwise.engine.usesAi
 import app.minwise.kit.Dial
+import app.minwise.kit.Dim
 import app.minwise.kit.Field
 import app.minwise.kit.GlassButton
 import app.minwise.kit.HoldButton
 import app.minwise.kit.Icons
+import app.minwise.kit.Ink
+import app.minwise.kit.LogoSize
 import app.minwise.kit.MainButton
 import app.minwise.kit.Mw
 import app.minwise.kit.Note
 import app.minwise.kit.Num
 import app.minwise.kit.QuietButton
 import app.minwise.kit.Slide
+import app.minwise.kit.Space
 import app.minwise.kit.Spinner
 import app.minwise.kit.TapIcon
 import app.minwise.kit.Type
 import app.minwise.kit.gateCard
 import app.minwise.kit.rememberNow
 import kotlinx.coroutines.delay
-
-private val HoldFill = Color(0xFF7164D6)
 
 /** A card in the middle, with the closed app behind it. [blurred] is whether that app is out of focus. */
 @Composable
@@ -111,9 +110,9 @@ fun GateScreen(model: GateModel, blurred: Boolean, onOpen: () -> Unit, onNotNow:
 
     // Without the blur, what is behind must not be readable.
     Box(
-        Modifier.fillMaxSize().background(Color(0xFF0E1216).copy(alpha = if (blurred) .55f else .93f))
+        Modifier.fillMaxSize().background(if (blurred) Ink.veil else Ink.veilSolid)
             .clickable(remember { MutableInteractionSource() }, null, enabled = false) {}
-            .safeDrawingPadding().imePadding().padding(horizontal = 20.dp, vertical = 12.dp),
+            .safeDrawingPadding().imePadding().padding(horizontal = Space.xl, vertical = Space.md),
         Alignment.Center,
     ) {
         val session = data.live.session
@@ -143,56 +142,63 @@ fun GateScreen(model: GateModel, blurred: Boolean, onOpen: () -> Unit, onNotNow:
 }
 
 @Composable
-private fun Card(width: Dp = 420.dp, content: @Composable ColumnScope.() -> Unit) {
+private fun Card(width: Dp = Dim.card, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        Modifier.widthIn(max = width).fillMaxWidth().gateCard()
-            .verticalScroll(rememberScrollState()).padding(start = 22.dp, top = 26.dp, end = 22.dp, bottom = 12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        content = content,
+        Modifier.widthIn(max = width).fillMaxWidth().gateCard().verticalScroll(rememberScrollState()).padding(Space.xl),
+        Arrangement.spacedBy(Space.lg),
+        Alignment.CenterHorizontally,
+        content,
     )
 }
 
+/** Things that stand [gap] apart inside a card. */
 @Composable
-private fun Leave(text: String, onClick: () -> Unit) = QuietButton(text, onClick, Modifier.padding(top = 4.dp).fillMaxWidth(), color = Mw.colors.text)
+private fun Group(gap: Dp, content: @Composable ColumnScope.() -> Unit) =
+    Column(verticalArrangement = Arrangement.spacedBy(gap), horizontalAlignment = Alignment.CenterHorizontally, content = content)
 
 @Composable
-private fun Asked(text: String, top: Dp = 14.dp) {
+private fun Leave(text: String, onClick: () -> Unit) = QuietButton(text, onClick, Modifier.fillMaxWidth(), color = Mw.colors.text, minHeight = Dim.tap)
+
+@Composable
+private fun Asked(text: String) {
     Text(
-        text, Modifier.padding(top = top).padding(horizontal = 6.dp).semantics { heading() },
+        text, Modifier.semantics { heading() },
         // A model may say more than a title holds.
         style = if (text.length > 60) Type.sentence else Type.question, color = Mw.colors.text, textAlign = TextAlign.Center,
     )
 }
 
 @Composable
-private fun ColumnScope.Question(model: GateModel, name: String) {
+private fun Question(model: GateModel, name: String) = Group(Space.xl) {
     val c = Mw.colors
-    AppIcon(model.target, 44.dp)
-    Asked("What do you need on $name?")
-    Column(Modifier.padding(top = 20.dp), Arrangement.spacedBy(8.dp)) {
+    Group(Space.lg) {
+        AppIcon(model.target, LogoSize.lg)
+        Asked("What do you need on $name?")
+    }
+    Group(Space.sm) {
         Gatekeeper.keeper.quick.forEach { answer ->
             Row(
                 Modifier.fillMaxWidth().clip(Mw.control).background(c.glass).clickable(role = Role.Button) { model.say(answer) }
-                    .heightIn(min = 52.dp).padding(start = 18.dp, top = 8.dp, end = 14.dp, bottom = 8.dp),
+                    .heightIn(min = Dim.control).padding(horizontal = Space.lg, vertical = Space.sm),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(answer, Modifier.weight(1f), style = Type.body, color = c.text)
                 Icon(Icons.Next, null, tint = c.text)
             }
         }
+        Answer(model, "Something else")
     }
-    Answer(model, "Something else", Modifier.padding(top = 14.dp))
 }
 
 @Composable
-private fun Answer(model: GateModel, hint: String, modifier: Modifier = Modifier) {
+private fun Answer(model: GateModel, hint: String) {
     var text by rememberSaveable(model.target) { mutableStateOf("") }
     val send = {
         model.say(text)
         text = ""
     }
     Field(
-        text, { text = it.take(300) }, hint, modifier,
+        text, { text = it.take(300) }, hint,
         keyboard = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
         actions = KeyboardActions(onSend = { send() }),
         inlineLabel = true,
@@ -200,7 +206,7 @@ private fun Answer(model: GateModel, hint: String, modifier: Modifier = Modifier
             val ready = text.isNotBlank() && !model.thinking
             val c = Mw.colors
             TapIcon(
-                Icons.Send, "Send", send, Modifier.clip(RoundedCornerShape(12.dp)).background(if (ready) c.fill else c.glass),
+                Icons.Send, "Send", send, Modifier.clip(Mw.inner).background(if (ready) c.fill else c.glass),
                 tint = if (ready) c.onFill else c.text, enabled = ready,
             )
         },
@@ -211,19 +217,19 @@ private fun Answer(model: GateModel, hint: String, modifier: Modifier = Modifier
 @Composable
 private fun DialCard(slide: Slide, onNotNow: () -> Unit, title: @Composable () -> Unit, action: @Composable () -> Unit) {
     val unit = if (slide.value == 1) "minute" else "minutes"
-    val low = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } < 480.dp
-    if (low) Card(width = 640.dp) {
-        Row(Modifier.padding(bottom = 14.dp), Arrangement.spacedBy(24.dp), Alignment.CenterVertically) {
+    val low = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } < Dim.low
+    if (low) Card(width = Dim.form) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.xl), verticalAlignment = Alignment.CenterVertically) {
             Dial(slide, unit)
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.weight(1f), Arrangement.spacedBy(Space.lg), Alignment.CenterHorizontally) {
                 title()
-                Box(Modifier.padding(top = 20.dp)) { action() }
+                action()
                 Leave("Not now", onNotNow)
             }
         }
     } else Card {
         title()
-        Dial(slide, unit, Modifier.padding(vertical = 14.dp))
+        Dial(slide, unit)
         action()
         Leave("Not now", onNotNow)
     }
@@ -233,7 +239,7 @@ private fun DialCard(slide: Slide, onNotNow: () -> Unit, title: @Composable () -
 @Composable
 private fun Offer(model: GateModel, most: Int, onNotNow: () -> Unit, onPass: () -> Unit) = DialCard(
     Slide(model.chosen, 1..most, "Length of the pass", scale = Limits.MAX_PASS) { model.chosen = it }, onNotNow,
-    title = { Asked(model.turns.last().text, top = 4.dp) },
+    title = { Asked(model.turns.last().text) },
 ) { MainButton("Open for ${span(model.chosen)}", onPass, Modifier.fillMaxWidth()) }
 
 /** Without an AI: set the minutes, then hold for them. */
@@ -244,10 +250,10 @@ private fun Hold(target: String, onNotNow: () -> Unit, onPass: (Int) -> Unit) {
     DialCard(
         Slide(minutes, 1..Limits.MAX_PASS, "Length of the pass") { minutes = it }, onNotNow,
         title = {
-            AppIcon(target, 44.dp)
+            AppIcon(target, LogoSize.lg)
             Asked("How long do you need?")
         },
-    ) { HoldButton("Hold for $seconds seconds", "Keep holding", seconds * 1000, HoldFill, Modifier.fillMaxWidth()) { onPass(minutes) } }
+    ) { HoldButton("Hold for $seconds seconds", "Keep holding", seconds * 1000, Ink.holdFill, Modifier.fillMaxWidth()) { onPass(minutes) } }
 }
 
 /** What was said, newest at the bottom. The answer to a no goes here too. */
@@ -256,25 +262,30 @@ private fun Chat(model: GateModel, data: AppData, name: String, state: String, h
     val c = Mw.colors
     val scroll = rememberScrollState()
     LaunchedEffect(model.turns.size, model.thinking, model.problem, scroll.maxValue) { scroll.scrollTo(scroll.maxValue) }
-    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-        AppIcon(model.target, 30.dp)
-        Text(name, Modifier.semantics { heading() }, style = Type.label, color = c.text)
-        Note(state, Modifier.weight(1f), color = c.text, align = TextAlign.End)
-    }
-    Column(
-        Modifier.padding(top = 20.dp, bottom = 16.dp).heightIn(max = 320.dp).fillMaxWidth().verticalScroll(scroll),
-        Arrangement.spacedBy(10.dp),
-    ) {
-        Bubble(Turn(mine = false, text = Gatekeeper.keeper.run { greeting(level(data.keeper.level), name) }))
-        model.turns.forEachIndexed { i, turn -> Bubble(turn, Modifier.semantics { if (i == model.turns.lastIndex && !turn.mine) liveRegion = LiveRegionMode.Polite }) }
-        if (model.thinking && model.problem == null) Row(
-            Modifier.clip(BubbleShape).background(c.glass).padding(horizontal = 16.dp, vertical = 13.dp)
-                .semantics { liveRegion = LiveRegionMode.Polite; contentDescription = "Thinking" },
-        ) { Spinner(c.text) }
-        model.problem?.let {
-            Column(Modifier.fillMaxWidth().clip(BubbleShape).background(c.stopGround).padding(16.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
-                Text("$it Nothing opens without an answer.", style = Type.body, color = c.text)
-                GlassButton(if (model.thinking) "Trying again" else "Try again", model::ask, Modifier.padding(top = 12.dp), busy = model.thinking)
+    Group(Space.xl) {
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(Space.sm), Alignment.CenterVertically) {
+            AppIcon(model.target, LogoSize.md)
+            Text(name, Modifier.semantics { heading() }, style = Type.label, color = c.text)
+            Note(state, Modifier.weight(1f), color = c.text, align = TextAlign.End)
+        }
+        Column(
+            Modifier.heightIn(max = Dim.chat).fillMaxWidth().verticalScroll(scroll),
+            Arrangement.spacedBy(Space.sm),
+        ) {
+            Bubble(Turn(mine = false, text = Gatekeeper.keeper.run { greeting(level(data.keeper.level), name) }))
+            model.turns.forEachIndexed { i, turn -> Bubble(turn, Modifier.semantics { if (i == model.turns.lastIndex && !turn.mine) liveRegion = LiveRegionMode.Polite }) }
+            if (model.thinking && model.problem == null) Row(
+                Modifier.clip(Mw.control).background(c.glass).padding(horizontal = Space.lg, vertical = Space.md)
+                    .semantics { liveRegion = LiveRegionMode.Polite; contentDescription = "Thinking" },
+            ) { Spinner(c.text) }
+            model.problem?.let {
+                Column(
+                    Modifier.fillMaxWidth().clip(Mw.control).background(c.stopGround).padding(Space.lg).semantics { liveRegion = LiveRegionMode.Polite },
+                    Arrangement.spacedBy(Space.md),
+                ) {
+                    Text("$it Nothing opens without an answer.", style = Type.body, color = c.text)
+                    GlassButton(if (model.thinking) "Trying again" else "Try again", model::ask, busy = model.thinking)
+                }
             }
         }
     }
@@ -283,13 +294,11 @@ private fun Chat(model: GateModel, data: AppData, name: String, state: String, h
         val tick by rememberNow(1000)
         val left = (holdUntil - tick).coerceAtLeast(0)
         Text(
-            "You can go on in ${countdown(left)}", Modifier.padding(vertical = 14.dp).semantics { contentDescription = "You can go on in ${spanLeft(left)}" },
+            "You can go on in ${countdown(left)}", Modifier.semantics { contentDescription = "You can go on in ${spanLeft(left)}" },
             style = Type.body, color = c.text,
         )
     }
 }
-
-private val BubbleShape = RoundedCornerShape(18.dp)
 
 /** One message: the user's own on the right and light, the Gatekeeper's on the left. */
 @Composable
@@ -298,8 +307,8 @@ fun Bubble(turn: Turn, modifier: Modifier = Modifier) {
     Box(modifier.fillMaxWidth(), if (turn.mine) Alignment.CenterEnd else Alignment.CenterStart) {
         Text(
             turn.text,
-            Modifier.padding(start = if (turn.mine) 44.dp else 0.dp, end = if (turn.mine) 0.dp else 44.dp).clip(BubbleShape)
-                .background(if (turn.mine) c.fill else c.glass).padding(horizontal = 16.dp, vertical = 11.dp),
+            Modifier.padding(start = if (turn.mine) Space.x3 else Space.none, end = if (turn.mine) Space.none else Space.x3).clip(Mw.control)
+                .background(if (turn.mine) c.fill else c.glass).padding(horizontal = Space.lg, vertical = Space.md),
             style = Type.body, color = if (turn.mine) c.onFill else c.text,
         )
     }
@@ -309,20 +318,25 @@ fun Bubble(turn: Turn, modifier: Modifier = Modifier) {
 private fun InFocus(session: Session, onFocus: () -> Unit, onNotNow: () -> Unit) {
     val now by rememberNow(1000)
     val phase = session.phaseAt(now)
-    Asked("Focus is on", top = 4.dp)
-    Num(countdown(phase.leftMs), 72f, Modifier.padding(top = 14.dp).fillMaxWidth().semantics { contentDescription = "${spanLeft(phase.leftMs)} left" })
-    Text(
-        "until ${time(clockAt(now + phase.leftMs).minute)}", Modifier.padding(top = 4.dp, bottom = 24.dp),
-        style = Type.body, color = Mw.colors.text, textAlign = TextAlign.Center,
-    )
-    MainButton("Back to focus", onFocus, Modifier.fillMaxWidth())
+    Group(Space.xl) {
+        Group(Space.lg) {
+            Asked("Focus is on")
+            Group(Space.xs) {
+                Num(countdown(phase.leftMs), Type.TIMER, Modifier.fillMaxWidth().semantics { contentDescription = "${spanLeft(phase.leftMs)} left" })
+                Text("until ${time(clockAt(now + phase.leftMs).minute)}", style = Type.body, color = Mw.colors.text, textAlign = TextAlign.Center)
+            }
+        }
+        MainButton("Back to focus", onFocus, Modifier.fillMaxWidth())
+    }
     Leave("Not now", onNotNow)
 }
 
 /** It opened while the card was up: by itself, or with a pass. */
 @Composable
-private fun Open(name: String, passUntil: Long?, onOpen: () -> Unit) {
-    Asked("$name is open", top = 4.dp)
-    if (passUntil != null) Text("until ${time(clockAt(passUntil).minute)}", Modifier.padding(top = 4.dp), style = Type.body, color = Mw.colors.text)
-    MainButton("Open $name", onOpen, Modifier.padding(top = 24.dp, bottom = 10.dp).fillMaxWidth())
+private fun Open(name: String, passUntil: Long?, onOpen: () -> Unit) = Group(Space.xl) {
+    Group(Space.xs) {
+        Asked("$name is open")
+        if (passUntil != null) Text("until ${time(clockAt(passUntil).minute)}", style = Type.body, color = Mw.colors.text)
+    }
+    MainButton("Open $name", onOpen, Modifier.fillMaxWidth())
 }

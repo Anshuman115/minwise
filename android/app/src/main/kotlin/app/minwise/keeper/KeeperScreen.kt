@@ -14,7 +14,6 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -29,7 +28,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -43,7 +41,6 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.unit.dp
 import app.minwise.data.AppData
 import app.minwise.data.Apps
 import app.minwise.data.Gatekeeper
@@ -54,16 +51,20 @@ import app.minwise.engine.KeeperConfig
 import app.minwise.engine.Level
 import app.minwise.engine.Limits
 import app.minwise.gate.Bubble
+import app.minwise.kit.Dim
 import app.minwise.kit.Divide
 import app.minwise.kit.Field
 import app.minwise.kit.GlassButton
 import app.minwise.kit.Heading
+import app.minwise.kit.IconSize
 import app.minwise.kit.Icons
+import app.minwise.kit.Ink
 import app.minwise.kit.Mw
 import app.minwise.kit.Note
 import app.minwise.kit.Page
 import app.minwise.kit.Panel
 import app.minwise.kit.QuietButton
+import app.minwise.kit.Space
 import app.minwise.kit.SwitchRow
 import app.minwise.kit.TapIcon
 import app.minwise.kit.TopLine
@@ -79,7 +80,7 @@ fun KeeperScreen(data: AppData, onSettings: () -> Unit) {
     val level = gatekeeper.level(k.level)
     Page(header = { TopLine("Gatekeeper") { TapIcon(Icons.Settings, "Settings", onSettings) } }) {
         Sample(level, data.targets.firstOrNull())
-        Row(Modifier.fillMaxWidth().padding(start = 6.dp, top = 26.dp, end = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(top = Space.xl), Arrangement.spacedBy(Space.md), Alignment.CenterVertically) {
             Text("Strictness", Modifier.weight(1f).semantics { heading() }, style = Type.row, color = c.text)
             Text(level.name, Modifier.clearAndSetSemantics {}, style = Type.row, color = c.text)
         }
@@ -87,11 +88,11 @@ fun KeeperScreen(data: AppData, onSettings: () -> Unit) {
         Note(
             "How good a reason the AI wants, and how it talks. You can argue with a no. " +
                 "${Limits.NOES} noes within ${Limits.NOES_WITHIN_MIN} min pause the chat for ${span(level.pauseMin)}.",
-            Modifier.padding(start = 6.dp, top = 12.dp, end = 6.dp), color = c.text,
+            Modifier.padding(top = Space.md), color = c.text,
         )
         Note(
             "With an AI connected, the Gatekeeper asks what you need and only its answer opens something that is closed. Without one, you hold a button to open it.",
-            Modifier.padding(start = 6.dp, top = 20.dp, end = 6.dp, bottom = 20.dp), color = c.text,
+            Modifier.padding(vertical = Space.xl), color = c.text,
         )
         StoredField(k.name, "Name", keyboard = KeyboardOptions(KeyboardCapitalization.Words, imeAction = ImeAction.Done)) {
             v -> KeeperEdits.change { it.copy(name = v) }
@@ -102,7 +103,7 @@ fun KeeperScreen(data: AppData, onSettings: () -> Unit) {
             k.goals, "What you want the time for", placeholder = "Finish the thesis. Sleep by eleven.", single = false,
             keyboard = KeyboardOptions(KeyboardCapitalization.Sentences),
         ) { v -> KeeperEdits.change { it.copy(goals = v) } }
-        Note("The AI reads this when it decides.", Modifier.padding(start = 6.dp, top = 8.dp))
+        Note("The AI reads this when it decides.", Modifier.padding(top = Space.sm))
 
         Notes(k.memory)
         AiSection(k)
@@ -115,9 +116,9 @@ private fun Sample(level: Level, target: String?) {
     val context = LocalContext.current
     val app = remember(target) { target?.let { Apps.name(context, it) } ?: "Instagram" }
     Column(
-        Modifier.padding(horizontal = 4.dp).fillMaxWidth().gateCard()
-            .padding(horizontal = 18.dp, vertical = 20.dp).semantics(mergeDescendants = true) {},
-        Arrangement.spacedBy(10.dp),
+        Modifier.fillMaxWidth().gateCard()
+            .padding(Space.lg).semantics(mergeDescendants = true) {},
+        Arrangement.spacedBy(Space.sm),
     ) { Gatekeeper.keeper.sample(level, app).forEach { Bubble(it) } }
 }
 
@@ -125,15 +126,15 @@ private fun Sample(level: Level, target: String?) {
 @Composable
 private fun Strictness(chosen: Int, levels: List<Level>) {
     val c = Mw.colors
-    Row(Modifier.fillMaxWidth().padding(top = 10.dp).selectableGroup(), Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth().padding(top = Space.md).selectableGroup(), Arrangement.spacedBy(Space.sm)) {
         levels.forEach { level ->
             val on = level.level == chosen
             Box(
-                Modifier.weight(1f).height(64.dp).clip(Mw.control).background(if (on) c.fill else c.glass)
+                Modifier.weight(1f).height(Dim.level).clip(Mw.control).background(if (on) c.fill else c.glass)
                     .selectable(on, role = Role.RadioButton) { KeeperEdits.change { it.copy(level = level.level) } }
-                    .semantics { contentDescription = level.name }.padding(bottom = 11.dp),
+                    .semantics { contentDescription = level.name }.padding(bottom = Space.md),
                 Alignment.BottomCenter,
-            ) { Box(Modifier.width(8.dp).height((10 + 7 * level.level).dp).background(if (on) Color(0xFF5B4BB8) else c.text.copy(alpha = .65f), RoundedCornerShape(4.dp))) }
+            ) { Box(Modifier.width(Dim.bar).height(Space.xs + Space.sm * level.level).background(if (on) c.onFillMark else Ink.soft, Mw.pill)) }
         }
     }
 }
@@ -177,12 +178,12 @@ private fun Notes(notes: List<String>) {
 
     Heading("Notes it keeps")
     if (notes.isEmpty() && editing == null) {
-        Note("Lasting facts, such as \"night shifts on Fridays\". You can add them, and a connected AI can too.", Modifier.padding(start = 6.dp, end = 6.dp, bottom = 12.dp))
+        Note("Lasting facts, such as \"night shifts on Fridays\". You can add them, and a connected AI can too.", Modifier.padding(bottom = Space.md))
     }
     if (notes.isNotEmpty()) Panel { notes.forEachIndexed { i, note ->
-        if (i > 0) Divide(16.dp)
-        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(note, Modifier.weight(1f).padding(vertical = 14.dp), style = Type.body, color = Mw.colors.text)
+        if (i > 0) Divide(Space.lg)
+        Row(Modifier.fillMaxWidth().padding(start = Space.lg, end = Space.xs), verticalAlignment = Alignment.CenterVertically) {
+            Text(note, Modifier.weight(1f).padding(vertical = Space.lg), style = Type.body, color = Mw.colors.text)
             TapIcon(Icons.Edit, "Edit note", {
                 text = note
                 editing = i
@@ -197,10 +198,10 @@ private fun Notes(notes: List<String>) {
         GlassButton("Add a note", {
             text = ""
             editing = notes.size
-        }, Modifier.padding(top = 8.dp), icon = Icons.Plus)
+        }, Modifier.padding(top = Space.sm), icon = Icons.Plus)
     } else {
-        Field(text, { text = it.take(Limits.NOTE_LENGTH) }, "Note", Modifier.padding(top = 8.dp), keyboard = KeyboardOptions(KeyboardCapitalization.Sentences))
-        Row(Modifier.padding(top = 8.dp), Arrangement.spacedBy(8.dp)) {
+        Field(text, { text = it.take(Limits.NOTE_LENGTH) }, "Note", Modifier.padding(top = Space.sm), keyboard = KeyboardOptions(KeyboardCapitalization.Sentences))
+        Row(Modifier.padding(top = Space.sm), Arrangement.spacedBy(Space.sm)) {
             GlassButton("Save note", ::save)
             QuietButton("Cancel", { editing = null })
         }
@@ -229,9 +230,9 @@ private fun AiSection(k: KeeperConfig) {
     Note(
         "Each time you ask, Minwise sends what you write, the app's name, the time, your passes today, your goals, your notes and a random ID for the chat to the address below. " +
             "Nothing else leaves the phone. Without an answer, nothing opens.",
-        Modifier.padding(horizontal = 6.dp, vertical = 16.dp), color = c.text,
+        Modifier.padding(vertical = Space.lg), color = c.text,
     )
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Space.lg)) {
         StoredField(k.ai.url, "Address", "https://api.example.com/v1", keyboard = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false)) {
             set(k.ai.copy(url = it))
         }
@@ -250,18 +251,18 @@ private fun AiSection(k: KeeperConfig) {
             result = testAi(k)
             busy = false
         }
-    }, Modifier.padding(top = 16.dp), enabled = k.canTest(), busy = busy)
+    }, Modifier.padding(top = Space.lg), enabled = k.canTest(), busy = busy)
     result?.let {
         val ink = if (it.ok) c.text else c.stop
         // The button sits at the end of a long page, so its answer would land below the screen.
         val view = remember { BringIntoViewRequester() }
         LaunchedEffect(it) { view.bringIntoView() }
         Panel(
-            Modifier.bringIntoViewRequester(view).padding(top = 12.dp).semantics { liveRegion = LiveRegionMode.Polite },
+            Modifier.bringIntoViewRequester(view).padding(top = Space.md).semantics { liveRegion = LiveRegionMode.Polite },
             color = if (it.ok) c.tile else c.stopGround,
         ) {
-            Row(Modifier.padding(20.dp), Arrangement.spacedBy(12.dp)) {
-                Icon(if (it.ok) Icons.Check else Icons.Close, null, Modifier.size(20.dp), tint = ink)
+            Row(Modifier.padding(Space.lg), Arrangement.spacedBy(Space.md)) {
+                Icon(if (it.ok) Icons.Check else Icons.Close, null, Modifier.size(IconSize.md), tint = ink)
                 Column(Modifier.weight(1f)) {
                     Text(if (it.ok) "Connected" else "Not connected", style = Type.row, color = ink)
                     Text(it.said, style = Type.body, color = c.text)

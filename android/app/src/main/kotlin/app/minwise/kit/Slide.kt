@@ -138,7 +138,7 @@ private fun Modifier.slides(slide: Slide, shape: Shape, choose: (Int) -> Unit): 
             true
         }
         .focusable(interactionSource = focus)
-        .then(if (focused) Modifier.border(2.dp, Mw.colors.text, shape) else Modifier)
+        .then(if (focused) Modifier.border(Dim.line, Mw.colors.text, shape) else Modifier)
 }
 
 /** A straight track. Upward drags are left to the page. */
@@ -147,9 +147,9 @@ fun LineSlider(slide: Slide, modifier: Modifier = Modifier) {
     val c = Mw.colors
     val latest by rememberUpdatedState(slide)
     val choose = rememberChoose(slide)
-    val knob = 13.dp
+    val knob = Dim.knob / 2
     Canvas(
-        modifier.fillMaxWidth().height(44.dp).slides(slide, Mw.control, choose)
+        modifier.fillMaxWidth().height(Dim.tap).slides(slide, Mw.control, choose)
             .pointerInput(Unit) {
                 fun share(x: Float) = (x - knob.toPx()) / (size.width - 2 * knob.toPx()).coerceAtLeast(1f)
                 detectTapGestures { choose(latest.at(share(it.x))) }
@@ -165,8 +165,8 @@ fun LineSlider(slide: Slide, modifier: Modifier = Modifier) {
         val mid = size.height / 2
         val r = knob.toPx()
         val at = r + (size.width - 2 * r) * slide.share
-        val thick = 5.dp.toPx()
-        drawLine(c.text.copy(alpha = .3f), Offset(thick / 2, mid), Offset(size.width - thick / 2, mid), thick, StrokeCap.Round)
+        val thick = Dim.track.toPx()
+        drawLine(Ink.track, Offset(thick / 2, mid), Offset(size.width - thick / 2, mid), thick, StrokeCap.Round)
         drawLine(c.accent, Offset(thick / 2, mid), Offset(at, mid), thick, StrokeCap.Round)
         drawCircle(c.fill, r, Offset(at, mid))
     }
@@ -174,7 +174,7 @@ fun LineSlider(slide: Slide, modifier: Modifier = Modifier) {
 
 /** The round dial: one turn stands for [Slide.scale]. Only its ring takes a drag, so a page can still be scrolled from the middle. */
 @Composable
-fun Dial(slide: Slide, unit: String, modifier: Modifier = Modifier, size: Dp = 244.dp) {
+fun Dial(slide: Slide, unit: String, modifier: Modifier = Modifier, size: Dp = Dim.dial) {
     val c = Mw.colors
     val latest by rememberUpdatedState(slide)
     val choose = rememberChoose(slide)
@@ -213,7 +213,7 @@ fun Dial(slide: Slide, unit: String, modifier: Modifier = Modifier, size: Dp = 2
             val density = LocalDensity.current
             val number = with(density) { (size * .27f).toSp() }
             Text("${slide.value}", style = Type.number(number.value), color = c.text, softWrap = false)
-            Text(unit, style = Type.label.copy(fontSize = with(density) { 15.dp.toSp() }), color = c.text)
+            Text(unit, style = Type.label.copy(fontSize = with(density) { Type.label.fontSize.value.dp.toSp() }), color = c.text)
         }
     }
 }

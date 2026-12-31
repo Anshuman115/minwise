@@ -16,7 +16,6 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.dp
 import app.minwise.R
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -58,7 +57,7 @@ internal fun Modifier.photo(image: ImageBitmap?, cover: Boolean) = if (image == 
         drawImage(
             image, dstOffset = IntOffset(((size.width - wide) / 2).roundToInt(), 0),
             // One more row, so no seam shows where the photograph ends.
-            dstSize = IntSize(wide, (image.height * scale).roundToInt() + 1.dp.roundToPx()),
+            dstSize = IntSize(wide, (image.height * scale).roundToInt() + Dim.hairline.roundToPx()),
         )
     }
 }

@@ -32,6 +32,9 @@ import app.minwise.data.targets
 import app.minwise.engine.Limits
 import app.minwise.engine.MIN
 import app.minwise.kit.Look
+import app.minwise.kit.Mw
+import app.minwise.kit.Space
+import app.minwise.kit.Type
 import app.minwise.kit.decodePhoto
 import app.minwise.kit.minuteArc
 import app.minwise.ui.MainActivity
@@ -124,8 +127,9 @@ object Widgets {
         photo.recycle()
 
         // The arc is about half as high as wide, so a low widget has a narrower one.
-        val across = minOf(width - 36 * dp, height * 1.5f)
-        val top = (height - minOf(across * .62f, height - 28 * dp)) / 2
+        val margin = Space.x2.value * dp
+        val across = minOf(width - margin, height * 1.5f)
+        val top = (height - minOf(across * .62f, height - margin)) / 2
         canvas.save()
         canvas.translate((width - across) / 2, top)
         CanvasDrawScope().draw(Density(dp), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(canvas), Size(across, across * .5f)) {
@@ -138,7 +142,7 @@ object Widgets {
             textAlign = Paint.Align.CENTER
             color = Look.today.text.toArgb()
         }
-        val small = 14 * dp
+        val small = Type.small.fontSize.value * dp
         var baseline = height / 2 + small
         reading.number?.let { number ->
             paint.fontVariationSettings = "'wght' 300, 'opsz' 96"
@@ -149,7 +153,7 @@ object Widgets {
         }
         paint.fontVariationSettings = "'wght' 500, 'opsz' 14"
         paint.textSize = small
-        val room = width - 28 * dp
+        val room = width - margin
         var label = reading.label
         if (paint.measureText(label) > room) label = label.take(paint.breakText(label, true, room - paint.measureText("…"), null)) + "…"
         canvas.drawText(label, width / 2, baseline, paint)
@@ -158,7 +162,8 @@ object Widgets {
         val corners = Path().apply {
             fillType = Path.FillType.EVEN_ODD
             addRect(0f, 0f, width, height, Path.Direction.CW)
-            addRoundRect(0f, 0f, width, height, 28 * dp, 28 * dp, Path.Direction.CW)
+            val corner = Mw.cardCorner.value * dp
+            addRoundRect(0f, 0f, width, height, corner, corner, Path.Direction.CW)
         }
         canvas.drawPath(corners, Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR) })
         return bitmap

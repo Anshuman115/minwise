@@ -44,7 +44,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -86,6 +85,8 @@ import app.minwise.focus.RunningSession
 import app.minwise.focus.SessionView
 import app.minwise.guard.Usage
 import app.minwise.keeper.KeeperScreen
+import app.minwise.kit.Dim
+import app.minwise.kit.IconSize
 import app.minwise.kit.Icons
 import app.minwise.kit.LocalBarSpace
 import app.minwise.kit.LocalRailSpace
@@ -93,6 +94,7 @@ import app.minwise.kit.Look
 import app.minwise.kit.MinwiseTheme
 import app.minwise.kit.Mw
 import app.minwise.kit.QuietButton
+import app.minwise.kit.Space
 import app.minwise.kit.Tokens
 import app.minwise.kit.Type
 import app.minwise.rules.RuleEditor
@@ -223,10 +225,10 @@ private fun Home(asked: Asked?) {
                 }
             }
         }
-        SnackbarHost(snacks, Modifier.align(Alignment.BottomCenter).imePadding().navigationBarsPadding().padding(bottom = 100.dp)) { snack ->
+        SnackbarHost(snacks, Modifier.align(Alignment.BottomCenter).imePadding().navigationBarsPadding().padding(bottom = Space.x5)) { snack ->
             val c = Mw.colors
             Row(
-                Modifier.padding(horizontal = 20.dp).background(place.look.bar, Mw.main).padding(start = 20.dp, end = 4.dp),
+                Modifier.padding(horizontal = Space.xl).background(place.look.bar, Mw.pill).padding(start = Space.xl, end = Space.xs),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(snack.visuals.message, Modifier.weight(1f), style = Type.label, color = c.text)
@@ -262,7 +264,7 @@ private fun BackFrame(onBack: () -> Unit, content: @Composable (() -> Unit) -> U
             val scale = 1f - 0.08f * pulled.value
             scaleX = scale
             scaleY = scale
-            translationX = 24.dp.toPx() * pulled.value
+            translationX = Space.xl.toPx() * pulled.value
             shape = Mw.card
             clip = pulled.value > 0f
         },
@@ -281,53 +283,51 @@ private fun Places(place: Place, onPlace: (Place) -> Unit, onNewRule: () -> Unit
     val body: @Composable () -> Unit = { holder.SaveableStateProvider(place.name) { content(place) } }
     val canAdd = place == Place.TODAY || place == Place.RULES
     MinwiseTheme(place.look) {
-        if (width >= 600.dp) {
+        if (width >= Dim.wide) {
             Box(Modifier.fillMaxSize()) {
-                CompositionLocalProvider(LocalRailSpace provides 88.dp) { body() }
+                CompositionLocalProvider(LocalRailSpace provides Space.x5) { body() }
                 Column(
-                    Modifier.align(Alignment.CenterStart).safeDrawingPadding().padding(start = 12.dp),
-                    Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally,
+                    Modifier.align(Alignment.CenterStart).safeDrawingPadding().padding(start = Space.md),
+                    Arrangement.spacedBy(Space.md), Alignment.CenterHorizontally,
                 ) {
-                    Column(Modifier.clip(BarShape).background(Mw.colors.bar.copy(alpha = .95f)).padding(6.dp).selectableGroup(), Arrangement.spacedBy(2.dp)) {
-                        Place.entries.forEach { Destination(it, it == place, { onPlace(it) }, Modifier.width(64.dp)) }
+                    Column(Modifier.clip(Mw.pill).background(Mw.colors.floating).padding(Space.sm).selectableGroup(), Arrangement.spacedBy(Space.xxs)) {
+                        Place.entries.forEach { Destination(it, it == place, { onPlace(it) }, Modifier.width(Dim.level)) }
                     }
-                    if (canAdd) NewRule(onNewRule, Modifier.size(56.dp))
+                    if (canAdd) NewRule(onNewRule, Modifier.size(Dim.main))
                 }
             }
         } else {
             // The bar floats over the page, which leaves as much room under its last row as the bar takes.
             var bar by remember { mutableIntStateOf(0) }
             val typing = WindowInsets.isImeVisible
-            val space = if (typing) 0.dp else with(LocalDensity.current) { bar.toDp() }
+            val space = if (typing) Space.none else with(LocalDensity.current) { bar.toDp() }
             Box(Modifier.fillMaxSize()) {
                 CompositionLocalProvider(LocalBarSpace provides space) { body() }
                 if (!typing) Row(
                     Modifier.align(Alignment.BottomCenter).onSizeChanged { bar = it.height }.navigationBarsPadding()
-                        .padding(start = 20.dp, end = 20.dp, bottom = 12.dp).widthIn(max = 420.dp).fillMaxWidth().height(IntrinsicSize.Min),
+                        .padding(start = Space.lg, end = Space.lg, bottom = Space.md).widthIn(max = Dim.card).fillMaxWidth().height(IntrinsicSize.Min),
                     if (canAdd) Arrangement.SpaceBetween else Arrangement.Center, Alignment.CenterVertically,
                 ) {
                     Row(
-                        Modifier.weight(1f, fill = false).widthIn(max = 276.dp).clip(BarShape).background(Mw.colors.bar.copy(alpha = .95f))
-                            .padding(6.dp).selectableGroup(),
-                        Arrangement.spacedBy(2.dp),
+                        Modifier.weight(1f, fill = false).widthIn(max = Dim.nav).clip(Mw.pill).background(Mw.colors.floating)
+                            .padding(Space.sm).selectableGroup(),
+                        Arrangement.spacedBy(Space.xxs),
                     ) {
                         Place.entries.forEach { Destination(it, it == place, { onPlace(it) }, Modifier.weight(1f)) }
                     }
-                    if (canAdd) NewRule(onNewRule, Modifier.padding(start = 10.dp).fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true))
+                    if (canAdd) NewRule(onNewRule, Modifier.padding(start = Space.md).fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true))
                 }
             }
         }
     }
 }
 
-private val BarShape = RoundedCornerShape(34.dp)
-
 @Composable
 private fun NewRule(onClick: () -> Unit, modifier: Modifier) {
     Box(
-        modifier.clip(CircleShape).background(Mw.colors.bar.copy(alpha = .95f)).clickable(role = Role.Button, onClick = onClick),
+        modifier.clip(CircleShape).background(Mw.colors.floating).clickable(role = Role.Button, onClick = onClick),
         Alignment.Center,
-    ) { Icon(Icons.Plus, "New rule", Modifier.size(26.dp), tint = Mw.colors.text) }
+    ) { Icon(Icons.Plus, "New rule", Modifier.size(IconSize.lg), tint = Mw.colors.text) }
 }
 
 @Composable
@@ -335,14 +335,14 @@ private fun Destination(place: Place, selected: Boolean, onClick: () -> Unit, mo
     val c = Mw.colors
     val ink = if (selected) c.onFill else c.text
     Column(
-        modifier.clip(RoundedCornerShape(28.dp)).background(if (selected) c.fill else Color.Transparent)
-            .selectable(selected, role = Role.Tab, onClick = onClick).heightIn(min = 54.dp).padding(vertical = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
+        modifier.clip(Mw.pill).background(if (selected) c.fill else Color.Transparent)
+            .selectable(selected, role = Role.Tab, onClick = onClick).heightIn(min = Dim.control).padding(vertical = Space.xs),
+        verticalArrangement = Arrangement.spacedBy(Space.xxs, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(place.icon(), null, Modifier.size(22.dp), tint = ink)
+        Icon(place.icon(), null, Modifier.size(IconSize.lg), tint = ink)
         // Four names share the bar, so they grow only a little with the text size of the system.
-        val size = with(LocalDensity.current) { min(Type.tab.fontSize.toDp(), 14.dp).toSp() }
-        Text(place.title, style = Type.tab.copy(fontSize = size), color = ink, maxLines = 1, softWrap = false, textAlign = TextAlign.Center)
+        val size = with(LocalDensity.current) { min(Type.tiny.fontSize.toDp(), Type.small.fontSize.value.dp).toSp() }
+        Text(place.title, style = Type.tiny.copy(fontSize = size), color = ink, maxLines = 1, softWrap = false, textAlign = TextAlign.Center)
     }
 }

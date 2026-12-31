@@ -24,7 +24,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -34,7 +33,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import app.minwise.access.ServiceOff
 import app.minwise.access.openAccessibilitySettings
 import app.minwise.access.rememberAccess
@@ -55,17 +53,21 @@ import app.minwise.engine.DAY_MIN
 import app.minwise.engine.Stretch
 import app.minwise.gate.GateActivity
 import app.minwise.kit.DayCurve
+import app.minwise.kit.Dim
 import app.minwise.kit.GlassButton
 import app.minwise.kit.HoursStrip
 import app.minwise.kit.Hue
 import app.minwise.kit.Icons
+import app.minwise.kit.Ink
 import app.minwise.kit.LimitDashes
+import app.minwise.kit.LogoSize
 import app.minwise.kit.MainButton
 import app.minwise.kit.Mw
 import app.minwise.kit.Note
 import app.minwise.kit.Num
 import app.minwise.kit.Page
 import app.minwise.kit.Photo
+import app.minwise.kit.Space
 import app.minwise.kit.TapIcon
 import app.minwise.kit.Tile
 import app.minwise.kit.TopLine
@@ -88,12 +90,12 @@ fun TodayScreen(data: AppData, onSettings: () -> Unit, onNewRule: () -> Unit) {
         TopLine(weekday) { TapIcon(Icons.Settings, "Settings", onSettings) }
         Standing(today, now, access.service)
     }) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(Space.md)) {
             if (!access.service) ServiceOff { context.openAccessibilitySettings() }
             if (!today.hasTargets) {
                 Tile(glow = null) {
                     Text("Choose the apps with the feeds you want closed, and when. Their minutes then show up here.", style = Type.body, color = Mw.colors.text)
-                    MainButton("Make a rule", onNewRule, Modifier.padding(top = 16.dp).fillMaxWidth())
+                    MainButton("Make a rule", onNewRule, Modifier.padding(top = Space.lg).fillMaxWidth())
                 }
                 return@Column
             }
@@ -109,7 +111,7 @@ fun TodayScreen(data: AppData, onSettings: () -> Unit, onNewRule: () -> Unit) {
             if (today.apps.size % 2 == 0) Pair { week() }
             if (today.passes + today.noes > 0) Note(
                 "${today.passes} ${if (today.passes == 1) "pass" else "passes"} and ${today.noes} ${if (today.noes == 1) "no" else "noes"} today",
-                Modifier.padding(top = 6.dp).fillMaxWidth(), align = TextAlign.Center,
+                Modifier.padding(top = Space.sm).fillMaxWidth(), align = TextAlign.Center,
             )
         }
     }
@@ -118,7 +120,7 @@ fun TodayScreen(data: AppData, onSettings: () -> Unit, onNewRule: () -> Unit) {
 /** Two tiles of one height. */
 @Composable
 private fun Pair(content: @Composable RowScope.() -> Unit) =
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), Arrangement.spacedBy(10.dp), content = content)
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), Arrangement.spacedBy(Space.md), content = content)
 
 /** The minutes used today against the goal, and what happens next. It leaves room for the mountain. */
 @Composable
@@ -127,21 +129,21 @@ private fun Standing(today: TodayState, now: Long, on: Boolean) {
     val window = LocalWindowInfo.current.containerSize
     val room = with(LocalDensity.current) { (if (window.width > window.height) window.height * .1f else window.height * .2f).toDp() }
     Column(
-        Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(horizontal = 20.dp).semantics(mergeDescendants = true) { heading() },
+        Modifier.widthIn(max = Dim.card).fillMaxWidth().padding(horizontal = Space.xl).semantics(mergeDescendants = true) { heading() },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (today.hasTargets) {
             Num(
-                "${today.minutes}", 88f,
-                Modifier.padding(top = 26.dp).fillMaxWidth().drawBehind { minuteArc(today.minutes, today.goal) }.padding(top = 74.dp),
+                "${today.minutes}", Type.TOTAL,
+                Modifier.padding(top = Space.xl).fillMaxWidth().drawBehind { minuteArc(today.minutes, today.goal) }.padding(top = Space.x4 + Space.sm),
             )
             Text("of ${today.goal} minutes", style = Type.label, color = c.text)
-            Text(standing(today.minutes, today.goal), Modifier.padding(top = 22.dp), style = Type.head, color = c.text, textAlign = TextAlign.Center)
+            Text(standing(today.minutes, today.goal), Modifier.padding(top = Space.xl), style = Type.head, color = c.text, textAlign = TextAlign.Center)
             next(today, now)?.takeIf { on }?.let {
-                Text(it, Modifier.padding(top = 6.dp), style = Type.body, color = c.text, textAlign = TextAlign.Center)
+                Text(it, Modifier.padding(top = Space.sm), style = Type.body, color = c.text, textAlign = TextAlign.Center)
             }
         } else {
-            Text("Nothing to measure yet", Modifier.padding(top = 96.dp), style = Type.head, color = c.text, textAlign = TextAlign.Center)
+            Text("Nothing to measure yet", Modifier.padding(top = Space.x5), style = Type.head, color = c.text, textAlign = TextAlign.Center)
         }
         Spacer(Modifier.height(room))
     }
@@ -170,18 +172,18 @@ private fun YourDay(today: TodayState) {
         Hue.teal.glow,
     ) {
         Text("Your day", style = Type.label, color = Mw.colors.text)
-        Spacer(Modifier.fillMaxWidth().padding(top = 12.dp).height(74.dp).drawWithCache {
-            val inset = 5.dp.toPx()
+        Spacer(Modifier.fillMaxWidth().padding(top = Space.md).height(Dim.chart).drawWithCache {
+            val inset = Dim.dot.toPx() / 2
             val curve = DayCurve(today.line, today.minuteOfDay, size, inset)
             onDrawBehind {
-                drawLine(Color.White.copy(alpha = .25f), curve.now.copy(x = inset, y = size.height - 1), curve.now.copy(x = size.width - inset, y = size.height - 1), 1.dp.toPx())
+                drawLine(Ink.track, curve.now.copy(x = inset, y = size.height - 1), curve.now.copy(x = size.width - inset, y = size.height - 1), Dim.hairline.toPx())
                 dayCurve(curve, Hue.teal.mark)
             }
         })
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.SpaceBetween) {
+        Row(Modifier.fillMaxWidth().padding(top = Space.sm), Arrangement.SpaceBetween) {
             listOf(0, 6, 12, 18, 24).forEach { Note(if (use24Hours()) "$it" else time(it * 60)) }
         }
-        Text(words, Modifier.padding(top = 10.dp), style = Type.word, color = Mw.colors.text)
+        Text(words, Modifier.padding(top = Space.md), style = Type.word, color = Mw.colors.text)
     }
 }
 
@@ -202,18 +204,18 @@ private fun AppTile(app: AppNow, minute: Int, now: Long, modifier: Modifier) {
         else -> Said("Open", "${span(app.minutes)} so far")
     }
     val ask = if (closed && !app.inSession) {
-        Modifier.clip(Mw.tile).clickable(onClickLabel = "Open for a while") { context.startActivity(GateActivity.direct(context, app.id)) }
+        Modifier.clip(Mw.control).clickable(onClickLabel = "Open for a while") { context.startActivity(GateActivity.direct(context, app.id)) }
     } else Modifier
-    Tile(modifier.then(ask).heightIn(min = 172.dp).semantics(mergeDescendants = true) {}, hue.glow) {
-        Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
-            AppIcon(app.id, 26.dp)
+    Tile(modifier.then(ask).heightIn(min = Dim.tile).semantics(mergeDescendants = true) {}, hue.glow) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalAlignment = Alignment.CenterVertically) {
+            AppIcon(app.id, LogoSize.md)
             Text(name, style = Type.label, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(Space.xl))
         val timed = app.closedHours.isNotEmpty() || app.inSession
         when {
             app.passUntil != null -> GlassButton("Close it now", { Store.update { it.withoutPass(app.id) } }, Modifier.fillMaxWidth())
-            limit != null && (!timed || !closed) -> LimitDashes(limit.used, limit.minutes, hue.mark, Modifier.padding(vertical = 4.dp), most = 15)
+            limit != null && (!timed || !closed) -> LimitDashes(limit.used, limit.minutes, hue.mark, Modifier.padding(vertical = Space.xs), most = 15)
             timed -> HoursStrip(app.closedHours, hue.mark, now = minute)
         }
         Words(said)
@@ -223,22 +225,23 @@ private fun AppTile(app: AppNow, minute: Int, now: Long, modifier: Modifier) {
 /** At the foot of a tile, so the words of two neighbours stand on one line. */
 @Composable
 private fun ColumnScope.Words(said: Said) {
-    Spacer(Modifier.weight(1f).heightIn(min = 14.dp))
+    Spacer(Modifier.weight(1f).heightIn(min = Space.lg))
     Text(said.word, style = Type.word, color = Mw.colors.text)
-    Note(said.more, color = Mw.colors.text.copy(alpha = .82f))
+    Note(said.more, color = Mw.colors.dim)
 }
 
 @Composable
 private fun WeekTile(today: TodayState, modifier: Modifier) {
     val days = today.week.joinToString { "${it.date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)} ${span(it.minutes)}" }
     Tile(
-        modifier.heightIn(min = 172.dp).clearAndSetSemantics {
+        modifier.heightIn(min = Dim.tile).clearAndSetSemantics {
             contentDescription = "This week. ${today.usual.word} ${today.usual.more}. $days. Your goal is ${span(today.goal)}."
         },
         Hue.week.glow,
     ) {
         Text("This week", style = Type.label, color = Mw.colors.text)
-        Canvas(Modifier.fillMaxWidth().padding(top = 12.dp).height(54.dp)) { weekBars(today.week.map { it.minutes }, today.goal, Hue.week.mark) }
+        val goalLine = Mw.colors.edge
+        Canvas(Modifier.fillMaxWidth().padding(top = Space.md).height(Dim.spark)) { weekBars(today.week.map { it.minutes }, today.goal, Hue.week.mark, goalLine) }
         Words(today.usual)
     }
 }

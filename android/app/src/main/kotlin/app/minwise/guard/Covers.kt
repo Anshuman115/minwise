@@ -20,10 +20,15 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Dp
 import androidx.core.view.isGone
 import app.minwise.R
 import app.minwise.data.Gatekeeper
+import app.minwise.kit.Dim
 import app.minwise.kit.Look
+import app.minwise.kit.Space
+import app.minwise.kit.Type
 
 /** The windows Minwise lays over other apps: one cover for a feed, one curtain over a closed app until the Gate is up. */
 class Covers(private val context: Context, private val onCheckIn: () -> Unit) {
@@ -109,18 +114,18 @@ private class CoverView(context: Context, onCheckIn: () -> Unit) : LinearLayout(
     private val look = Look.gate
     private val font: Typeface = resources.getFont(R.font.bricolage)
     private val glow = Paint()
-    private val line = text(28f, 500, look.text)
-    private val until = text(15f, 400, look.text)
-    private val thought = text(16f, 400, look.muted).apply { text = Gatekeeper.lines.random() }
-    private val button = text(16f, 600, look.onFill).apply {
+    private val line = text(Type.question, look.text)
+    private val until = text(Type.label, look.text)
+    private val thought = text(Type.body, look.muted).apply { text = Gatekeeper.lines.random() }
+    private val button = text(Type.button, look.onFill).apply {
         setText(R.string.open_for_a_while)
         gravity = Gravity.CENTER
-        minHeight = dp(56)
-        minWidth = dp(190)
-        setPadding(dp(24), 0, dp(24), 0)
+        minHeight = dp(Dim.main)
+        minWidth = dp(Dim.button)
+        setPadding(dp(Space.xl), 0, dp(Space.xl), 0)
         background = GradientDrawable().apply {
             setColor(look.fill.toArgb())
-            cornerRadius = dp(28).toFloat()
+            cornerRadius = dp(Dim.main) / 2f
         }
         isClickable = true
         isFocusable = true
@@ -135,11 +140,11 @@ private class CoverView(context: Context, onCheckIn: () -> Unit) : LinearLayout(
         isClickable = true
         isFocusable = false
         setBackgroundColor(look.ground.toArgb())
-        setPadding(dp(24), dp(4), dp(24), dp(4))
-        addView(line, wrap(4))
-        addView(until, wrap(8))
-        addView(thought, wrap(20))
-        addView(button, wrap(24))
+        setPadding(dp(Space.xl), dp(Space.xs), dp(Space.xl), dp(Space.xs))
+        addView(line, wrap(Space.xs))
+        addView(until, wrap(Space.sm))
+        addView(thought, wrap(Space.xl))
+        addView(button, wrap(Space.xl))
     }
 
     fun say(what: String, opens: String?) {
@@ -151,9 +156,9 @@ private class CoverView(context: Context, onCheckIn: () -> Unit) : LinearLayout(
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val room = MeasureSpec.getSize(heightMeasureSpec)
         val fontScale = resources.configuration.fontScale
-        thought.isGone = room < dp(350) * fontScale
-        line.isGone = room < dp(132) * fontScale
-        until.isGone = room < dp(190) * fontScale
+        thought.isGone = room < dp(Dim.coverThought) * fontScale
+        line.isGone = room < dp(Dim.coverLine) * fontScale
+        until.isGone = room < dp(Dim.coverUntil) * fontScale
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
@@ -166,17 +171,17 @@ private class CoverView(context: Context, onCheckIn: () -> Unit) : LinearLayout(
 
     override fun onDraw(canvas: Canvas) = canvas.drawPaint(glow)
 
-    private fun wrap(top: Int) = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(top) }
+    private fun wrap(top: Dp) = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(top) }
 
-    private fun text(size: Float, weight: Int, color: Color) = TextView(context).apply {
-        textSize = size
+    private fun text(style: TextStyle, color: Color) = TextView(context).apply {
+        textSize = style.fontSize.value
         typeface = font
-        fontVariationSettings = "'wght' $weight, 'opsz' $size"
+        fontVariationSettings = "'wght' ${style.fontWeight?.weight}, 'opsz' ${style.fontSize.value}"
         setTextColor(color.toArgb())
         gravity = Gravity.CENTER
     }
 
-    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+    private fun dp(value: Dp) = (value.value * resources.displayMetrics.density).toInt()
 
     private companion object {
         val asButton = object : AccessibilityDelegate() {

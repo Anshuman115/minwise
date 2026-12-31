@@ -17,7 +17,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import app.minwise.BuildConfig
 import app.minwise.access.AccessList
 import app.minwise.access.rememberAccess
@@ -34,6 +33,7 @@ import app.minwise.kit.LineSlider
 import app.minwise.kit.Mw
 import app.minwise.kit.Note
 import app.minwise.kit.Page
+import app.minwise.kit.Space
 import app.minwise.kit.Tile
 import app.minwise.kit.Type
 import app.minwise.kit.minutesSlide
@@ -46,10 +46,10 @@ fun SettingsScreen(data: AppData, onBack: () -> Unit) {
         Heading("Daily goal", first = true)
         Tile {
             Text(span(data.goalMin), style = Type.word, color = c.text)
-            Note("The most time you want these apps to take in a day. It closes nothing by itself.", color = c.text.copy(alpha = .82f))
+            Note("The most time you want these apps to take in a day. It closes nothing by itself.", color = c.dim)
             LineSlider(
                 minutesSlide(data.goalMin, Limits.GOAL_FROM..Limits.GOAL_TO, "Daily goal") { goal -> Store.update { it.copy(goalMin = goal) } },
-                Modifier.padding(top = 8.dp),
+                Modifier.padding(top = Space.sm),
             )
         }
 
@@ -59,11 +59,10 @@ fun SettingsScreen(data: AppData, onBack: () -> Unit) {
         BackupSection()
 
         Heading("About")
-        Text("Minwise ${BuildConfig.VERSION_NAME}", Modifier.padding(horizontal = 6.dp), style = Type.body, color = Mw.colors.text)
+        Text("Minwise ${BuildConfig.VERSION_NAME}", style = Type.body, color = Mw.colors.text)
         Note(
             "Your data stays on this phone, unless you let an AI answer. Minwise is free software under the GPL 3. " +
                 "The code is at github.com/Anshuman115/minwise. The typeface is Bricolage Grotesque (OFL), the icons are Lucide (ISC), the photographs are from Unsplash.",
-            Modifier.padding(horizontal = 6.dp),
         )
     }
 }
@@ -84,16 +83,16 @@ private fun BackupSection() {
     Note(
         "Holds your rules, presets, goal and Gatekeeper, not your AI key or your history. The Chrome extension reads the goal and the Gatekeeper from it. " +
             "An import replaces what is here.",
-        Modifier.padding(start = 6.dp, end = 6.dp, bottom = 12.dp),
+        Modifier.padding(bottom = Space.md),
     )
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
         GlassButton("Export", { export.launch("minwise-${dayOf(System.currentTimeMillis())}.json") }, icon = Icons.Export)
         // Some file apps do not know the type of .json files, so every file can be picked and the content decides.
         GlassButton("Import", { import.launch(arrayOf("application/json", "text/*", "application/octet-stream")) }, icon = Icons.Import)
     }
     said?.let {
         Text(
-            it, Modifier.padding(top = 10.dp).semantics { liveRegion = LiveRegionMode.Polite },
+            it, Modifier.padding(top = Space.md).semantics { liveRegion = LiveRegionMode.Polite },
             style = Type.body, color = c.text,
         )
     }

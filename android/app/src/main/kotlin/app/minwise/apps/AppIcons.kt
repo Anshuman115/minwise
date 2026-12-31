@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
@@ -27,26 +26,29 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import app.minwise.data.Apps
+import app.minwise.kit.Dim
+import app.minwise.kit.IconSize
 import app.minwise.kit.Icons
+import app.minwise.kit.LogoSize
 import app.minwise.kit.Mw
+import app.minwise.kit.Space
 import app.minwise.kit.Type
 
 @Composable
 fun AppIcon(id: String, size: Dp) {
     val context = LocalContext.current
-    val px = with(LocalDensity.current) { 48.dp.roundToPx() }
+    val px = with(LocalDensity.current) { LogoSize.lg.roundToPx() }
     // Keyed, or a tile that changes places would keep the icon of the app before.
     val icon by key(id) { produceState(Apps.cachedIcon(id)) { if (value == null) value = Apps.icon(context, id, px) } }
     val shown = icon
     if (shown != null) Image(shown, null, Modifier.size(size))
-    else Box(Modifier.size(size).clip(RoundedCornerShape(10.dp)).background(Mw.colors.glass))
+    else Box(Modifier.size(size).clip(Mw.inner).background(Mw.colors.glass))
 }
 
 @Composable
 fun AppIcons(ids: List<String>, size: Dp, max: Int = 5) {
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalAlignment = Alignment.CenterVertically) {
         val shown = if (ids.size > max) ids.take(max - 1) else ids
         shown.forEach { AppIcon(it, size) }
         if (ids.size > shown.size) Text("+${ids.size - shown.size}", style = Type.small, color = Mw.colors.muted)
@@ -63,15 +65,15 @@ fun rememberAppName(id: String): String {
 fun AppsRow(ids: List<String>, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clickable(remember { MutableInteractionSource() }, ripple(), role = Role.Button, onClick = onClick)
-            .heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 12.dp),
+            .heightIn(min = Dim.main).padding(horizontal = Space.lg, vertical = Space.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (ids.isEmpty()) {
             Text("Choose apps", Modifier.weight(1f), style = Type.row, color = Mw.colors.text)
         } else {
-            Box(Modifier.weight(1f)) { AppIcons(ids, 32.dp, 6) }
+            Box(Modifier.weight(1f)) { AppIcons(ids, LogoSize.md, 6) }
             Text("Change", style = Type.label, color = Mw.colors.muted)
         }
-        Icon(Icons.Next, null, Modifier.padding(start = 8.dp).size(20.dp), tint = Mw.colors.muted)
+        Icon(Icons.Next, null, Modifier.padding(start = Space.sm).size(IconSize.md), tint = Mw.colors.muted)
     }
 }

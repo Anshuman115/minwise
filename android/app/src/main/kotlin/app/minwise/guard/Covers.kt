@@ -2,6 +2,7 @@ package app.minwise.guard
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Matrix
@@ -11,6 +12,7 @@ import android.graphics.RadialGradient
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.os.Build
 import android.view.Gravity
 import android.view.View
@@ -27,6 +29,7 @@ import app.minwise.R
 import app.minwise.data.Gatekeeper
 import app.minwise.kit.Dim
 import app.minwise.kit.Look
+import app.minwise.kit.Mw
 import app.minwise.kit.Space
 import app.minwise.kit.Type
 
@@ -123,10 +126,11 @@ private class CoverView(context: Context, onCheckIn: () -> Unit) : LinearLayout(
         minHeight = dp(Dim.main)
         minWidth = dp(Dim.button)
         setPadding(dp(Space.xl), 0, dp(Space.xl), 0)
-        background = GradientDrawable().apply {
+        val shape = GradientDrawable().apply {
             setColor(look.fill.toArgb())
             cornerRadius = dp(Dim.main) / 2f
         }
+        background = RippleDrawable(ColorStateList.valueOf(look.onFill.copy(alpha = Mw.OFF).toArgb()), shape, null)
         isClickable = true
         isFocusable = true
         accessibilityDelegate = asButton

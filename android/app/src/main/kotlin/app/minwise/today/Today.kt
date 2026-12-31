@@ -27,10 +27,12 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import app.minwise.access.ServiceOff
@@ -204,7 +206,7 @@ private fun AppTile(app: AppNow, minute: Int, now: Long, modifier: Modifier) {
         else -> Said("Open", "${span(app.minutes)} so far")
     }
     val ask = if (closed && !app.inSession) {
-        Modifier.clip(Mw.control).clickable(onClickLabel = "Open for a while") { context.startActivity(GateActivity.direct(context, app.id)) }
+        Modifier.clip(Mw.control).clickable(onClickLabel = "Open for a while", role = Role.Button, onClick = dropUnlessResumed { context.startActivity(GateActivity.direct(context, app.id)) })
     } else Modifier
     Tile(modifier.then(ask).heightIn(min = Dim.tile).semantics(mergeDescendants = true) {}, hue.glow) {
         Row(horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalAlignment = Alignment.CenterVertically) {

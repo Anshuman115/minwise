@@ -3,17 +3,23 @@ import limits from '../../../shared/limits.json';
 import { givePass, passesToday, refuse } from '../actions';
 import { phaseAt } from '../engine';
 import { answerOnline, failure, greeting, holdSeconds, levelOf, quick, usesAi, withNote, type Reply, type Turn } from '../keeper';
+import { forget, recall } from '../kept';
 import { gateSite, TURNED_BACK } from '../messages';
 import { readKey } from '../secret';
 import { change } from '../store';
 import { countdown, minutesUnit, reason, until } from '../words';
+import { useAction } from './action';
 import { HoldButton } from './hold';
 import { Dial } from './instruments';
-import { data, Fav, Icon, mount, now, opensFor, site, Spinner, statusOf } from './kit';
+import { ActionButton, data, Fav, Icon, mount, now, opensFor, site, statusOf } from './kit';
 
 const target = gateSite();
 /** A site can see this page's address and put it in a frame of its own. It only opens on the site it is about. */
 const framer = location.ancestorOrigins[0];
+/** The page can go while the AI answers. The chat then goes on from there in the same tab, until the noes in it no longer count. */
+const chatKey = `gate:${(await chrome.tabs.getCurrent())?.id}:${target}`;
+const kept = await recall<[Turn[]], Reply>(chatKey, limits.noesWithinMin * 60_000);
+const spoken = (reply: Reply): Turn => ({ from: 'keeper', text: reply.say, action: reply.action, minutes: reply.minutes });
 
 function Gate() {
   const { keeper, live, log, rules } = data.value;
@@ -21,72 +27,71 @@ function Gate() {
   const title = here.title;
   const v = statusOf(target);
   const [chat] = useState(() => crypto.randomUUID());
-  const [turns, setTurns] = useState<Turn[]>(() => [{ from: 'keeper', text: greeting(levelOf(keeper.level), title), action: 'ask', minutes: 0 }]);
-  const [busy, setBusy] = useState(false);
+  const [turns, setTurns] = useState<Turn[]>(() => (
+    kept ? [...kept.input[0], ...kept.is === 'success' ? [spoken(kept.value)] : []]
+      : [{ from: 'keeper', text: greeting(levelOf(keeper.level), title), action: 'ask', minutes: 0 }]
+  ));
   const [text, setText] = useState('');
-  const [problem, setProblem] = useState('');
-  const [offer, setOffer] = useState<Reply | null>(null);
-  const [minutes, setMinutes] = useState(limits.firstPass);
+  const [minutes, setMinutes] = useState(kept?.is === 'success' && kept.value.action === 'pass' ? kept.value.minutes : limits.firstPass);
   const talk = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
 
   const holdUntil = live.holds[target] ?? 0;
   const held = holdUntil > now.value;
   const ai = usesAi(keeper);
+
+  const ask = useAction<[Turn[]], Reply>(async ({ signal }, said) => {
+    const reply = await answerOnline(keeper, await readKey(), chat, said, {
+      app: title, because: reason(v, rules, title), passesToday: passesToday(log), at: new Date(),
+    }, signal);
+    const { remember } = reply;
+    if (remember) await change('keeper', k => withNote(k, remember));
+    if (reply.action === 'hold') await refuse(target, levelOf(keeper.level).pauseMin);
+    return reply;
+  }, {
+    timeoutMs: limits.aiSeconds * 1000, explain: failure, inline: true, restMs: null, keep: chatKey, start: kept,
+    done: (reply, said) => {
+      setTurns([...said, spoken(reply)]);
+      if (reply.action === 'pass') setMinutes(reply.minutes);
+    },
+  });
+  const open = useAction<[boolean]>((_, byAi) => givePass(target, minutes, byAi), {
+    once: true, failed: 'The pass could not be saved, so nothing opened.', done: () => forget(chatKey),
+  });
+  /** The page takes the gate away. When the gate is still here after a while, the page did not hear it. */
+  const leave = useAction<[], never>(() => {
+    forget(chatKey);
+    parent.postMessage(TURNED_BACK, '*');
+    return new Promise<never>(() => {});
+  }, { timeoutMs: 4000, explain: () => 'This page did not react. Close its tab to leave it.' });
+  const writing = ask.phase.is === 'pending';
+  const problem = ask.phase.is === 'error' && ask.phase.why;
+  const offer = ask.phase.is === 'success' && ask.phase.value.action === 'pass' ? ask.phase.value : null;
   const session = v.why === 'session' ? live.session : null;
   const view = session ? 'focus' : !ai ? 'hold' : offer ? 'yes' : held || turns.length > 1 ? 'chat' : 'ask';
 
-  useEffect(() => field.current?.focus(), [view, held, turns]);
-  useEffect(() => talk.current?.scrollTo({ top: talk.current.scrollHeight }), [turns, busy, problem]);
+  useEffect(() => field.current?.focus(), [view, held, turns, ask.phase.is]);
+  useEffect(() => talk.current?.scrollTo({ top: talk.current.scrollHeight }), [turns, ask.phase.is]);
 
-  const send = async (said: string) => {
+  const send = (said: string) => {
     const mine = said.trim();
-    if (!mine || busy) return;
+    if (!mine || ask.locked) return;
+    const next: Turn[] = [...turns, { from: 'you', text: mine }];
     setText('');
-    setProblem('');
-    await ask([...turns, { from: 'you', text: mine }]);
-  };
-
-  /** Also tries again after a failure, which stays in view until there is an answer. */
-  const ask = async (next: Turn[]) => {
     setTurns(next);
-    setBusy(true);
-    setOffer(null);
-    let reply: Reply;
-    try {
-      reply = await answerOnline(keeper, await readKey(), chat, next, {
-        app: title, because: reason(v, rules, title), passesToday: passesToday(log), at: new Date(),
-      });
-    } catch (error) {
-      return setProblem(failure(error));
-    } finally {
-      setBusy(false);
-    }
-    setProblem('');
-    setTurns([...next, { from: 'keeper', text: reply.say, action: reply.action, minutes: reply.minutes }]);
-    const { remember } = reply;
-    if (remember) await change('keeper', k => withNote(k, remember));
-    if (reply.action === 'pass') {
-      setOffer(reply);
-      setMinutes(reply.minutes);
-    } else if (reply.action === 'hold') {
-      await refuse(target, levelOf(keeper.level).pauseMin);
-    }
+    ask.run(next);
   };
-
-  const open = () => void givePass(target, minutes, true);
-  const leave = () => parent.postMessage(TURNED_BACK, '*');
 
   const reply = (label: string) => (
-    <form class="ask" onSubmit={e => { e.preventDefault(); void send(text); }}>
+    <form class="ask" onSubmit={e => { e.preventDefault(); send(text); }}>
       <input ref={field} type="text" value={text} maxLength={300} aria-label={label} placeholder={label} onInput={e => setText(e.currentTarget.value)} />
-      <button class="send" aria-label="Send" disabled={!text.trim() || busy}><Icon name="up" /></button>
+      <button class="send" aria-label="Send" disabled={!text.trim() || ask.locked}><Icon name="up" /></button>
     </form>
   );
   const dial = (max: number) => (
     <Dial value={minutes} max={max} unit={minutesUnit(minutes)} label="Minutes to open" valueText={`${minutes} ${minutesUnit(minutes)}`} autoFocus onInput={setMinutes} />
   );
-  const no = (label: string) => <button class="no" onClick={leave}>{label}</button>;
+  const no = (label: string) => <ActionButton class="no" of={leave} press={() => leave.run()}>{label}</ActionButton>;
   const opens = opensFor(target);
 
   return (
@@ -97,7 +102,7 @@ function Gate() {
             <Fav of={here} size="lg" />
             <h1 id="question">Focus is on</h1>
             <p class="count" role="timer">{countdown(phaseAt(session!, now.value).leftMs)}</p>
-            <button class="btn main" onClick={leave}>Back to focus</button>
+            <ActionButton class="btn main" of={leave} press={() => leave.run()}>Back to focus</ActionButton>
           </>
         )}
         {view === 'hold' && (
@@ -105,7 +110,7 @@ function Gate() {
             <Fav of={here} size="lg" />
             <h1 id="question">How long do you need?</h1>
             {dial(limits.maxPass)}
-            <HoldButton seconds={holdSeconds(minutes)} label={`Hold for ${holdSeconds(minutes)} seconds`} onDone={() => void givePass(target, minutes, false)} />
+            <HoldButton seconds={holdSeconds(minutes)} label={`Hold for ${holdSeconds(minutes)} seconds`} busy={open.locked} onDone={() => open.run(false)} />
             {no('Not now')}
           </>
         )}
@@ -124,7 +129,7 @@ function Gate() {
           <>
             <h1 id="question">{offer!.say}</h1>
             {dial(offer!.minutes)}
-            <button class="btn main" onClick={open}>Open for {minutes} min</button>
+            <ActionButton class="btn main" of={open} press={() => open.run(true)}>Open for {minutes} min</ActionButton>
             {no('Not now')}
           </>
         )}
@@ -136,11 +141,11 @@ function Gate() {
             </header>
             <div class="talk" ref={talk} role="log" aria-label={`Chat with ${keeper.name}`}>
               {turns.map((t, i) => <p key={i} class={`bubble ${t.from}`}>{t.text}</p>)}
-              {busy && !problem && <p class="bubble keeper" aria-label={`${keeper.name} is writing`}><span class="dots"><i /><i /><i /></span></p>}
+              {writing && <p class="bubble keeper" aria-label={`${keeper.name} is writing`}><span class="dots"><i /><i /><i /></span></p>}
               {problem && (
                 <div class="failed" role="alert">
                   <p>{problem} Nothing opens without an answer.</p>
-                  <button class="btn" disabled={busy} onClick={() => void ask(turns)}>{busy ? <><Spinner />Trying again</> : 'Try again'}</button>
+                  <ActionButton of={ask} press={() => ask.run(turns)}>Try again</ActionButton>
                 </div>
               )}
             </div>

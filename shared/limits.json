@@ -20,5 +20,7 @@
   "keepNotes": 20,
   "noteLength": 160,
   "aiSeconds": 20,
+  "actionSeconds": 10,
+  "slowMs": 200,
   "keepDays": 120
 }

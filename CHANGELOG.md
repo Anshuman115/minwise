@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+Every button now answers at once, and nothing fails without telling you.
+
+**Changed**
+
+- A button looks pressed the moment you touch it. If its work takes longer than 0.2 seconds, it shows that it is busy.
+- Nothing waits for ever. After 10 seconds, or 20 for an AI, you see what went wrong and can try again. What you typed is still there.
+- If the check in closes while the AI is answering, you find the chat and the answer when you open it again within 10 minutes.
+- If a change cannot be stored, both apps now say so and offer "Try again".
+
+**Fixed**
+
+- Two quick presses on "Open" could give two passes, and two quick presses on "Next" in setup could skip a page.
+- In Chrome, the popup lost its place when the browser asked for access to a site.
+- On Android, an app that could not be opened closed the Gatekeeper without a word.
+
 ## 1.4.4
 
 Setup now lets you close a whole app or site, not only its feeds.

@@ -1,3 +1,4 @@
+import { Told } from './action';
 import { DAY_MIN, type Rule, type Window } from './engine';
 import { levels, type KeeperConfig } from './keeper';
 import { isPickedPath, isSafeSelector } from './picked';
@@ -80,11 +81,11 @@ export function fromBackup(text: string, { prefs, keeper: mine }: { prefs: Prefs
   } catch {
     data = null;
   }
-  if (!obj(data) || data.format !== 'minwise') throw new Error('This is not a Minwise backup. Nothing was changed.');
-  if (data.version !== 1) throw new Error('This backup is from a newer Minwise. Update first, then import it again.');
+  if (!obj(data) || data.format !== 'minwise') throw new Told('This is not a Minwise backup. Nothing was changed.');
+  if (data.version !== 1) throw new Told('This backup is from a newer Minwise. Update first, then import it again.');
   const { goalMin, keeper, web } = data;
-  if (!int(1, DAY_MIN)(goalMin) || !isKeeper(keeper)) throw new Error('The Gatekeeper settings in this backup are damaged. Nothing was changed.');
-  if (web !== undefined && !isWeb(web)) throw new Error('The site rules in this backup are damaged. Nothing was changed.');
+  if (!int(1, DAY_MIN)(goalMin) || !isKeeper(keeper)) throw new Told('The Gatekeeper settings in this backup are damaged. Nothing was changed.');
+  if (web !== undefined && !isWeb(web)) throw new Told('The site rules in this backup are damaged. Nothing was changed.');
   return {
     keeper: { ...keeper, ...aiFrom(keeper, mine) },
     prefs: { ...prefs, goalMin, ...(web && { showLines: web.showLines, lines: web.lines }) },

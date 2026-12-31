@@ -2,10 +2,12 @@ import { useState } from 'preact/hooks';
 import limits from '../../../shared/limits.json';
 import { startSession } from '../actions';
 import { clockAt, sessionMs, type Plan } from '../engine';
+import { withItem } from '../sites';
 import { change, newId } from '../store';
 import { span, timeText } from '../words';
+import { say, useAction } from './action';
 import { Dial } from './instruments';
-import { Choice, data, Head, Icon, now, say, SitePick, sitesOn } from './kit';
+import { Act, ActionButton, Choice, data, Head, Icon, now, SitePick, sitesOn } from './kit';
 import { Running } from './running';
 
 const standard: [string, Plan][] = [
@@ -20,7 +22,15 @@ export function FocusPage() {
   const [picked, setPicked] = useState(() => sitesOn().map(s => s.id));
   // A preset can name a site that has been removed since.
   const targets = picked.filter(id => sitesOn().some(s => s.id === id));
-  const [name, setName] = useState<string | null>(null);
+  /** The preset being named. Its id is set once, so that trying again saves the same one. */
+  const [naming, setNaming] = useState<{ id: string; name: string } | null>(null);
+  const keep = useAction<[string, string]>((_, id, name) => change('presets', all => withItem(all, { ...plan, targets, id, name })), {
+    failed: 'The preset could not be saved.',
+    done: () => {
+      setNaming(null);
+      say('Preset saved.');
+    },
+  });
   if (live.session) {
     return (
       <div class="hero water">
@@ -29,14 +39,6 @@ export function FocusPage() {
       </div>
     );
   }
-  const start = () => void startSession(plan, targets);
-  const keep = async (e: Event) => {
-    e.preventDefault();
-    if (!name?.trim()) return;
-    await change('presets', p => [...p, { ...plan, targets, id: newId(), name: name.trim() }]);
-    setName(null);
-    say('Preset saved.');
-  };
   return (
     <>
       <div class="hero water">
@@ -44,7 +46,7 @@ export function FocusPage() {
         <Dial value={plan.focusMin} min={limits.focusFrom} max={limits.focusTo} scale={limits.focusTo} step={limits.focusStep} unit="minutes" label="Focus length" valueText={span(plan.focusMin)}
           onInput={focusMin => setPlan({ ...plan, focusMin })} />
         <p>Done at {timeText(clockAt(now.value + sessionMs(plan)).minute)}</p>
-        <button class="btn main begin" disabled={!targets.length} onClick={start}>Start {span(plan.focusMin)}</button>
+        <Act class="btn main begin" disabled={!targets.length} once failed="The session could not be started." work={() => startSession(plan, targets)}>Start {span(plan.focusMin)}</Act>
       </div>
       <div class="page">
         <div class="tiles forms">
@@ -62,15 +64,17 @@ export function FocusPage() {
               {presets.map(p => (
                 <span class="preset" key={p.id}>
                   <button class="btn" onClick={() => { setPlan({ focusMin: p.focusMin, breakMin: p.breakMin, rounds: p.rounds }); setPicked(p.targets); }}>{p.name}</button>
-                  <button class="btn plain icon" aria-label={`Delete ${p.name}`} onClick={async () => {
-                    await change('presets', all => all.filter(x => x.id !== p.id));
-                    say(`${p.name} deleted.`, () => void change('presets', all => [...all, p]));
-                  }}><Icon name="close" size="sm" /></button>
+                  <Act class="btn plain icon" aria-label={`Delete ${p.name}`} busy={null} failed={`${p.name} could not be deleted.`}
+                    work={() => change('presets', all => all.filter(x => x.id !== p.id))}
+                    done={() => say(`${p.name} deleted.`, () => change('presets', all => withItem(all, p)))}><Icon name="close" size="sm" /></Act>
                 </span>
               ))}
             </div>
-            {name === null ? <button class="btn plain start" onClick={() => setName('')}>Save as preset</button>
-              : <form class="row" onSubmit={keep}><input type="text" autoFocus maxLength={24} aria-label="Preset name" placeholder="Preset name" value={name} onInput={e => setName(e.currentTarget.value)} /><button class="btn" disabled={!name.trim()}>Save</button></form>}
+            {!naming ? <button class="btn plain start" onClick={() => setNaming({ id: newId(), name: '' })}>Save as preset</button>
+              : <form class="row" onSubmit={e => { e.preventDefault(); if (naming.name.trim()) keep.run(naming.id, naming.name.trim()); }}>
+                  <input type="text" autoFocus maxLength={24} aria-label="Preset name" placeholder="Preset name" value={naming.name} onInput={e => setNaming({ ...naming, name: e.currentTarget.value })} />
+                  <ActionButton of={keep} disabled={!naming.name.trim()}>Save</ActionButton>
+                </form>}
           </section>
         </div>
       </div>

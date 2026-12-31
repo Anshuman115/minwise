@@ -1,5 +1,6 @@
 import limits from '../../shared/limits.json';
 import lines from '../../shared/lines.json';
+import { within } from './action';
 import { dayKey, type Live, type Plan, type Rule } from './engine';
 import type { KeeperConfig } from './keeper';
 import { emptySites, type SiteSettings } from './sites';
@@ -69,10 +70,12 @@ export async function follow<K extends keyof Data>(keys: K[], seen: (data: Pick<
 }
 
 let queue: Promise<unknown> = Promise.resolve();
+/** Changes wait for each other. One that gets no answer from the storage fails, so the ones behind it still run. */
 export function update<K extends keyof Data>(keys: K[], edit: (data: Pick<Data, K>) => Partial<Pick<Data, K>>): Promise<void> {
-  const run = queue.then(async () => save(edit(await load(...keys)) as Partial<Data>));
-  queue = run.catch(() => undefined);
-  return run;
+  const run = async () => within(save(edit(await within(load(...keys))) as Partial<Data>));
+  const mine = queue.then(run, run);
+  queue = mine;
+  return mine;
 }
 
 export const change = <K extends keyof Data>(key: K, edit: (value: Data[K]) => Data[K]): Promise<void> =>

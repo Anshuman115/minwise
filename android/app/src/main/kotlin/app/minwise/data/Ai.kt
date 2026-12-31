@@ -10,8 +10,8 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.runInterruptible
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -24,7 +24,8 @@ import kotlinx.serialization.json.putJsonArray
 
 /** The connection to an AI service that speaks the OpenAI chat format. */
 object AiClient {
-    private const val TIMEOUT_MS = Limits.AI_SECONDS * 1000
+    /** For the action that asks. It covers the second try too. */
+    const val TIMEOUT_MS = Limits.AI_SECONDS * 1000L
     private val messages get() = Gatekeeper.keeper.messages
 
     /** A failure whose message is written for the user. */
@@ -32,7 +33,7 @@ object AiClient {
 
     /**
      * One answer from the model. [chat] is a random ID, the same for every message of one conversation. Some services
-     * refuse a request without it. An answer that cannot be read is asked for once more, within the same time limit.
+     * refuse a request without it. An answer that cannot be read is asked for once more.
      * Throws [IOException] or [IllegalArgumentException] with a reason.
      */
     suspend fun answer(keeper: KeeperConfig, chat: String, turns: List<Turn>, ask: Ask): Reply {
@@ -44,15 +45,13 @@ object AiClient {
             val body = request(keeper.ai.model.trim(), messages)
             return contentOf(runInterruptible(Dispatchers.IO) { post(keeper, chat, body) })
         }
-        return withTimeoutOrNull(TIMEOUT_MS.toLong()) {
-            val first = complete(conversation)
-            try {
-                gatekeeper.parseReply(first)
-            } catch (_: IllegalArgumentException) {
-                val said = if (first.isBlank()) emptyList() else listOf("assistant" to first)
-                gatekeeper.parseReply(complete(conversation + said + ("user" to gatekeeper.again)))
-            }
-        } ?: throw Refused(Keeper.filled(messages.timeout, Limits.AI_SECONDS))
+        val first = complete(conversation)
+        return try {
+            gatekeeper.parseReply(first)
+        } catch (_: IllegalArgumentException) {
+            val said = if (first.isBlank()) emptyList() else listOf("assistant" to first)
+            gatekeeper.parseReply(complete(conversation + said + ("user" to gatekeeper.again)))
+        }
     }
 
     private fun request(model: String, messages: List<Pair<String, String>>) = buildJsonObject {
@@ -70,6 +69,7 @@ object AiClient {
     /** Why there is no answer, in words for the user. */
     fun failure(e: Exception): String = when (e) {
         is Refused -> e.message.orEmpty()
+        is TimeoutCancellationException -> Keeper.filled(messages.timeout, Limits.AI_SECONDS)
         is IOException -> messages.unreachable
         else -> messages.unreadable
     }
@@ -78,8 +78,8 @@ object AiClient {
         val connection = URL("${keeper.ai.url.trim().trimEnd('/')}/chat/completions").openConnection() as HttpURLConnection
         try {
             connection.requestMethod = "POST"
-            connection.connectTimeout = TIMEOUT_MS
-            connection.readTimeout = TIMEOUT_MS
+            connection.connectTimeout = TIMEOUT_MS.toInt()
+            connection.readTimeout = TIMEOUT_MS.toInt()
             connection.doOutput = true
             // A redirect could carry the key to another server.
             connection.instanceFollowRedirects = false

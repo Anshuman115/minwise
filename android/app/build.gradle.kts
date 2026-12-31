@@ -62,6 +62,9 @@ android {
         buildConfig = true
     }
 
+    // Android's own Log then does nothing in a unit test instead of failing it.
+    testOptions.unitTests.isReturnDefaultValues = true
+
     lint {
         abortOnError = true
         // These ask the network, so their answer changes with nothing in the repository changed.
@@ -151,7 +154,6 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.activity.compose)
     implementation(libs.lifecycle.runtime.compose)
-    implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.coroutines.android)
     implementation(libs.serialization.json)
     implementation(libs.core.ktx)

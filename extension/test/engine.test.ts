@@ -62,7 +62,7 @@ describe('an answer that cannot be read', () => {
       },
     });
     const keeper = { ...defaults().keeper, aiOn: true, ai: { url: `http://localhost:${server.port}/v1`, model: 'm' } };
-    const reply = await answerOnline(keeper, '', 'chat', [{ from: 'you', text: 'Send Meera the address' }], { app: 'X', because: 'x', passesToday: 0, at: new Date(0) })
+    const reply = await answerOnline(keeper, '', 'chat', [{ from: 'you', text: 'Send Meera the address' }], { app: 'X', because: 'x', passesToday: 0, at: new Date(0) }, AbortSignal.timeout(5000))
       .catch((error: Error) => error).finally(() => server.stop(true));
     return { reply, asked };
   };

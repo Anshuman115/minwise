@@ -165,8 +165,11 @@ export const withRegion = (s: SiteSettings, site: Site, region: Region, on: bool
 const pickedOn = (s: SiteSettings, site: Site) => s.picked[site.id] ?? [];
 export const isPicked = (s: SiteSettings, site: Site, region: Region): boolean => pickedOn(s, site).some(r => r.id === region.id);
 
+/** Adds an item, or replaces the one with its id, so that trying again never adds it twice. */
+export const withItem = <T extends { id: string }>(all: T[], item: T): T[] => [...all.filter(x => x.id !== item.id), item];
+
 export const withPicked = (s: SiteSettings, site: Site, region: Region): SiteSettings => ({
-  ...s, picked: { ...s.picked, [site.id]: [...pickedOn(s, site), region] },
+  ...s, picked: { ...s.picked, [site.id]: withItem(pickedOn(s, site), region) },
 });
 
 export const withoutPicked = (s: SiteSettings, site: Site, region: Region): SiteSettings => ({

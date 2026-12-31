@@ -26,11 +26,13 @@ class SetupState private constructor(step: Int, apps: List<String>, close: Close
     var plan by mutableStateOf(plan)
     var limit by mutableIntStateOf(limit)
 
-    fun back() {
-        step--
+    /** Both name the page they are pressed on, so a second tap before the next page is drawn does not count for that one. */
+    fun back(from: Int) {
+        if (step == from) step--
     }
 
-    fun next() {
+    fun next(from: Int) {
+        if (step != from) return
         if (step == 1) saveRule()
         step++
     }

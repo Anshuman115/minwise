@@ -64,6 +64,17 @@ Minwise is dark in both system themes. The photographs and glows are made for th
 
 **Holding.** Without an AI, a pass opens after 4 seconds and one more for each minute: 5 seconds for 1 minute, 64 for an hour. Letting go early empties the button. A screen reader opens it at once.
 
+**Waiting.** Everything a press sets off that has to wait is in one of four states, the same in both apps (`extension/src/action.ts`, `kit/UserAction.kt`):
+
+| State | What the user sees |
+| --- | --- |
+| Idle | The control. It looks pressed the moment it is touched. |
+| Pending | The control takes no second press. After 200 ms it says that it is busy. A control that saves as it is moved is never locked: the last value wins. |
+| Success | The result in its place, or a short line such as "Backup saved." |
+| Error | Why, in words, with a way to try again. What was typed is still there. After 10 seconds, or 20 for an AI, waiting is an error too. |
+
+A view that can close in the middle, such as the popup or the Gate, shows how it went when it is opened again.
+
 ## Tokens
 
 Every colour, distance, corner, size and letter is written once, in one file for each side:

@@ -349,7 +349,9 @@ fun HoldButton(text: String, holding: String, ms: Int, color: Color, modifier: M
             }
             .onKeyEvent {
                 if (it.key != Key.Enter && it.key != Key.DirectionCenter && it.key != Key.Spacebar) return@onKeyEvent false
-                held = it.type == KeyEventType.KeyDown
+                // A key that stays down repeats, and must not start a second hold after the first is done.
+                if (it.type != KeyEventType.KeyDown) held = false
+                else if (it.nativeKeyEvent.repeatCount == 0) held = true
                 true
             }
             .onFocusChanged {

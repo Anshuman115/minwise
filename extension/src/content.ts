@@ -1,6 +1,7 @@
 /** Runs only on sites the user added. Hides feeds, places the closed note, covers closed sites, counts time. */
 import { clockAt, nextCheckMs, opensAt, verdict, type Verdict } from './engine';
-import { gatePage, tellWorker, TURNED_BACK, type ToPage } from './messages';
+import { isLate, logged } from './action';
+import { answer, gatePage, tellWorker, TURNED_BACK, type ToPage } from './messages';
 import { loadPageFont, PAGE_FONT } from './page-font';
 import { regionOn, regionsOf, siteForHost, type Region } from './sites';
 import { follow, usageNow, type Data } from './store';
@@ -55,7 +56,11 @@ function flush() {
   const seconds = Math.floor(unsent / 1000);
   if (!seconds || !id) return;
   unsent -= seconds * 1000;
-  tellWorker({ type: 'use', site: id, seconds }).catch(() => undefined);
+  tellWorker({ type: 'use', site: id, seconds }).catch((error: unknown) => {
+    logged('count the time')(error);
+    // Without an answer in time it may have been counted, and twice is worse than not at all.
+    if (!isLate(error)) unsent += seconds * 1000;
+  });
 }
 
 function closedRegions(v: Verdict): Region[] {
@@ -107,7 +112,7 @@ section{color-scheme:dark;--font:${PAGE_FONT};box-sizing:border-box;max-width:mi
 h2{margin:0;font:${font('question')};letter-spacing:-.015em;text-wrap:balance}
 p{margin:${space.sm}px 0 0;color:${card.muted};text-wrap:pretty}p:empty{display:none}.line{margin-top:${space.lg}px;color:${shared.text}}
 button{all:unset;display:block;box-sizing:border-box;width:100%;cursor:pointer;margin-top:${space.xl}px;padding:${space.lg}px;border-radius:${radius.pill}px;background:${shared.fill};color:${shared['on-fill']};font:${font('button')};text-align:center}
-button:hover{opacity:.92}
+button:hover{opacity:.92}button:active{opacity:.7}
 button:focus-visible{outline:${space.xxs}px solid ${shared.text};outline-offset:${space.xxs}px}
 ::selection{background:${shared.fill};color:${shared['on-fill']}}`;
 
@@ -239,10 +244,13 @@ async function start() {
   beat = window.setInterval(flush, FLUSH_MS);
   addEventListener('message', e => {
     if (!gate || e.source !== gate.contentWindow) return;
-    if (e.data === TURNED_BACK) covered ? tellWorker({ type: 'leave' }) : closeGate();
+    if (e.data !== TURNED_BACK) return;
+    // The gate says so itself when it is still there after a while.
+    if (covered) tellWorker({ type: 'leave' }).catch(logged('leave the page'));
+    else closeGate();
   });
-  chrome.runtime.onMessage.addListener((message: ToPage) => {
-    if (message.type === 'gate') openGate();
+  chrome.runtime.onMessage.addListener((message: ToPage, _, reply) => {
+    if (message.type === 'gate') return answer((async () => openGate())(), reply);
   });
 }
 
@@ -250,5 +258,5 @@ async function start() {
 const marker = globalThis as { minwiseRunning?: boolean };
 if (!marker.minwiseRunning) {
   marker.minwiseRunning = true;
-  void start();
+  start().catch(logged('start on this page'));
 }

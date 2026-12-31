@@ -1,4 +1,5 @@
 /** Injected on demand. Lets the user point at a part of a page and close it like a feed. */
+import { createAction, Told } from './action';
 import { loadPageFont, PAGE_FONT } from './page-font';
 import { everythingUnder, isSafeSelector, onlyPath } from './picked';
 import { siteForHost, withPicked, type Region } from './sites';
@@ -55,6 +56,7 @@ function pick() {
     button{cursor:pointer;padding:${space.sm}px ${space.lg}px;border-radius:${radius.pill}px;background:var(--glass);font:${font('button')};border:0}
     button:hover:enabled{background:var(--press)}button[type=submit]{background:var(--fill);color:var(--on-fill)}button[type=submit]:hover:enabled{background:var(--fill);opacity:.92}
     :is(button,input,select):focus-visible{outline:${space.xxs}px solid var(--text);outline-offset:${space.xxs}px}
+    button:active:enabled,button[aria-busy=true]{filter:brightness(.78)}
     button:disabled{opacity:.45;cursor:default}[hidden]{display:none!important}
     ::selection{background:var(--fill);color:var(--on-fill)}
     #cancel{margin-left:auto}
@@ -124,24 +126,35 @@ function pick() {
     draw();
   });
   $('cancel').addEventListener('click', stop);
-  root.querySelector('form')!.addEventListener('submit', async e => {
-    e.preventDefault();
-    if (!target) return;
-    const css = selectorFor(target);
+
+  const id = `picked-${newId()}`;
+  const save = createAction(async () => {
+    const css = selectorFor(target!);
     const { sites } = await load('sites');
     const site = siteForHost(sites, location.hostname);
-    if (!site || !isSafeSelector(css)) {
-      $('say').textContent = 'This part cannot be described safely. Try Wider.';
-      return;
-    }
+    if (!site || !isSafeSelector(css)) throw new Told('This part cannot be described safely. Try Wider.');
     const region: Region = {
-      id: `picked-${newId()}`,
+      id,
       title: $<HTMLInputElement>('title').value.trim() || 'Feed',
       hide: [css],
       ...(where.value && { path: where.value }),
     };
     await change('sites', s => withPicked(s, site, region));
-    stop();
+  }, phase => {
+    const button = $<HTMLButtonElement>('save');
+    button.ariaBusy = String(phase.is === 'pending');
+    button.textContent = phase.is === 'pending' && phase.slow ? 'Saving' : phase.is === 'error' ? 'Try again' : 'Close this part';
+    if (phase.is === 'error') $('say').textContent = phase.why;
+    if (phase.is !== 'success') return;
+    $('say').textContent = 'Saved. It closes whenever a rule closes the feeds here.';
+    $('edit').hidden = true;
+    for (const name of ['wider', 'narrower', 'save']) $(name).hidden = true;
+    $('cancel').textContent = 'Done';
+    setTimeout(stop, 4000);
+  }, { once: true, failed: 'This part could not be saved.' });
+  root.querySelector('form')!.addEventListener('submit', e => {
+    e.preventDefault();
+    if (target) save.run();
   });
 
   addEventListener('mousemove', move, true);

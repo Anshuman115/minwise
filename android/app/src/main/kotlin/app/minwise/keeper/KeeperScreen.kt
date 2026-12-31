@@ -1,6 +1,6 @@
 package app.minwise.keeper
 
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,15 +20,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -49,6 +49,7 @@ import app.minwise.engine.KeeperConfig
 import app.minwise.engine.Level
 import app.minwise.engine.Limits
 import app.minwise.gate.Bubble
+import app.minwise.kit.ActionState
 import app.minwise.kit.Divide
 import app.minwise.kit.Field
 import app.minwise.kit.GlassButton
@@ -68,7 +69,6 @@ import app.minwise.kit.TapIcon
 import app.minwise.kit.TopLine
 import app.minwise.kit.Type
 import app.minwise.kit.gateCard
-import kotlinx.coroutines.launch
 
 @Composable
 fun KeeperScreen(data: AppData, onSettings: () -> Unit) {
@@ -118,7 +118,7 @@ private fun Sample(level: Level, target: String?) {
     ) { Gatekeeper.keeper.sample(level, app).forEach { Bubble(it) } }
 }
 
-/** A slider with a stop for each of [levels], and their names under it. A name can be pressed too. */
+/** A slider with a stop for each of [levels], and their names under it. A name can be pressed too. Keys and screen readers use the slider. */
 @Composable
 private fun Strictness(chosen: Int, levels: List<Level>) {
     val c = Mw.colors
@@ -133,7 +133,7 @@ private fun Strictness(chosen: Int, levels: List<Level>) {
             Text(
                 level.name,
                 Modifier.align(BiasAlignment(2f * i / levels.lastIndex - 1, 0f))
-                    .pointerInput(level.level) { detectTapGestures { choose(level.level) } }.padding(vertical = Space.xs),
+                    .focusProperties { canFocus = false }.clickable(role = Role.Button) { choose(level.level) }.padding(vertical = Space.xs),
                 style = Type.label, color = if (level.level == chosen) c.text else c.muted,
             )
         }
@@ -212,7 +212,8 @@ private fun Notes(notes: List<String>) {
 /** It comes first, because it decides what the rest of the page is for. Once set up, the form is one line on the next visit. */
 @Composable
 private fun AiSection(k: KeeperConfig) = Column(Modifier.padding(bottom = Space.xl)) {
-    var editing by remember { mutableStateOf(!k.canTest()) }
+    // A test that failed or still runs is shown again after a look at another page.
+    var editing by remember { mutableStateOf(!k.canTest() || testAi.state is ActionState.Pending || testAi.state is ActionState.Failed) }
     Panel {
         SwitchRow(
             "Let an AI decide", k.aiOn, { on -> KeeperEdits.change { it.copy(aiOn = on) } },
@@ -232,11 +233,8 @@ private fun AiSection(k: KeeperConfig) = Column(Modifier.padding(bottom = Space.
 @Composable
 private fun AiForm(k: KeeperConfig) {
     val c = Mw.colors
-    val scope = rememberCoroutineScope()
-    var busy by remember { mutableStateOf(false) }
-    var result by remember { mutableStateOf<Tested?>(null) }
     fun set(ai: Ai) {
-        result = null
+        testAi.reset()
         KeeperEdits.change { it.copy(ai = ai) }
     }
 
@@ -257,28 +255,30 @@ private fun AiForm(k: KeeperConfig) {
             set(k.ai.copy(key = it))
         }
     }
-    GlassButton(if (busy) "Asking the model" else "Test connection", {
-        busy = true
-        result = null
-        scope.launch {
-            result = testAi(k)
-            busy = false
-        }
-    }, Modifier.padding(top = Space.lg), enabled = k.canTest(), busy = busy)
-    result?.let {
-        val ink = if (it.ok) c.text else c.stop
+    val state = testAi.state
+    val slow = state is ActionState.Pending && state.slow
+    GlassButton(if (slow) "Asking the model" else "Test connection", { testAi.run(k) }, Modifier.padding(top = Space.lg), enabled = k.canTest(), busy = slow)
+    // An import can have changed the address since.
+    val said = when (state) {
+        is ActionState.Success -> "It answered: \"${state.value}\"".takeIf { testAi.input?.ai == k.ai }
+        is ActionState.Failed -> state.why
+        else -> null
+    }
+    if (said != null) {
+        val ok = state is ActionState.Success
+        val ink = if (ok) c.text else c.stop
         // It can appear below the screen's edge.
         val view = remember { BringIntoViewRequester() }
-        LaunchedEffect(it) { view.bringIntoView() }
+        LaunchedEffect(said) { view.bringIntoView() }
         Panel(
             Modifier.bringIntoViewRequester(view).padding(top = Space.md).semantics { liveRegion = LiveRegionMode.Polite },
-            color = if (it.ok) c.tile else c.stopGround,
+            color = if (ok) c.tile else c.stopGround,
         ) {
             Row(Modifier.padding(Space.lg), Arrangement.spacedBy(Space.md)) {
-                Icon(if (it.ok) Icons.Check else Icons.Close, null, Modifier.size(IconSize.md), tint = ink)
+                Icon(if (ok) Icons.Check else Icons.Close, null, Modifier.size(IconSize.md), tint = ink)
                 Column(Modifier.weight(1f)) {
-                    Text(if (it.ok) "Connected" else "Not connected", style = Type.row, color = ink)
-                    Text(it.said, style = Type.body, color = c.text)
+                    Text(if (ok) "Connected" else "Not connected", style = Type.row, color = ink)
+                    Text(said, style = Type.body, color = c.text)
                 }
             }
         }

@@ -12,18 +12,23 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.viewModels
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import app.minwise.data.Apps
 import app.minwise.data.Store
 import app.minwise.data.verdictFor
 import app.minwise.engine.Close
 import app.minwise.guard.Hush
 import app.minwise.kit.Look
 import app.minwise.kit.MinwiseTheme
+import app.minwise.kit.launching
+import app.minwise.kit.tell
 import app.minwise.ui.MainActivity
 
 /** Stands in front of a closed app. It leaves the app only through a pass, and never back into it otherwise. */
 class GateActivity : ComponentActivity() {
-    private val model: GateModel by viewModels()
+    private var model by mutableStateOf<GateModel?>(null)
     private val hush by lazy { Hush(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -35,7 +40,7 @@ class GateActivity : ComponentActivity() {
         setContent {
             MinwiseTheme(Look.gate) {
                 BackHandler(onBack = ::notNow)
-                GateScreen(model, blurs, onOpen = ::openApp, onNotNow = ::notNow, onFocus = ::backToFocus)
+                model?.let { GateScreen(it, blurs, onOpen = ::openApp, onNotNow = ::notNow, onFocus = ::backToFocus) }
             }
         }
     }
@@ -65,7 +70,10 @@ class GateActivity : ComponentActivity() {
         hush.set(false)
         // Once the user is somewhere else the check in is over. The screen turning off is not somewhere else.
         val awake = getSystemService(PowerManager::class.java).isInteractive
-        if (awake && !isChangingConfigurations) finish()
+        if (awake && !isChangingConfigurations) {
+            model?.leave()
+            finish()
+        }
     }
 
     private fun take(intent: Intent): Boolean {
@@ -74,29 +82,38 @@ class GateActivity : ComponentActivity() {
             finish()
             return false
         }
-        model.open(target)
+        model = GateModel.of(target, Apps.name(this, target))
         return true
     }
 
     private val isOver: Boolean get() = intent.getBooleanExtra(OVER, false)
 
-    /** The app is right below when the guard put the Gate up, so it comes back exactly as it was. */
-    private fun openApp() {
-        if (!isOver) packageManager.getLaunchIntentForPackage(model.target)?.let(::startActivity)
+    /** Ends the check in and goes where [go] leads. A second tap on the way out does nothing. */
+    private fun leave(go: (target: String) -> Unit) {
+        val target = model?.target
+        if (isFinishing || target == null) return
+        GateModel.end()
+        go(target)
         finish()
     }
 
-    private fun notNow() {
+    /** The app is right below when the guard put the Gate up, so it comes back exactly as it was. */
+    private fun openApp() = leave { target ->
+        if (isOver) return@leave
+        val app = packageManager.getLaunchIntentForPackage(target)
+        val otherwise = "${Apps.name(this, target)} could not be opened."
+        if (app == null) tell(otherwise) else launching(otherwise) { startActivity(app) }
+    }
+
+    private fun notNow() = leave { target ->
         // With only its feeds closed the app itself is open, so there is something to go back to.
-        if (isOver && Store.now.verdictFor(model.target, System.currentTimeMillis()).close == Close.ALL) {
+        if (isOver && Store.now.verdictFor(target, System.currentTimeMillis()).close == Close.ALL) {
             startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
-        finish()
     }
 
-    private fun backToFocus() {
+    private fun backToFocus() = leave {
         startActivity(MainActivity.atFocus(this).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        finish()
     }
 
     companion object {

@@ -8,7 +8,7 @@ import app.minwise.engine.KeeperConfig
 import app.minwise.engine.Limits
 import app.minwise.engine.Turn
 import app.minwise.engine.withNote
-import java.io.IOException
+import app.minwise.kit.UserAction
 import java.util.UUID
 
 object KeeperEdits {
@@ -33,17 +33,10 @@ fun KeeperConfig.canTest(): Boolean = ai.url.isNotBlank() && ai.model.isNotBlank
 
 fun KeeperConfig.isUnencrypted(): Boolean = ai.url.trim().startsWith("http://", ignoreCase = true)
 
-data class Tested(val ok: Boolean, val said: String)
-
 /** One real question to the connected model, so a good result means the Gate will work. */
-suspend fun testAi(keeper: KeeperConfig): Tested = try {
-    val reply = AiClient.answer(
+val testAi = UserAction<KeeperConfig, String>("There is no answer.", AiClient.TIMEOUT_MS, AiClient::failure) { keeper ->
+    AiClient.answer(
         keeper, UUID.randomUUID().toString(), listOf(Turn(mine = true, text = Gatekeeper.keeper.test)),
         Ask("Instagram", "this is a test of the connection", 0, "Monday 12:00"),
-    )
-    Tested(true, "It answered: \"${reply.say}\"")
-} catch (e: IOException) {
-    Tested(false, AiClient.failure(e))
-} catch (e: IllegalArgumentException) {
-    Tested(false, AiClient.failure(e))
+    ).say
 }

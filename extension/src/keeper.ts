@@ -14,7 +14,7 @@ export type KeeperConfig = {
   aiOn: boolean;
   /** The key is kept apart, see secret.ts. */
   ai: { url: string; model: string };
-  /** Absent in settings and backups from before 1.5, so read them with [holdTimes]. */
+  /** Absent in older settings and backups, so read them with [holdTimes]. */
   holdFirstSeconds?: number;
   holdMoreSeconds?: number;
 };

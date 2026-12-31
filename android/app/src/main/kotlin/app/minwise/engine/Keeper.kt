@@ -30,7 +30,7 @@ data class KeeperConfig(
     val memory: List<String> = emptyList(),
     val aiOn: Boolean = false,
     val ai: Ai = Ai(),
-    /** Null in settings and backups from before 1.5, so read [holdFirst] and [holdMore]. */
+    /** Null in older settings and backups, so read [holdFirst] and [holdMore]. */
     val holdFirstSeconds: Int? = null,
     val holdMoreSeconds: Int? = null,
 )

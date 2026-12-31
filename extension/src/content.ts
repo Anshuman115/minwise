@@ -170,7 +170,7 @@ function apply() {
     const rest = here.custom ? 'The rest of the site still works.' : `Search and ${here.items ?? 'posts'} you open still work.`;
     caption = `${why}${when} ${rest}`;
   }
-  const css = regions.flatMap(r => r.hide).map(s => `${s}{display:none!important}`).join('\n');
+  const css = regions.flatMap(r => [...r.hide, ...r.over ?? []]).map(s => `${s}{display:none!important}`).join('\n');
   if (style.textContent !== css) style.textContent = css;
   if (!style.isConnected) root.append(style);
 

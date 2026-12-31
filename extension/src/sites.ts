@@ -12,6 +12,8 @@ export type Region = {
   path?: string;
   /** Elements that go away. Each is its own rule, so one bad selector cannot break the others. */
   hide: string[];
+  /** Goes away too: it floats over the place of the feed, and would cover the note there. */
+  over?: string[];
   /** Disappears without a note in its place. */
   quiet?: boolean;
   /** The first item opened on purpose stays open. The next one is the feed. */
@@ -34,7 +36,7 @@ export const builtin: Site[] = [
   {
     id: 'youtube', title: 'YouTube', items: 'videos', hosts: ['www.youtube.com', 'm.youtube.com'],
     regions: [
-      { id: 'home', title: 'Home feed', path: '^/(?:\\?|$)', hide: ['ytd-browse[page-subtype="home"] ytd-rich-grid-renderer', 'ytm-browse ytm-rich-grid-renderer'] },
+      { id: 'home', title: 'Home feed', path: '^/(?:\\?|$)', hide: ['ytd-browse[page-subtype="home"] ytd-rich-grid-renderer', 'ytm-browse ytm-rich-grid-renderer'], over: ['#frosted-glass.with-chipbar'] },
       { id: 'shorts', title: 'Shorts', says: 'Shorts are closed', path: '^/shorts(?:/|$)', first: true, hide: ['ytd-shorts', 'ytm-shorts-video-sequence'] },
       { id: 'shelves', title: 'Shorts shelves and links', quiet: true, hide: ['ytd-rich-section-renderer:has(ytd-rich-shelf-renderer[is-shorts])', 'ytd-reel-shelf-renderer', 'grid-shelf-view-model:has(ytm-shorts-lockup-view-model)', 'ytd-guide-entry-renderer:has(a[title="Shorts"])', 'ytd-mini-guide-entry-renderer:has(a[href^="/shorts"])'] },
       { id: 'next', title: 'Suggested videos', quiet: true, path: '^/watch', hide: ['ytd-watch-next-secondary-results-renderer', '.ytp-endscreen-content', '.ytp-ce-element', '.ytp-fullscreen-grid', 'ytm-item-section-renderer[section-identifier="related-items"]'] },

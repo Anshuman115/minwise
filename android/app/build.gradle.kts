@@ -161,4 +161,5 @@ dependencies {
     implementation(libs.profileinstaller)
 
     testImplementation(libs.junit)
+    testImplementation(libs.coroutines.test)
 }

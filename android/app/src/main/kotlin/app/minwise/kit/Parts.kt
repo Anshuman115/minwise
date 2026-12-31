@@ -4,10 +4,13 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -51,6 +54,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -80,6 +84,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -123,6 +128,7 @@ fun rememberNow(step: Long = MIN): State<Long> {
 /**
  * A scrolling page. A [photo] lies behind its top and scrolls away with it, or stays behind everything when it is [still].
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun Page(
     header: @Composable () -> Unit,
@@ -137,19 +143,29 @@ fun Page(
     val system = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val end = if (bottom == null) max(LocalBarSpace.current, system) else Space.none
     val rail = LocalRailSpace.current
+    val covered = with(LocalDensity.current) { end.toPx() }
+    // What the page scrolls to by itself must stop above the bar that floats over it.
+    val aboveBar = remember(covered) {
+        object : BringIntoViewSpec {
+            override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float) =
+                super.calculateScrollDistance(offset, size, containerSize - covered)
+        }
+    }
     val window = LocalWindowInfo.current.containerSize
     val image = photo?.let { rememberPhoto(it, window.width > window.height) }
     Box(Modifier.fillMaxSize().background(c.ground).photo(image.takeIf { still }, cover = true)) {
         Column(Modifier.fillMaxSize().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Column(
-                Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).photo(image.takeIf { !still }, cover = false).windowInsetsPadding(sides).padding(start = rail),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                header()
+            CompositionLocalProvider(LocalBringIntoViewSpec provides aboveBar) {
                 Column(
-                    Modifier.widthIn(max = Dim.form).fillMaxWidth().padding(start = Space.lg, end = Space.lg, bottom = Space.xl + end),
-                    content = content,
-                )
+                    Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).photo(image.takeIf { !still }, cover = false).windowInsetsPadding(sides).padding(start = rail),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    header()
+                    Column(
+                        Modifier.widthIn(max = Dim.form).fillMaxWidth().padding(start = Space.lg, end = Space.lg, bottom = Space.xl + end),
+                        content = content,
+                    )
+                }
             }
             if (bottom != null) {
                 Column(

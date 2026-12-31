@@ -233,13 +233,13 @@ private fun AiSection(k: KeeperConfig) {
         Modifier.padding(vertical = Space.lg), color = c.text,
     )
     Column(verticalArrangement = Arrangement.spacedBy(Space.lg)) {
-        StoredField(k.ai.url, "Address", "https://api.example.com/v1", keyboard = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false)) {
+        StoredField(k.ai.url, "Address", "https://api.example.com/v1", keyboard = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false, imeAction = ImeAction.Next)) {
             set(k.ai.copy(url = it))
         }
         if (k.isUnencrypted()) {
             Note("This address is not encrypted. Use it only for a computer on your own network.", color = c.text)
         }
-        StoredField(k.ai.model, "Model", keyboard = KeyboardOptions(autoCorrectEnabled = false)) { set(k.ai.copy(model = it)) }
+        StoredField(k.ai.model, "Model", keyboard = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Next)) { set(k.ai.copy(model = it)) }
         StoredField(k.ai.key, "Key", keyboard = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false), secret = true) {
             set(k.ai.copy(key = it))
         }

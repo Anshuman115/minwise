@@ -7,11 +7,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
@@ -127,10 +131,7 @@ fun GateScreen(model: GateModel, blurred: Boolean, onOpen: () -> Unit, onNotNow:
                 model.takePass()
                 onOpen()
             }
-            model.turns.isEmpty() && holdUntil == null -> Card {
-                Question(model, name)
-                Leave("Not now", onNotNow)
-            }
+            model.turns.isEmpty() && holdUntil == null -> Question(model, name, onNotNow)
             else -> Card {
                 val opens = data.opensAtFor(target, now)
                 val state = (if (verdict.close == Close.FEEDS) "Feeds closed" else "Closed") + (opens?.let { " until ${moment(it, now)}" } ?: " all day")
@@ -151,6 +152,15 @@ private fun Card(width: Dp = Dim.card, content: @Composable ColumnScope.() -> Un
     )
 }
 
+/** On a phone held sideways a card has its parts side by side, so nothing has to be scrolled. */
+@Composable
+private fun isLow() = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } < Dim.low
+
+@Composable
+private fun WideCard(content: @Composable RowScope.() -> Unit) = Card(width = Dim.form) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Space.xl), verticalAlignment = Alignment.CenterVertically, content = content)
+}
+
 /** Things that stand [gap] apart inside a card. */
 @Composable
 private fun Group(gap: Dp, content: @Composable ColumnScope.() -> Unit) =
@@ -169,14 +179,33 @@ private fun Asked(text: String) {
 }
 
 @Composable
-private fun Question(model: GateModel, name: String) = Group(Space.xl) {
-    val c = Mw.colors
-    Group(Space.lg) {
+private fun Question(model: GateModel, name: String, onNotNow: () -> Unit) {
+    val title = @Composable {
         AppIcon(model.target, LogoSize.lg)
         Asked("What do you need on $name?")
     }
+    if (isLow()) WideCard {
+        Column(Modifier.weight(1f), Arrangement.spacedBy(Space.lg), Alignment.CenterHorizontally) {
+            title()
+            Leave("Not now", onNotNow)
+        }
+        Box(Modifier.weight(1f)) { Answers(model) }
+    } else Card {
+        Group(Space.xl) {
+            Group(Space.lg) { title() }
+            Answers(model)
+        }
+        Leave("Not now", onNotNow)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Answers(model: GateModel) {
+    val c = Mw.colors
     Group(Space.sm) {
-        Gatekeeper.keeper.quick.forEach { answer ->
+        // Beside a keyboard there is no room for them, and whoever types has passed them by.
+        if (!WindowInsets.isImeVisible) Gatekeeper.keeper.quick.forEach { answer ->
             Row(
                 Modifier.fillMaxWidth().clip(Mw.control).background(c.glass).clickable(role = Role.Button) { model.say(answer) }
                     .heightIn(min = Dim.control).padding(horizontal = Space.lg, vertical = Space.sm),
@@ -213,19 +242,16 @@ private fun Answer(model: GateModel, hint: String) {
     )
 }
 
-/** The card of a dial. On a phone held sideways the dial stands beside its button, so nothing has to be scrolled. */
+/** The card of a dial. */
 @Composable
 private fun DialCard(slide: Slide, onNotNow: () -> Unit, title: @Composable () -> Unit, action: @Composable () -> Unit) {
     val unit = if (slide.value == 1) "minute" else "minutes"
-    val low = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } < Dim.low
-    if (low) Card(width = Dim.form) {
-        Row(horizontalArrangement = Arrangement.spacedBy(Space.xl), verticalAlignment = Alignment.CenterVertically) {
-            Dial(slide, unit)
-            Column(Modifier.weight(1f), Arrangement.spacedBy(Space.lg), Alignment.CenterHorizontally) {
-                title()
-                action()
-                Leave("Not now", onNotNow)
-            }
+    if (isLow()) WideCard {
+        Dial(slide, unit)
+        Column(Modifier.weight(1f), Arrangement.spacedBy(Space.lg), Alignment.CenterHorizontally) {
+            title()
+            action()
+            Leave("Not now", onNotNow)
         }
     } else Card {
         title()

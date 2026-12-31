@@ -40,7 +40,7 @@ Minwise is dark in both system themes. The photographs and glows are made for th
 | Surface | Composition |
 | --- | --- |
 | Today | Weekday and settings. Over the mountains: the minute arc, the minutes used, "of 90 minutes", a title such as "Plenty left" or "18 min left", and the next thing that opens. Then tiles: Your day, one for each app or site, This week. |
-| Gate | A card in the middle. The app or page stays in view behind it, blurred and dimmed. It is never full screen and never at the bottom. With an AI: "What do you need on Instagram?", three quick replies and a field. A yes brings the dial, up to the minutes it gave. A no or a question brings a short chat. Without an AI: "How long do you need?", the dial, and a button to hold. |
+| Gate | A card in the middle. The app or page stays in view behind it, blurred and dimmed. It is never full screen and never at the bottom. With an AI: "What do you need on Instagram?", three quick replies and a field. On a phone the quick replies step aside while the keyboard is open. A yes brings the dial, up to the minutes it gave. A no or a question brings a short chat. Without an AI: "How long do you need?", the dial, and a button to hold. |
 | Focus | The water stays behind everything. The dial from 5 to 120 minutes, rounds, breaks, what stays closed, presets. |
 | Session | The countdown, when the break is, one bar with a part for every round and break, "Hold to end". |
 | Rules | A tile for each rule with its hours or its limit, in one line of words. A rule that is off has no glow. |

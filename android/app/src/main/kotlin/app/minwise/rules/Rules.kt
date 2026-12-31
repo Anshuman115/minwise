@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -318,7 +319,7 @@ private fun TimeDialog(title: String, minute: Int, onDismiss: () -> Unit, onPick
     }) {
         Row(horizontalArrangement = Arrangement.spacedBy(Space.md), verticalAlignment = Alignment.Bottom) {
             val number = KeyboardOptions(keyboardType = KeyboardType.Number)
-            Field(hours, { hours = it.filter(Char::isDigit).take(2) }, "Hour", Modifier.weight(1f), keyboard = number)
+            Field(hours, { hours = it.filter(Char::isDigit).take(2) }, "Hour", Modifier.weight(1f), keyboard = number.copy(imeAction = ImeAction.Next))
             Field(minutes, { minutes = it.filter(Char::isDigit).take(2) }, "Minute", Modifier.weight(1f), keyboard = number)
         }
         if (!format24) Segments(listOf(false to "am", true to "pm"), pm, { pm = it }, Modifier.padding(top = Space.sm))

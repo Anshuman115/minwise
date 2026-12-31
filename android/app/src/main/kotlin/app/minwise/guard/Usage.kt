@@ -92,7 +92,8 @@ object Usage {
             when (e.eventType) {
                 UsageEvents.Event.ACTIVITY_RESUMED ->
                     if (e.packageName in targets) Use(e.timeStamp, Use.Kind.SHOWN, e.packageName, e.className) else null
-                UsageEvents.Event.ACTIVITY_PAUSED, UsageEvents.Event.ACTIVITY_STOPPED ->
+                // Not the stop as well: it comes late, when another screen of the same class can already be in front.
+                UsageEvents.Event.ACTIVITY_PAUSED ->
                     if (e.packageName in targets) Use(e.timeStamp, Use.Kind.GONE, e.packageName, e.className) else null
                 UsageEvents.Event.SCREEN_NON_INTERACTIVE, UsageEvents.Event.KEYGUARD_SHOWN, UsageEvents.Event.DEVICE_SHUTDOWN ->
                     Use(e.timeStamp, Use.Kind.ALL_GONE)

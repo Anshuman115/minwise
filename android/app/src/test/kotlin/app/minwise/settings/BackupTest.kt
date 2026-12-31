@@ -36,6 +36,13 @@ class BackupTest {
     }
 
     @Test
+    fun hoursWithoutDaysOnlyMatterWhileTheyAreUsed() {
+        fun backup(timing: When) = Backup.export(full.copy(rules = listOf(rule.copy(timing = timing, windows = listOf(Window(emptyList(), 60, 120))))), now)
+        assertEquals(When.ALWAYS, Backup.import(backup(When.ALWAYS), full).rules.single().timing)
+        assertThrows(BadBackup::class.java) { Backup.import(backup(When.DURING), full) }
+    }
+
+    @Test
     fun aBackupFromTheExtensionKeepsTheRules() {
         val text = """{"format":"minwise","version":1,"exportedAt":"x","goalMin":60,"keeper":{"name":"Bo","persona":"dry","level":2},"web":{"rules":[{"odd":1}]}}"""
         val got = Backup.import(text, full)

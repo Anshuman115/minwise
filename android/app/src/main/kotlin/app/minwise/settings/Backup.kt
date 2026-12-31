@@ -31,7 +31,6 @@ class BadBackup(message: String) : Exception(message)
 object Backup {
     private const val FORMAT = "minwise"
     private const val VERSION = 1
-    private const val MAX_TEXT = 4000
 
     private val writer = Json {
         prettyPrint = true
@@ -86,9 +85,6 @@ object Backup {
 
     private fun checkKeeper(k: KeeperConfig) {
         check(k.level in LEVELS) { "The strictness in this file is out of range." }
-        check(k.name.length <= MAX_TEXT && k.goals.length <= MAX_TEXT && k.memory.all { it.length <= MAX_TEXT }) {
-            "The Gatekeeper's notes in this file are too long."
-        }
     }
 
     private fun checkRule(r: Rule) {
@@ -96,9 +92,10 @@ object Backup {
         check(r.id.isNotBlank() && r.targets.all { it.isNotBlank() }) { "The rule \"$name\" is not complete." }
         check(r.close != Close.NONE) { "The rule \"$name\" closes nothing." }
         check(r.limitMin == null || r.limitMin in 1..DAY_MIN) { "The daily limit of \"$name\" is out of range." }
-        check(r.timing == When.ALWAYS || r.windows.isNotEmpty()) { "The rule \"$name\" has no hours." }
+        // A rule that is always on keeps the hours it had, finished or not.
+        check(r.timing == When.ALWAYS || r.windows.isNotEmpty() && r.windows.all { it.days.isNotEmpty() }) { "The rule \"$name\" has no hours." }
         r.windows.forEach { w ->
-            check(w.start in 0 until DAY_MIN && w.end in 0..DAY_MIN && w.days.isNotEmpty() && w.days.all { it in 0..6 }) {
+            check(w.start in 0 until DAY_MIN && w.end in 0..DAY_MIN && w.days.all { it in 0..6 }) {
                 "The hours of \"$name\" are out of range."
             }
         }

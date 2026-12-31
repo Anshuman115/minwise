@@ -36,7 +36,7 @@ let unsent = 0;
 /** The page can be scrolled while the address bar or another window has the focus. */
 let scrolledAt = -Infinity;
 const watching = () =>
-  document.visibilityState === 'visible' && !covered &&
+  site() !== undefined && document.visibilityState === 'visible' && !covered &&
   (document.hasFocus() || performance.now() - scrolledAt < FLUSH_MS * 2 || [...document.querySelectorAll('video')].some(v => !v.paused));
 
 function count() {

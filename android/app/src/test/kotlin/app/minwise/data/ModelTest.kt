@@ -49,7 +49,7 @@ class ModelTest {
         assertEquals(listOf(60, 60, 0), split.line.on(day).take(3))
         val night = split.withUsage("x", 100, midnight + 40_000, zone)
         assertEquals(listOf(100, 60), night.line.on(day).take(2))
-        assertEquals(220, night.usage(day)["x"])
+        assertEquals("60 s of it were yesterday", 160 to 60, night.usage(day)["x"] to night.usage(day.minusDays(1))["x"])
         assertEquals("a new day starts empty", 0, night.line.on(day.plusDays(1)).sum())
     }
 

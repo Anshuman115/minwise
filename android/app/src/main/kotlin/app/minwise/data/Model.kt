@@ -168,16 +168,21 @@ fun AppData.settled(now: Long): AppData {
 fun AppData.withRule(rule: Rule): AppData =
     copy(rules = if (rules.any { it.id == rule.id }) rules.map { if (it.id == rule.id) rule else it } else rules + rule)
 
-/** Counts [seconds] of [target] that ended at [until]. */
+private fun Map<String, Map<String, Int>>.adding(day: LocalDate, target: String, seconds: Int): Map<String, Map<String, Int>> {
+    if (seconds == 0) return this
+    val used = this[day.toString()].orEmpty()
+    return this + (day.toString() to used + (target to (used[target] ?: 0) + seconds))
+}
+
+/** Counts [seconds] of [target] that ended at [until]. What came before midnight belongs to the day before. */
 fun AppData.withUsage(target: String, seconds: Int, until: Long, zone: ZoneId = ZoneId.systemDefault()): AppData {
     if (seconds <= 0) return this
     val day = dayOf(until, zone)
-    val key = day.toString()
-    val used = days[key].orEmpty()
+    val today = minOf(seconds, ((until - day.startMs(zone)) / 1000).toInt())
     val added = IntArray(QUARTERS).apply { addSpan(until - seconds * 1000L, until, day, zone) }
     return copy(
-        days = days + (key to used + (target to (used[target] ?: 0) + seconds)),
-        line = DayLine(key, line.on(day).mapIndexed { i, s -> s + added[i] / 1000 }),
+        days = days.adding(day.minusDays(1), target, seconds - today).adding(day, target, today),
+        line = DayLine(day.toString(), line.on(day).mapIndexed { i, s -> s + added[i] / 1000 }),
     )
 }
 

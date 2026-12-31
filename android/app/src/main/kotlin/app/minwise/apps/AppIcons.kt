@@ -17,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -33,17 +34,18 @@ import app.minwise.kit.Mw
 import app.minwise.kit.Type
 
 @Composable
-fun AppIcon(id: String, size: Dp, modifier: Modifier = Modifier) {
+fun AppIcon(id: String, size: Dp) {
     val context = LocalContext.current
     val px = with(LocalDensity.current) { 48.dp.roundToPx() }
-    val icon by produceState(Apps.cachedIcon(id), id) { if (value == null) value = Apps.icon(context, id, px) }
+    // Keyed, or a tile that changes places would keep the icon of the app before.
+    val icon by key(id) { produceState(Apps.cachedIcon(id)) { if (value == null) value = Apps.icon(context, id, px) } }
     val shown = icon
-    if (shown != null) Image(shown, null, modifier.size(size))
-    else Box(modifier.size(size).clip(RoundedCornerShape(10.dp)).background(Mw.colors.glass))
+    if (shown != null) Image(shown, null, Modifier.size(size))
+    else Box(Modifier.size(size).clip(RoundedCornerShape(10.dp)).background(Mw.colors.glass))
 }
 
 @Composable
-fun AppIcons(ids: List<String>, size: Dp = 28.dp, max: Int = 5) {
+fun AppIcons(ids: List<String>, size: Dp, max: Int = 5) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         val shown = if (ids.size > max) ids.take(max - 1) else ids
         shown.forEach { AppIcon(it, size) }
@@ -58,9 +60,9 @@ fun rememberAppName(id: String): String {
 }
 
 @Composable
-fun AppsRow(ids: List<String>, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun AppsRow(ids: List<String>, onClick: () -> Unit) {
     Row(
-        modifier.fillMaxWidth().clickable(remember { MutableInteractionSource() }, ripple(), role = Role.Button, onClick = onClick)
+        Modifier.fillMaxWidth().clickable(remember { MutableInteractionSource() }, ripple(), role = Role.Button, onClick = onClick)
             .heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

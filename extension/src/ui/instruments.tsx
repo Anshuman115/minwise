@@ -73,15 +73,6 @@ export function Dial({ value, unit, min = 1, max = 60, scale = 60, step = 1, lab
   const [x, y] = at(122, 122, 88, value / scale * TAU);
   const slider = {
     role: 'slider' as const, tabindex: 0, 'aria-label': label, 'aria-valuemin': min, 'aria-valuemax': max, 'aria-valuenow': value, 'aria-valuetext': valueText,
-    onPointerDown: (e: PointerEvent) => {
-      if (e.button) return;
-      ref.current!.setPointerCapture(e.pointerId);
-      const last = pointed(e);
-      // Past what is on offer, the nearer of the two ends is meant.
-      const raw = last > (max + scale) / 2 ? last - scale : last;
-      turn.current = { last, raw };
-      set(raw);
-    },
     onPointerMove: (e: PointerEvent) => {
       if (!ref.current!.hasPointerCapture(e.pointerId)) return;
       const next = pointed(e);
@@ -97,6 +88,15 @@ export function Dial({ value, unit, min = 1, max = 60, scale = 60, step = 1, lab
       set(next);
     },
   };
+  const grab = (e: PointerEvent) => {
+    if (e.button) return;
+    ref.current!.setPointerCapture(e.pointerId);
+    const last = pointed(e);
+    // Past what is on offer, the nearer of the two ends is meant.
+    const raw = last > (max + scale) / 2 ? last - scale : last;
+    turn.current = { last, raw };
+    set(raw);
+  };
   return (
     <svg ref={ref} class="dial" viewBox="0 0 244 244" width="244" height="244" {...slider}>
       <circle cx="122" cy="122" r="78" fill="#0d0e1a" fill-opacity=".55" />
@@ -111,6 +111,8 @@ export function Dial({ value, unit, min = 1, max = 60, scale = 60, step = 1, lab
         <text x="122" y="138" font-size="66" font-weight="300" letter-spacing="-2" style={{ fontVariantNumeric: 'tabular-nums' }}>{value}</text>
         <text x="122" y="164" font-size="15" font-weight="400" fill-opacity=".82">{unit}</text>
       </g>
+      {/* Only the outer half turns, so a swipe over the number still scrolls the page. */}
+      <circle class="ring" cx="122" cy="122" r="91.5" fill="none" stroke="transparent" stroke-width="61" onPointerDown={grab} />
     </svg>
   );
 }

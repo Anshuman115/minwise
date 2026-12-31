@@ -37,6 +37,9 @@ class SetupState private constructor(private val ruleId: String, step: Int, apps
 
     fun finish() = Store.update { it.copy(setupDone = true) }
 
+    /** Also takes back the rule, which is there after going on and back again. */
+    fun skip() = Store.update { data -> data.copy(setupDone = true, rules = data.rules.filter { it.id != ruleId }) }
+
     private fun saveRule() {
         val rule = Rule(
             id = ruleId,

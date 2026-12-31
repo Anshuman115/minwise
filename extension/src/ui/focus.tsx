@@ -17,7 +17,9 @@ const standard: [string, Plan][] = [
 export function FocusPage() {
   const { presets, live } = data.value;
   const [plan, setPlan] = useState<Plan>(standard[0]![1]);
-  const [targets, setTargets] = useState(() => sitesOn().map(s => s.id));
+  const [picked, setPicked] = useState(() => sitesOn().map(s => s.id));
+  // A preset can name a site that has been removed since.
+  const targets = picked.filter(id => sitesOn().some(s => s.id === id));
   const [name, setName] = useState<string | null>(null);
   if (live.session) {
     return (
@@ -53,13 +55,13 @@ export function FocusPage() {
               ? <Choice label="Break" value={String(plan.breakMin)} set={b => setPlan({ ...plan, breakMin: Number(b) })} of={['3', '5', '10', '15'].map(n => [n, `${n} min`])} />
               : <p class="muted">One round has no break.</p>}</section>
           <section class="box"><h2>Closed while you focus</h2>
-            {sitesOn().length ? <SitePick from={sitesOn()} value={targets} set={setTargets} /> : <p class="muted">No sites yet. <a href="#sites">Add one first.</a></p>}</section>
+            {sitesOn().length ? <SitePick from={sitesOn()} value={targets} set={setPicked} /> : <p class="muted">No sites yet. <a href="#sites">Add one first.</a></p>}</section>
           <section class="box"><h2>Presets</h2>
             <div class="chips">
               {standard.map(([title, p]) => <button key={title} class="btn" aria-pressed={p.focusMin === plan.focusMin && p.rounds === plan.rounds} onClick={() => setPlan(p)}>{title}</button>)}
               {presets.map(p => (
                 <span class="preset" key={p.id}>
-                  <button class="btn" onClick={() => { setPlan({ focusMin: p.focusMin, breakMin: p.breakMin, rounds: p.rounds }); setTargets(p.targets); }}>{p.name}</button>
+                  <button class="btn" onClick={() => { setPlan({ focusMin: p.focusMin, breakMin: p.breakMin, rounds: p.rounds }); setPicked(p.targets); }}>{p.name}</button>
                   <button class="btn plain icon" aria-label={`Delete ${p.name}`} onClick={async () => {
                     await change('presets', all => all.filter(x => x.id !== p.id));
                     say(`${p.name} deleted.`, () => void change('presets', all => [...all, p]));

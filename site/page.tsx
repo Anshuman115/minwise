@@ -13,12 +13,11 @@ import limits from '../shared/limits.json';
 const APP = 'Instagram';
 const [pink, , amber, blue, green] = pairs;
 
-/** Minutes the example answers give each of the quick replies, from the easiest level to the strictest. 0 is a no. */
-const granted = [
-  [10, 10, 5, 0, 0],
-  [10, 5, 5, 0, 0],
-  [10, 3, 0, 0, 0],
-];
+/** A task without a detail gets a question, as the Gatekeeper is told to do. */
+const asks: Record<string, string> = {
+  'Reply to a message': 'Who is it for, and how long?',
+  'Look something up': 'What exactly, and how long?',
+};
 
 type Said = { from: 'keeper' | 'you'; text: string };
 type Stage = { view: 'ask' } | { view: 'chat'; turns: Said[]; noes: number } | { view: 'yes'; minutes: number; line: string } | { view: 'hold' } | { view: 'open'; minutes: number };
@@ -40,20 +39,19 @@ function Card({ ai, level: chosen }: { ai: boolean; level: number }) {
   const go = (next: Stage) => { moved.current = true; setStage(next); };
 
   const say = (said: string) => {
-    const give = said === fuller.you ? fuller.minutes : granted[quick.indexOf(said)]![chosen - 1]!;
+    const give = said === fuller.you ? fuller.minutes : 0;
     if (give) {
       setMinutes(give);
       return go({ view: 'yes', minutes: give, line: fill(level.yes, { n: give }) });
     }
-    const before: Said[] = stage.view === 'chat' ? stage.turns : [{ from: 'keeper', text: greeting(level, APP) }];
-    go({ view: 'chat', turns: [...before, { from: 'you', text: said }, { from: 'keeper', text: level.no }], noes: stage.view === 'chat' ? stage.noes + 1 : 1 });
+    const { turns, noes } = stage.view === 'chat' ? stage : { turns: [{ from: 'keeper', text: greeting(level, APP) } satisfies Said], noes: 0 };
+    go({ view: 'chat', turns: [...turns, { from: 'you', text: said }, { from: 'keeper', text: asks[said] ?? level.no }], noes: asks[said] ? noes : noes + 1 });
   };
   const open = () => go({ view: 'open', minutes });
   const again = () => { setMinutes(limits.firstPass); go(start); };
   const no = (label: string) => <button class="no" onClick={again}>{label}</button>;
   const dial = (max: number) => <Dial value={minutes} max={max} unit={minutesUnit(minutes)} label="Minutes to open" valueText={span(minutes)} onInput={setMinutes} />;
-  // The two strict levels say no to every quick reply, so they also offer the fuller reason that gets through.
-  const replies = chosen > 3 ? [...quick, fuller.you] : quick;
+  const replies = new Set([...quick, fuller.you]);
 
   return (
     <div ref={card} class={`card view-${stage.view}`} role="group" aria-label="Try the gate">
@@ -68,7 +66,7 @@ function Card({ ai, level: chosen }: { ai: boolean; level: number }) {
           {stage.turns.slice(-4).map((t, i) => <p key={i} class={`bubble ${t.from}`}>{t.text}</p>)}
         </div>
         {stage.noes < limits.noes
-          ? <div class="replies">{replies.map(q => <button key={q} class="btn" onClick={() => say(q)}>{q}</button>)}</div>
+          ? <div class="replies">{[...replies].map(q => <button key={q} class="btn" onClick={() => say(q)}>{q}</button>)}</div>
           : <p class="wait">{limits.noes} noes pause the chat for {span(level.pauseMin)}.</p>}
         {no('Leave it closed')}
       </>}

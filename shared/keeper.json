@@ -10,7 +10,7 @@
       "level": 2, "name": "Open", "pauseMin": 1,
       "voice": "Curious. Asks the better question",
       "greet": "{app} is closed. What made you reach for it?", "no": "And what would you look for?", "yes": "Makes sense. {n} min.",
-      "sample": [{ "you": "Just bored", "minutes": 3 }, { "you": "Reply to Sam", "minutes": 10 }]
+      "sample": [{ "you": "Just bored", "minutes": 0 }, { "you": "Reply to Sam", "minutes": 10 }]
     },
     {
       "level": 3, "name": "Fair", "pauseMin": 2,

@@ -25,6 +25,7 @@ import app.minwise.data.nextCheckFor
 import app.minwise.data.opening
 import app.minwise.data.opensAtFor
 import app.minwise.data.runningSession
+import app.minwise.data.startMs
 import app.minwise.data.targets
 import app.minwise.data.usage
 import app.minwise.data.verdictFor
@@ -268,8 +269,9 @@ class GuardService : AccessibilityService() {
     }
 
     private fun usageNow(data: AppData, app: String, now: Long): Map<String, Int> {
-        val saved = data.usage(dayOf(now))
-        val since = ((SystemClock.elapsedRealtime() - countedAt) / 1000).toInt()
+        val today = dayOf(now)
+        val saved = data.usage(today)
+        val since = (minOf(SystemClock.elapsedRealtime() - countedAt, now - today.startMs()) / 1000).toInt()
         return if (since <= 0) saved else saved + (app to (saved[app] ?: 0) + since)
     }
 

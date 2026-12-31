@@ -234,8 +234,9 @@ main .hero.water { min-height: 460px; }
 .welcome .page > .small { text-align: center; }
 
 /* Focus */
-.dial { display: block; max-width: 100%; height: auto; margin-inline: auto; touch-action: none; user-select: none; cursor: grab; border-radius: 50%; }
-.dial:active { cursor: grabbing; }
+.dial { display: block; max-width: 100%; height: auto; margin-inline: auto; user-select: none; border-radius: 50%; }
+.dial .ring { pointer-events: stroke; touch-action: none; cursor: grab; }
+.dial .ring:active { cursor: grabbing; }
 /* The knob takes the focus ring: a box around the whole dial reads as a second ring of it. */
 .dial:focus-visible { outline: none; }
 .dial:focus-visible .knob { stroke: var(--arc, var(--accent)); stroke-width: 6; }

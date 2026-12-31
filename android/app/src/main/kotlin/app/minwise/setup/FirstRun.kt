@@ -71,7 +71,7 @@ fun FirstRun() {
     when (step) {
         0 -> StepPage(
             step, "Which feeds take your time?", "Minwise closes the feed and leaves the rest open: a post someone sent you, a search, a message.",
-            next = "Next", enabled = state.apps.isNotEmpty(), onNext = state::next, skip = "Skip setup", onSkip = state::finish, scrolls = false,
+            next = "Next", enabled = state.apps.isNotEmpty(), onNext = state::next, skip = "Skip setup", onSkip = state::skip, scrolls = false,
         ) { AppPicker(state.apps, { state.apps = it }, Modifier.weight(1f)) }
 
         1 -> StepPage(

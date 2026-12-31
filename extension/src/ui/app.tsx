@@ -24,7 +24,9 @@ function closesAt(id: string): number | null {
     .flatMap(wait => (wait === null ? [] : [now.value - now.value % MIN + wait * MIN]));
   const pass = live.passes[id] ?? 0;
   const times = (pass > now.value ? [pass, ...flips] : flips).sort((a, b) => a - b);
-  return times.find(t => verdict(id, rules, usage(), live, clockAt(t)).close !== 'none') ?? null;
+  const today = dayKey(new Date(now.value));
+  // Limits start again at midnight.
+  return times.find(t => verdict(id, rules, dayKey(new Date(t)) === today ? usage() : {}, live, clockAt(t)).close !== 'none') ?? null;
 }
 
 /** The next thing that opens, else the next that closes. */

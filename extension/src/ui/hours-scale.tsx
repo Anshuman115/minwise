@@ -6,7 +6,6 @@ const STEP = 15;
 const LAST = DAY_MIN - STEP;
 const wrap = (value: number) => (value % DAY_MIN + DAY_MIN) % DAY_MIN;
 const percent = (minute: number) => `${minute / DAY_MIN * 100}%`;
-const xStyle = (minute: number) => ({ '--minute': percent(minute) });
 const hours = Array.from({ length: 9 }, (_, i) => i * 3);
 
 type Part = 'start' | 'move' | 'end';
@@ -23,6 +22,11 @@ function Lane({ window, index, edit }: { window: Window; index: number; edit: Sc
   const rest = wraps ? end : 0;
   const middle = length >= rest ? start + length / 2 : rest / 2;
   const range = `${timeText(start)} to ${timeText(end)}`;
+  // Each knob is taken from its outer side, and from its inner side up to halfway to the other, so both can be reached when they touch.
+  const last = end === 0 ? DAY_MIN : end;
+  const knob = (minute: number, left: boolean) => ({
+    class: `hours-knob ${left ? 'left' : 'right'}`, style: { '--minute': percent(minute), '--room': percent(Math.abs(last - start) / 2) },
+  });
 
   const move = (part: Part, from: Window, minute: number) => {
     const next = part === 'move'
@@ -70,11 +74,11 @@ function Lane({ window, index, edit }: { window: Window; index: number; edit: Sc
   return <div class={`hours-lane${window.days.length ? '' : ' undated'}`} ref={lane} role="group" aria-label={`Hours ${index + 1} on the scale`}>
     <span class="hours-block" style={{ left: percent(start), width: percent(length) }} />
     {rest > 0 && <span class="hours-block" style={{ left: '0%', width: percent(rest) }} />}
-    <div class="hours-handle hours-start" role="slider" tabIndex={0} style={xStyle(start)}
+    <div {...knob(start, start < last)} role="slider" tabIndex={0}
       aria-label={`Hours ${index + 1} start`} aria-valuemin={0} aria-valuemax={DAY_MIN - 1} aria-valuenow={start} aria-valuetext={timeText(start)} {...control('start')}><i /></div>
-    <div class="hours-move" role="slider" tabIndex={0} style={{ ...xStyle(middle), '--first': percent(start), '--span': percent(length), '--wrap': percent(rest) }}
+    <div class="hours-move" role="slider" tabIndex={0} style={{ '--minute': percent(middle), '--first': percent(start), '--span': percent(length), '--wrap': percent(rest) }}
       aria-label={`Move hours ${index + 1}`} aria-valuemin={0} aria-valuemax={DAY_MIN - 1} aria-valuenow={start} aria-valuetext={range} {...control('move')}><i /></div>
-    <div class="hours-handle hours-end" role="slider" tabIndex={0} style={xStyle(end === 0 ? DAY_MIN : end)}
+    <div {...knob(last, last <= start)} role="slider" tabIndex={0}
       aria-label={`Hours ${index + 1} end`} aria-valuemin={0} aria-valuemax={DAY_MIN - 1} aria-valuenow={end} aria-valuetext={timeText(end)} {...control('end')}><i /></div>
   </div>;
 }

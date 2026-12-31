@@ -94,18 +94,17 @@ input[type=range]::-webkit-slider-thumb { appearance: none; width: var(--size-kn
 .switch:checked::after { transform: translateX(var(--space-xl)); background: var(--on-fill); }
 
 .choice, .chips { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
-.choice label, .days label, .levels label { position: relative; }
-.choice input, .sitepick input, .days input, .levels input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.choice label, .days label { position: relative; }
+.choice input, .sitepick input, .days input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
 .choice span, .days span { display: grid; place-items: center; min-width: var(--size-tap); min-height: var(--size-tap); padding: var(--space-sm) var(--space-lg); border-radius: var(--radius-pill); background: var(--glass); font: var(--type-label); text-align: center; transition: background-color var(--quick), color var(--quick); }
 .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-xs); width: 100%; max-width: calc(7 * var(--size-tap) + 6 * var(--space-xs)); }
 .days span { min-width: 0; padding: 0; }
-:is(.choice, .days, .levels) input:hover + span { background: var(--press); }
-:is(.choice, .days, .levels) input:checked + span { background: var(--fill); color: var(--on-fill); }
-:is(.choice, .days, .levels) input:focus-visible + span { outline: var(--ring); outline-offset: var(--space-xxs); }
-.levels { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--space-sm); }
-.levels span { display: grid; place-items: end center; height: var(--size-row); padding-bottom: var(--space-md); border-radius: var(--radius-control); background: var(--glass); transition: background-color var(--quick); }
-.levels i { width: var(--space-sm); height: calc(var(--space-xs) + var(--level) * var(--space-sm)); border-radius: var(--radius-pill); background: var(--ink-soft); }
-.levels input:checked + span i { background: var(--on-fill-mark); }
+:is(.choice, .days) input:hover + span { background: var(--press); }
+:is(.choice, .days) input:checked + span { background: var(--fill); color: var(--on-fill); }
+:is(.choice, .days) input:focus-visible + span { outline: var(--ring); outline-offset: var(--space-xxs); }
+.level-names { position: relative; height: var(--space-xl); margin-top: var(--space-xs); color: var(--muted); font: var(--type-label); }
+.level-names span { position: absolute; left: calc(100% * var(--part)); translate: calc(-100% * var(--part)); cursor: pointer; }
+.level-names .on { color: var(--text); }
 .preset { display: inline-flex; align-items: center; }
 
 .sitepick { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--width-pick)), 1fr)); gap: var(--space-sm); }
@@ -223,29 +222,28 @@ main .hero.water { min-height: var(--size-water-room); }
 .sitelist .btn { margin: 0 var(--space-lg) var(--space-lg); }
 
 .window { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-sm); }
-.hours-scale { --hour-ink: var(--accent); --hour-fill: color-mix(in srgb, var(--accent) 34%, transparent); border-radius: var(--radius-control); padding: var(--space-lg) var(--space-xl); background: var(--well); }
-.hours-scale.except { --hour-ink: var(--text); --hour-fill: var(--press); }
+.hours-scale { --hour-ink: var(--accent); border-radius: var(--radius-control); padding: var(--space-lg) var(--space-xl); background: var(--well); }
+.hours-scale.except { --hour-ink: var(--text); }
 .hours-ruler { display: flex; justify-content: space-between; margin: 0 calc(var(--space-xl) / -2) var(--space-sm); color: var(--muted); font: var(--type-tiny); }
 .hours-ruler > span { width: var(--space-xl); text-align: center; }
-/* The two handles and the grip between them each get a full tap, so they overlap round the middle of the lane. */
-.hours-lane { --reach: calc(var(--space-sm) * -1); position: relative; height: var(--size-row); background: linear-gradient(var(--line), var(--line)) center / 100% var(--space-xxs) no-repeat; }
-.hours-lane.undated { --hour-ink: var(--muted); --hour-fill: var(--glass); }
-.hours-block { position: absolute; top: calc((100% - var(--space-lg)) / 2); height: var(--space-lg); border-radius: var(--radius-pill); background: var(--hour-fill); }
-.hours-handle, .hours-move { position: absolute; touch-action: none; cursor: ew-resize; }
-.hours-handle { left: calc(var(--minute) - var(--size-tap) / 2); width: var(--size-tap); height: var(--size-tap); z-index: 2; border-radius: 50%; }
-.hours-start { top: var(--reach); }
-.hours-end { bottom: var(--reach); }
-.hours-handle > i { position: absolute; left: calc((100% - var(--size-dot)) / 2); width: var(--size-dot); height: var(--size-dot); border-radius: 50%; background: var(--hour-ink); transition: scale var(--quick); }
-.hours-start > i { bottom: var(--space-xs); }
-.hours-end > i { top: var(--space-xs); }
-.hours-handle:is(:hover, :active) > i { scale: 1.25; }
-.hours-move { height: var(--size-tap); top: calc((100% - var(--size-tap)) / 2); left: 0; right: 0; pointer-events: none; cursor: grab; }
+.hours-lane { position: relative; height: var(--size-tap); background: linear-gradient(var(--track), var(--track)) center / 100% var(--size-track) no-repeat; }
+.hours-lane.undated { --hour-ink: var(--muted); }
+.hours-block { position: absolute; top: calc((100% - var(--size-track)) / 2); height: var(--size-track); border-radius: var(--radius-pill); background: var(--hour-ink); }
+.hours-knob, .hours-move { position: absolute; top: 0; height: 100%; touch-action: none; cursor: ew-resize; }
+.hours-knob { --inner: min(var(--size-tap) / 2, var(--room)); width: calc(var(--size-tap) / 2 + var(--inner)); z-index: 2; }
+.hours-knob.left { left: calc(var(--minute) - var(--size-tap) / 2); }
+.hours-knob.right { left: calc(var(--minute) - var(--inner)); }
+.hours-knob > i { --outer: calc((var(--size-tap) - var(--size-knob)) / 2); position: absolute; top: calc((100% - var(--size-knob)) / 2); width: var(--size-knob); height: var(--size-knob); border-radius: 50%; background: var(--ink); }
+.hours-knob.left > i { left: var(--outer); }
+.hours-knob.right > i { right: var(--outer); }
+.hours-knob:focus-visible { outline: none; }
+.hours-knob:focus-visible > i { outline: var(--ring); outline-offset: var(--space-xxs); }
+.hours-move { left: 0; right: 0; pointer-events: none; cursor: grab; }
 .hours-move:active { cursor: grabbing; }
 .hours-move::before, .hours-move::after, .hours-move > i { content: ''; position: absolute; height: var(--size-tap); pointer-events: auto; }
 .hours-move::before { left: var(--first); width: var(--span); }
 .hours-move::after { left: 0; width: var(--wrap); }
-.hours-move > i { left: calc(var(--minute) - var(--size-tap) / 2); width: var(--size-tap); border-radius: var(--radius-control); display: grid; place-items: center; }
-.hours-move > i::before { content: ''; width: var(--space-lg); height: var(--size-track); border-radius: var(--radius-pill); background: var(--hour-ink); }
+.hours-move > i { left: calc(var(--minute) - var(--size-tap) / 2); width: var(--size-tap); border-radius: var(--radius-control); }
 .hours-move:focus-visible { outline: none; }
 .hours-move:focus-visible > i { outline: var(--ring); outline-offset: calc(-1 * var(--space-xxs)); }
 

@@ -157,12 +157,14 @@ function Today() {
 
 function Welcome() {
   const [picked, setPicked] = useState<string[]>(['youtube', 'instagram', 'x', 'reddit']);
+  const [close, setClose] = useState<Rule['close']>('feeds');
   const [start, setStart] = useState<'always' | 'during' | 'limit'>('always');
   const [refused, setRefused] = useState(false);
+  const thing = close === 'all' ? 'site' : 'feed';
   const go = async () => {
     if (!(await enable(builtin.filter(s => picked.includes(s.id))))) return setRefused(true);
     const rule: Rule = {
-      id: newId(), name: 'Feeds', on: true, targets: picked, close: 'feeds',
+      id: newId(), name: close === 'all' ? 'Sites' : 'Feeds', on: true, targets: picked, close,
       when: start === 'during' ? 'during' : 'always', windows: start === 'during' ? [WORK_HOURS] : [], limitMin: start === 'limit' ? limits.limit : null,
     };
     await change('rules', r => [...r, rule]);
@@ -173,18 +175,22 @@ function Welcome() {
     <main class="welcome">
       <div class="hero peak">
         <p class="brand"><Mark />Minwise</p>
-        <h1>Which feeds do you want closed?</h1>
-        <p>Search, messages and direct links keep working.</p>
+        <h1>Which sites take your time?</h1>
+        <p>Close only their feeds, or the whole site.</p>
       </div>
       <div class="page">
         <div class="tiles forms">
           <section class="box wide"><h2>Sites</h2><SitePick from={builtin} value={picked} set={setPicked} /></section>
-          <section class="box wide"><h2>When?</h2>
-            <Choice label="When feeds close" value={start} set={setStart} of={[['always', 'All the time'], ['during', 'At set hours'], ['limit', `After ${limits.limit} min`]]} />
+          <section class="box wide"><h2>What closes</h2>
+            <Choice label="What closes" value={close} set={setClose} of={[['feeds', 'Only the feeds'], ['all', 'The whole site']]} />
+            <p class="muted">{close === 'all' ? 'The site does not open at all without a pass.' : 'Search, messages and direct links keep working.'}</p>
+          </section>
+          <section class="box wide"><h2>When</h2>
+            <Choice label="When it closes" value={start} set={setStart} of={[['always', 'All the time'], ['during', 'At set hours'], ['limit', `After ${limits.limit} min`]]} />
           </section>
         </div>
         {refused && <p class="notice bad" role="alert">The browser did not give access, so nothing was closed. Minwise only runs on the sites you pick here.</p>}
-        <button class="btn main" disabled={!picked.length} onClick={go}>Close {picked.length === 1 ? 'this feed' : `${picked.length} feeds`}</button>
+        <button class="btn main" disabled={!picked.length} onClick={go}>Close {picked.length === 1 ? `this ${thing}` : `${picked.length} ${thing}s`}</button>
         <button class="btn plain" onClick={() => change('prefs', p => ({ ...p, welcomed: true }))}>Set up by hand</button>
         <p class="muted small">Your browser asks for access to these sites next. Your time and rules stay on this computer.</p>
       </div>

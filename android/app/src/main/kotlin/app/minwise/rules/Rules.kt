@@ -43,6 +43,7 @@ import app.minwise.apps.PickerPage
 import app.minwise.data.AppData
 import app.minwise.data.Apps
 import app.minwise.data.DAY_NAMES
+import app.minwise.data.FeedApp
 import app.minwise.data.dayOf
 import app.minwise.data.list
 import app.minwise.data.span
@@ -138,6 +139,26 @@ private fun RuleTile(rule: Rule, used: Int, hue: Hue, onOpen: () -> Unit) {
     }
 }
 
+/** Only the feeds, or the whole app. It says what that means for [apps]. */
+@Composable
+fun ClosePicker(close: Close, apps: List<String>, onClose: (Close) -> Unit) {
+    val context = LocalContext.current
+    val whole = if (close == Close.FEEDS) apps.filter { FeedApp.of(it) == null } else emptyList()
+    Segments(listOf(Close.FEEDS to "Only feeds", Close.ALL to "Whole app"), close, onClose)
+    Note(
+        when {
+            close == Close.ALL -> "The app does not open at all without a pass."
+            whole.isEmpty() -> "Posts, searches and messages you open on purpose stay open."
+            else -> {
+                val names = list(whole.map { Apps.name(context, it) }, 3)
+                "Minwise cannot tell the feeds apart in $names, so ${if (whole.size == 1) "it closes" else "they close"} entirely."
+            }
+        },
+        Modifier.padding(top = Space.md),
+        color = if (whole.isEmpty()) Mw.colors.muted else Mw.colors.text,
+    )
+}
+
 @Composable
 fun RuleEditor(saved: Rule?, onBack: () -> Unit, onDelete: (Rule) -> Unit) {
     val c = Mw.colors
@@ -179,22 +200,7 @@ fun RuleEditor(saved: Rule?, onBack: () -> Unit, onDelete: (Rule) -> Unit) {
         Panel { AppsRow(draft.targets, { picking = true }) }
 
         Heading("What closes")
-        Segments(
-            listOf(Close.FEEDS to "Only feeds", Close.ALL to "Whole app"), draft.close, { state.draft = draft.copy(close = it) },
-        )
-        val whole = state.wholeApps
-        Note(
-            when {
-                draft.close == Close.ALL -> "The app does not open at all without a pass."
-                whole.isEmpty() -> "Posts, searches and messages you open on purpose stay open."
-                else -> {
-                    val names = list(whole.map { Apps.name(context, it) }, 3)
-                    "Minwise cannot tell the feeds apart in $names, so ${if (whole.size == 1) "it closes" else "they close"} entirely."
-                }
-            },
-            Modifier.padding(top = Space.md),
-            color = if (whole.isNotEmpty()) c.text else c.muted,
-        )
+        ClosePicker(draft.close, draft.targets) { state.draft = draft.copy(close = it) }
 
         Heading("When")
         Segments(

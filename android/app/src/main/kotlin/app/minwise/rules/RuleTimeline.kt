@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -25,7 +26,8 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -92,7 +94,7 @@ internal fun RuleTimeline(window: Window, except: Boolean, onChange: (Window) ->
     fun position(minute: Int, size: Float) = gutter + (size - gutter * 2).coerceAtLeast(1f) * minute / DAY_MIN
 
     Box(
-        modifier.fillMaxWidth().height(laneTop + Space.x4 + Space.lg).clip(Mw.control).background(c.tile).onSizeChanged { width = it.width }
+        modifier.fillMaxWidth().height(laneTop + Space.x4).systemGestureExclusion().clip(Mw.control).background(c.tile).onSizeChanged { width = it.width }
             .drawWithCache {
                 val step = if (size.width < Dim.narrow.toPx() * fontScale) 6 else 3
                 val marked = (0..24 step step).map { hour ->
@@ -100,28 +102,21 @@ internal fun RuleTimeline(window: Window, except: Boolean, onChange: (Window) ->
                     text to position(hour * 60, size.width) - text.size.width / 2f
                 }
                 val line = laneTop.toPx() + Space.x2.toPx()
-                val bar = Space.lg.toPx()
-                val dot = Dim.dot.toPx() / 2
+                val thick = Dim.track.toPx()
+                val knob = Dim.knob.toPx() / 2
                 val lineStart = position(0, size.width)
                 val lineEnd = position(DAY_MIN, size.width)
                 val ink = if (except) c.text else c.accent
-                val fill = ink.copy(alpha = Ink.BAND)
                 onDrawBehind {
                     marked.forEach { (text, x) -> drawText(text, c.muted, Offset(x, Space.lg.toPx())) }
-                    drawRect(c.line, Offset(lineStart, line - Dim.line.toPx() / 2), Size(lineEnd - lineStart, Dim.line.toPx()))
+                    fun part(color: Color, left: Float, right: Float) = drawLine(color, Offset(left, line), Offset(right, line), thick, StrokeCap.Round)
+                    part(Ink.track, lineStart, lineEnd)
                     val w = latest
                     val from = position(w.start, size.width)
                     val to = position(w.end, size.width)
-                    fun block(left: Float, right: Float) =
-                        drawRoundRect(fill, Offset(left, line - bar / 2), Size(right - left, bar), CornerRadius(bar / 2))
-                    if (w.end > w.start) block(from, to) else { block(lineStart, to); block(from, lineEnd) }
-                    // The dash in the middle moves the whole window.
-                    val middle = position((w.start + w.length / 2).mod(DAY_MIN), size.width)
-                    val dash = Size(Space.lg.toPx(), Dim.track.toPx())
-                    drawRoundRect(ink, Offset(middle - dash.width / 2, line - dash.height / 2), dash, CornerRadius(dash.height / 2))
-                    // The start sits above the line and the end below it, so they stay apart when the window is short.
-                    drawCircle(ink, dot, Offset(from, line - Space.sm.toPx()))
-                    drawCircle(ink, dot, Offset(to, line + Space.sm.toPx()))
+                    if (w.end > w.start) part(ink, from, to) else { part(ink, lineStart, to); part(ink, from, lineEnd) }
+                    drawCircle(c.fill, knob, Offset(from, line))
+                    drawCircle(c.fill, knob, Offset(to, line))
                 }
             }
             .pointerInput(gutter, target) {
@@ -135,10 +130,10 @@ internal fun RuleTimeline(window: Window, except: Boolean, onChange: (Window) ->
                     val distanceRight = abs(x - right)
                     val inside = if (right > left) x in left..right else x >= left || x <= right
                     val separation = abs(right - left)
+                    // Between the knobs a drag moves both. Knobs that touch are taken from their outer sides.
                     val edge = if (inside && separation > target / 2) minOf(target / 2, separation / 3) else target / 2
                     val grip = when {
-                        inside && down.position.y > (laneTop + Space.x3).toPx() -> Grip.SPAN
-                        separation < 1f && distanceLeft <= edge -> if (down.position.y < (laneTop + Space.x2).toPx()) Grip.START else Grip.END
+                        separation < 1f && distanceLeft <= edge -> if (x < left) Grip.START else Grip.END
                         distanceLeft <= edge && distanceLeft <= distanceRight -> Grip.START
                         distanceRight <= edge -> Grip.END
                         inside -> Grip.SPAN
@@ -174,17 +169,10 @@ internal fun RuleTimeline(window: Window, except: Boolean, onChange: (Window) ->
             val at = window.grip(grip)
             val max = if (grip == Grip.END) DAY_MIN else DAY_MIN - Quarter
             var focused by remember { mutableStateOf(false) }
-            // Each target sits over its own mark: above the line, below it, or on it.
-            val onLine = Space.x2 - Dim.tap / 2
-            val drop = when (grip) {
-                Grip.START -> onLine - Space.lg
-                Grip.END -> onLine + Space.lg
-                Grip.SPAN -> onLine
-            }
             Box(
                 Modifier.offset {
                     val x = position(if (grip == Grip.SPAN) spanCenter else at, width.toFloat()) - target / 2
-                    IntOffset(x.coerceIn(0f, (width - target).coerceAtLeast(0f)).roundToInt(), (laneTop + drop).roundToPx())
+                    IntOffset(x.coerceIn(0f, (width - target).coerceAtLeast(0f)).roundToInt(), (laneTop + Space.x2 - Dim.tap / 2).roundToPx())
                 }.size(Dim.tap).onFocusChanged { focused = it.isFocused }.drawBehind {
                     if (focused) drawRoundRect(c.text, style = Stroke(Dim.line.toPx()), cornerRadius = CornerRadius(Space.md.toPx()))
                 }.semantics {

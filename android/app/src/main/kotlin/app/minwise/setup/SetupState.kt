@@ -14,14 +14,15 @@ import app.minwise.engine.WORK_HOURS
 import app.minwise.engine.When
 import java.util.UUID
 
-class SetupState private constructor(step: Int, apps: List<String>, plan: Plan, limit: Int) {
-    constructor() : this(0, emptyList(), Plan.HOURS, Limits.LIMIT)
+class SetupState private constructor(step: Int, apps: List<String>, close: Close, plan: Plan, limit: Int) {
+    constructor() : this(0, emptyList(), Close.FEEDS, Plan.HOURS, Limits.LIMIT)
 
     enum class Plan(val title: String) { HOURS("Work hours"), ALWAYS("Always"), LIMIT("Daily limit") }
 
     var step by mutableIntStateOf(step)
         private set
     var apps by mutableStateOf(apps)
+    var close by mutableStateOf(close)
     var plan by mutableStateOf(plan)
     var limit by mutableIntStateOf(limit)
 
@@ -44,7 +45,7 @@ class SetupState private constructor(step: Int, apps: List<String>, plan: Plan, 
             id = UUID.randomUUID().toString(),
             name = plan.title,
             targets = apps,
-            close = Close.FEEDS,
+            close = close,
             timing = if (plan == Plan.HOURS) When.DURING else When.ALWAYS,
             windows = if (plan == Plan.HOURS) listOf(WORK_HOURS) else emptyList(),
             limitMin = if (plan == Plan.LIMIT) limit else null,
@@ -57,10 +58,10 @@ class SetupState private constructor(step: Int, apps: List<String>, plan: Plan, 
         const val STEPS = 3
 
         val Saver: Saver<SetupState, Any> = listSaver(
-            save = { listOf(it.step, ArrayList(it.apps), it.plan.name, it.limit) },
+            save = { listOf(it.step, ArrayList(it.apps), it.close.name, it.plan.name, it.limit) },
             restore = {
                 @Suppress("UNCHECKED_CAST")
-                SetupState(it[0] as Int, it[1] as List<String>, Plan.valueOf(it[2] as String), it[3] as Int)
+                SetupState(it[0] as Int, it[1] as List<String>, Close.valueOf(it[2] as String), Plan.valueOf(it[3] as String), it[4] as Int)
             },
         )
     }

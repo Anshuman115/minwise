@@ -21,11 +21,15 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -46,6 +50,7 @@ import app.minwise.kit.ChoiceRow
 import app.minwise.kit.Dim
 import app.minwise.kit.Divide
 import app.minwise.kit.GlassButton
+import app.minwise.kit.Heading
 import app.minwise.kit.HoursStrip
 import app.minwise.kit.IconSize
 import app.minwise.kit.Ink
@@ -61,6 +66,7 @@ import app.minwise.kit.Type
 import app.minwise.kit.minutesSlide
 import app.minwise.kit.photo
 import app.minwise.kit.rememberPhoto
+import app.minwise.rules.ClosePicker
 import app.minwise.setup.SetupState.Plan
 
 @Composable
@@ -72,14 +78,17 @@ fun FirstRun() {
 
     when (step) {
         0 -> StepPage(
-            step, "Which feeds take your time?", "Minwise closes the feed and leaves the rest open: a post someone sent you, a search, a message.",
+            step, "Which apps take your time?", "Next you choose whether only their feeds close, or the whole app.",
             next = "Next", enabled = state.apps.isNotEmpty(), onNext = state::next, skip = "Skip setup", onSkip = state::skip, scrolls = false,
         ) { AppPicker(state.apps, { state.apps = it }, Modifier.weight(1f)) }
 
         1 -> StepPage(
-            step, "When should they close?", null,
+            step, "What should close, and when?", null,
             next = "Next", onNext = state::next, skip = "Back", onSkip = state::back,
         ) {
+            Heading("What closes", first = true)
+            ClosePicker(state.close, state.apps) { state.close = it }
+            Heading("When")
             Panel {
                 ChoiceRow(plan == Plan.HOURS, { state.plan = Plan.HOURS }) {
                     Text("At set hours", style = Type.row, color = Mw.colors.text)
@@ -98,12 +107,17 @@ fun FirstRun() {
                 }
             }
             if (plan == Plan.LIMIT) {
-                Text("${span(state.limit)} a day", Modifier.padding(top = Space.xl), style = Type.word, color = Mw.colors.text)
-                LineSlider(
-                    minutesSlide(state.limit, Limits.LIMIT_FROM..Limits.LIMIT_TO, "Daily limit", state = { "${span(it)} a day" }) { state.limit = it },
-                )
+                // It appears below the screen's edge.
+                val view = remember { BringIntoViewRequester() }
+                LaunchedEffect(view) { view.bringIntoView() }
+                Column(Modifier.bringIntoViewRequester(view)) {
+                    Text("${span(state.limit)} a day", Modifier.padding(top = Space.xl), style = Type.word, color = Mw.colors.text)
+                    LineSlider(
+                        minutesSlide(state.limit, Limits.LIMIT_FROM..Limits.LIMIT_TO, "Daily limit", state = { "${span(it)} a day" }) { state.limit = it },
+                    )
+                }
             }
-            Note("You can change hours, days and limits later in Rules.", Modifier.padding(top = Space.lg))
+            Note("You can change all of this later in Rules, also for one app at a time.", Modifier.padding(top = Space.lg))
         }
 
         else -> {

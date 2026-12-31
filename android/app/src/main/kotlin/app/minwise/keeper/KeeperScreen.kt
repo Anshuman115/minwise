@@ -1,19 +1,17 @@
 package app.minwise.keeper
 
-import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -26,13 +24,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -41,6 +38,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import app.minwise.data.AppData
 import app.minwise.data.Apps
 import app.minwise.data.Gatekeeper
@@ -51,19 +49,19 @@ import app.minwise.engine.KeeperConfig
 import app.minwise.engine.Level
 import app.minwise.engine.Limits
 import app.minwise.gate.Bubble
-import app.minwise.kit.Dim
 import app.minwise.kit.Divide
 import app.minwise.kit.Field
 import app.minwise.kit.GlassButton
 import app.minwise.kit.Heading
 import app.minwise.kit.IconSize
 import app.minwise.kit.Icons
-import app.minwise.kit.Ink
+import app.minwise.kit.LineSlider
 import app.minwise.kit.Mw
 import app.minwise.kit.Note
 import app.minwise.kit.Page
 import app.minwise.kit.Panel
 import app.minwise.kit.QuietButton
+import app.minwise.kit.Slide
 import app.minwise.kit.Space
 import app.minwise.kit.SwitchRow
 import app.minwise.kit.TapIcon
@@ -79,8 +77,9 @@ fun KeeperScreen(data: AppData, onSettings: () -> Unit) {
     val gatekeeper = Gatekeeper.keeper
     val level = gatekeeper.level(k.level)
     Page(header = { TopLine("Gatekeeper") { TapIcon(Icons.Settings, "Settings", onSettings) } }) {
-        Sample(level, data.targets.firstOrNull())
-        Row(Modifier.fillMaxWidth().padding(top = Space.xl), Arrangement.spacedBy(Space.md), Alignment.CenterVertically) {
+        AiSection(k)
+        // The sample stays below the slider: its height changes with the level, and would move the slider away under a finger.
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(Space.md), Alignment.CenterVertically) {
             Text("Strictness", Modifier.weight(1f).semantics { heading() }, style = Type.row, color = c.text)
             Text(level.name, Modifier.clearAndSetSemantics {}, style = Type.row, color = c.text)
         }
@@ -88,12 +87,10 @@ fun KeeperScreen(data: AppData, onSettings: () -> Unit) {
         Note(
             "How good a reason the AI wants, and how it talks. You can argue with a no. " +
                 "${Limits.NOES} noes within ${Limits.NOES_WITHIN_MIN} min pause the chat for ${span(level.pauseMin)}.",
-            Modifier.padding(top = Space.md), color = c.text,
+            Modifier.padding(vertical = Space.md), color = c.text,
         )
-        Note(
-            "With an AI connected, the Gatekeeper asks what you need and only its answer opens something that is closed. Without one, you hold a button to open it.",
-            Modifier.padding(vertical = Space.xl), color = c.text,
-        )
+        Sample(level, data.targets.firstOrNull())
+        Spacer(Modifier.height(Space.xl))
         StoredField(k.name, "Name", keyboard = KeyboardOptions(KeyboardCapitalization.Words, imeAction = ImeAction.Done)) {
             v -> KeeperEdits.change { it.copy(name = v) }
         }
@@ -106,7 +103,6 @@ fun KeeperScreen(data: AppData, onSettings: () -> Unit) {
         Note("The AI reads this when it decides.", Modifier.padding(top = Space.sm))
 
         Notes(k.memory)
-        AiSection(k)
     }
 }
 
@@ -122,19 +118,24 @@ private fun Sample(level: Level, target: String?) {
     ) { Gatekeeper.keeper.sample(level, app).forEach { Bubble(it) } }
 }
 
-/** Five buttons with rising bars. */
+/** A slider with a stop for each of [levels], and their names under it. A name can be pressed too. */
 @Composable
 private fun Strictness(chosen: Int, levels: List<Level>) {
     val c = Mw.colors
-    Row(Modifier.fillMaxWidth().padding(top = Space.md).selectableGroup(), Arrangement.spacedBy(Space.sm)) {
-        levels.forEach { level ->
-            val on = level.level == chosen
-            Box(
-                Modifier.weight(1f).height(Dim.level).clip(Mw.control).background(if (on) c.fill else c.glass)
-                    .selectable(on, role = Role.RadioButton) { KeeperEdits.change { it.copy(level = level.level) } }
-                    .semantics { contentDescription = level.name }.padding(bottom = Space.md),
-                Alignment.BottomCenter,
-            ) { Box(Modifier.width(Dim.bar).height(Space.xs + Space.sm * level.level).background(if (on) c.onFillMark else Ink.soft, Mw.pill)) }
+    fun choose(level: Int) = KeeperEdits.change { it.copy(level = level) }
+    val slide = Slide(
+        chosen, levels.first().level..levels.last().level, "Strictness", from = levels.first().level,
+        state = { at -> levels.first { it.level == at }.name }, onValue = ::choose,
+    )
+    LineSlider(slide, Modifier.padding(top = Space.sm))
+    Box(Modifier.fillMaxWidth().clearAndSetSemantics {}) {
+        levels.forEachIndexed { i, level ->
+            Text(
+                level.name,
+                Modifier.align(BiasAlignment(2f * i / levels.lastIndex - 1, 0f))
+                    .pointerInput(level.level) { detectTapGestures { choose(level.level) } }.padding(vertical = Space.xs),
+                style = Type.label, color = if (level.level == chosen) c.text else c.muted,
+            )
         }
     }
 }
@@ -208,8 +209,28 @@ private fun Notes(notes: List<String>) {
     }
 }
 
+/** It comes first, because it decides what the rest of the page is for. Once set up, the form is one line on the next visit. */
 @Composable
-private fun AiSection(k: KeeperConfig) {
+private fun AiSection(k: KeeperConfig) = Column(Modifier.padding(bottom = Space.xl)) {
+    var editing by remember { mutableStateOf(!k.canTest()) }
+    Panel {
+        SwitchRow(
+            "Let an AI decide", k.aiOn, { on -> KeeperEdits.change { it.copy(aiOn = on) } },
+            about = if (k.aiOn) "It asks what you need, and only its answer opens something that is closed." else "Off. You hold a button to open an app. Nothing is sent.",
+        )
+        if (k.aiOn && !editing) {
+            Divide(Space.lg)
+            Row(Modifier.fillMaxWidth().padding(start = Space.lg), verticalAlignment = Alignment.CenterVertically) {
+                Text(k.ai.model, Modifier.weight(1f), style = Type.body, color = Mw.colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                QuietButton("Change", { editing = true })
+            }
+        }
+    }
+    if (k.aiOn && editing) AiForm(k)
+}
+
+@Composable
+private fun AiForm(k: KeeperConfig) {
     val c = Mw.colors
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
@@ -219,14 +240,6 @@ private fun AiSection(k: KeeperConfig) {
         KeeperEdits.change { it.copy(ai = ai) }
     }
 
-    Heading("Connect an AI")
-    Panel {
-        SwitchRow(
-            "Let an AI decide", k.aiOn, { on -> KeeperEdits.change { it.copy(aiOn = on) } },
-            about = if (k.aiOn) "Only its answer opens something that is closed." else "Off. You hold a button to open an app. Nothing is sent.",
-        )
-    }
-    if (!k.aiOn) return
     Note(
         "Each time you ask, Minwise sends what you write, the app's name, the time, your passes today, your goals, your notes and a random ID for the chat to the address below. " +
             "Nothing else leaves the phone. Without an answer, nothing opens.",
@@ -254,7 +267,7 @@ private fun AiSection(k: KeeperConfig) {
     }, Modifier.padding(top = Space.lg), enabled = k.canTest(), busy = busy)
     result?.let {
         val ink = if (it.ok) c.text else c.stop
-        // The button sits at the end of a long page, so its answer would land below the screen.
+        // It can appear below the screen's edge.
         val view = remember { BringIntoViewRequester() }
         LaunchedEffect(it) { view.bringIntoView() }
         Panel(

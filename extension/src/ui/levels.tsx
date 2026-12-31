@@ -1,12 +1,18 @@
 import { levels } from '../keeper';
 
-/** Five buttons with rising bars. */
+const first = levels[0]!.level;
+const last = levels.at(-1)!.level;
+const part = (level: number) => ({ '--part': (level - first) / (last - first) });
+
+/** A slider with a stop for each level, and their names under it. A name can be pressed too. */
 export function Levels({ value, set }: { value: number; set: (level: number) => void }) {
   return (
-    <div class="levels" role="radiogroup" aria-label="Strictness">
-      {levels.map(({ level, name }) => (
-        <label key={level}><input type="radio" name="level" aria-label={name} checked={level === value} onChange={() => set(level)} /><span><i style={{ '--level': level }} /></span></label>
-      ))}
+    <div class="levels">
+      <input type="range" min={first} max={last} value={value} aria-label="Strictness" aria-valuetext={levels.find(l => l.level === value)?.name}
+        style={part(value)} onInput={e => set(e.currentTarget.valueAsNumber)} />
+      <div class="level-names" aria-hidden="true">
+        {levels.map(({ level, name }) => <span key={level} class={level === value ? 'on' : ''} style={part(level)} onClick={() => set(level)}>{name}</span>)}
+      </div>
     </div>
   );
 }

@@ -62,7 +62,6 @@ export const shared = {
   well: '#00000099',
   fill: '#f3f5f4',
   'on-fill': '#15201f',
-  'on-fill-mark': '#574a91',
   stop: '#ffa594',
   'stop-ground': '#4a2426',
   /** What instruments are drawn with, from lit to unlit, and the plate of the dial. */

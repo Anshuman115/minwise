@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -141,7 +142,7 @@ private fun Modifier.slides(slide: Slide, shape: Shape, choose: (Int) -> Unit): 
         .then(if (focused) Modifier.border(Dim.line, Mw.colors.text, shape) else Modifier)
 }
 
-/** A straight track. Upward drags are left to the page. */
+/** A straight track. Upward drags are left to the page. At the edge of the screen a drag moves the knob and does not go back. */
 @Composable
 fun LineSlider(slide: Slide, modifier: Modifier = Modifier) {
     val c = Mw.colors
@@ -149,7 +150,7 @@ fun LineSlider(slide: Slide, modifier: Modifier = Modifier) {
     val choose = rememberChoose(slide)
     val knob = Dim.knob / 2
     Canvas(
-        modifier.fillMaxWidth().height(Dim.tap).slides(slide, Mw.control, choose)
+        modifier.fillMaxWidth().height(Dim.tap).systemGestureExclusion().slides(slide, Mw.control, choose)
             .pointerInput(Unit) {
                 fun share(x: Float) = (x - knob.toPx()) / (size.width - 2 * knob.toPx()).coerceAtLeast(1f)
                 detectTapGestures { choose(latest.at(share(it.x))) }

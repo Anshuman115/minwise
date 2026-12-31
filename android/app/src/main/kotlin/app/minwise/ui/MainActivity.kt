@@ -291,7 +291,7 @@ private fun Places(place: Place, onPlace: (Place) -> Unit, onNewRule: () -> Unit
                     Arrangement.spacedBy(Space.md), Alignment.CenterHorizontally,
                 ) {
                     Column(Modifier.clip(Mw.pill).background(Mw.colors.floating).padding(Space.sm).selectableGroup(), Arrangement.spacedBy(Space.xxs)) {
-                        Place.entries.forEach { Destination(it, it == place, { onPlace(it) }, Modifier.width(Dim.level)) }
+                        Place.entries.forEach { Destination(it, it == place, { onPlace(it) }, Modifier.width(Dim.place)) }
                     }
                     if (canAdd) NewRule(onNewRule, Modifier.size(Dim.main))
                 }

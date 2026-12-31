@@ -38,7 +38,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import app.minwise.data.AppInfo
 import app.minwise.data.Apps
-import app.minwise.data.FeedApp
 import app.minwise.kit.Dim
 import app.minwise.kit.Divide
 import app.minwise.kit.Field
@@ -77,7 +76,7 @@ fun AppPicker(picked: List<String>, onPicked: (List<String>) -> Unit, modifier: 
         val others = remember(rest, term) { rest.filter { it.name.contains(term, ignoreCase = true) } }
         LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
             if (first.isEmpty() && others.isEmpty()) item { Note("No app is called \"$term\".", Modifier.padding(vertical = Space.xl)) }
-            group("Common feeds", first, picked, toggle)
+            group("Popular apps", first, picked, toggle)
             group("Other apps", others, picked, toggle)
         }
     }
@@ -101,10 +100,7 @@ private fun LazyListScope.group(title: String, apps: List<AppInfo>, picked: List
             Arrangement.spacedBy(Space.lg), Alignment.CenterVertically,
         ) {
             AppIcon(app.id, LogoSize.md)
-            Column(Modifier.weight(1f)) {
-                Text(app.name, style = Type.row, color = c.text)
-                if (FeedApp.of(app.id) != null) Note("Can close only the feeds")
-            }
+            Text(app.name, Modifier.weight(1f), style = Type.row, color = c.text)
             Tick(on)
         }
         Divide()

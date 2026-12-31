@@ -5,11 +5,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.setValue
-import app.minwise.data.FeedApp
 import app.minwise.data.Store
 import app.minwise.data.list
 import app.minwise.data.withRule
-import app.minwise.engine.Close
 import app.minwise.engine.Limits
 import app.minwise.engine.Rule
 import app.minwise.engine.WEEK
@@ -31,8 +29,6 @@ class RuleState(private val start: Rule, draft: Rule = start) {
             draft.timing != When.ALWAYS && draft.windows.any { it.days.isEmpty() } -> "Choose at least one day for each set of hours."
             else -> null
         }
-
-    val wholeApps: List<String> get() = if (draft.close == Close.FEEDS) draft.targets.filter { FeedApp.of(it) == null } else emptyList()
 
     fun setTiming(timing: When) {
         val windows = if (timing != When.ALWAYS && draft.windows.isEmpty()) listOf(WORK_HOURS) else draft.windows

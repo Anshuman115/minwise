@@ -44,7 +44,7 @@ Minwise is dark in both system themes. The photographs and glows are made for th
 | Focus | The water stays behind everything. The dial from 5 to 120 minutes, rounds, breaks, what stays closed, presets. |
 | Session | The countdown, when the break is, one bar with a part for every round and break, "Hold to end". |
 | Rules | A tile for each rule with its hours or its limit, in one line of words. A rule that is off has no glow. |
-| Gatekeeper | A sample chat on the card of the Gate that answers as the chosen strictness would. Five buttons with rising bars for the strictness, each with its own voice. |
+| Gatekeeper | First whether an AI decides, with its form until it is set up. A slider with five named stops for the strictness, each with its own voice. Under it a sample chat on the card of the Gate that answers as that strictness would. |
 | Settings, sites, setup, editor, popup | The ground of their place, tiles, the same controls. |
 | Feed note and cover | The ground and glow of the Gate: what is closed, until when, what still works, a line to think about, the button. |
 | Widget | The mountains with the minute arc. While a pass runs: the minutes left of it. |
@@ -57,6 +57,7 @@ Minwise is dark in both system themes. The photographs and glows are made for th
 - **Minute arc.** One tick for each minute of the goal, at most 120 and fewer where they would touch. Used ones are white, the rest white at .34.
 - **Dial.** One turn is 60 minutes, or 120 for focus. Ticks up to the value have the accent, those up to the most you can choose are white at .75, the rest at .2. An arc with a white knob, the number in the middle. Only the ring takes a drag, so a page still scrolls from its middle. It never jumps over the top from one end to the other. Arrows move one step, Page keys 10, Home and End the ends. Each step gives a small tick on a phone, a stronger one every 5.
 - **Strip.** The 24 hours, the closed ones in the accent, a white dot for now.
+- **Slider.** A thin line, lit in the accent, with a white knob on it. The hours of a rule have two knobs on the same line; dragging between them moves both.
 - **Dashes.** A daily limit, the used part lit.
 - **Bars.** The last seven days with the goal as a dotted line. Today is white.
 - **Your day.** Both apps keep today's seconds in 96 quarters of an hour. The line is the sum of a bell of 42 minutes for every quarter, `minutes × e^(−((t − middle) / 42)²)`, drawn from midnight to now and scaled to its highest point or 16, whichever is more.

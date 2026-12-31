@@ -74,7 +74,7 @@ object Dim {
     /** The line of a slider, of the hours and of a limit. */
     val track = 4.dp
 
-    /** The thick bars: a session, a week, the strictness. */
+    /** The thick bars: a session, a week. */
     val bar = 8.dp
 
     /** A mark on a line. */
@@ -95,8 +95,8 @@ object Dim {
     /** The main button and a row of a list. */
     val main = 56.dp
 
-    /** A step of the strictness, and a place in the rail. */
-    val level = 64.dp
+    /** A place in the floating bar. */
+    val place = 64.dp
 
     /** The least height of a tile of Today. */
     val tile = 172.dp
@@ -153,7 +153,6 @@ data class Tokens(
     val well: Color = Color(0x99000000),
     val fill: Color = Color(0xFFF3F5F4),
     val onFill: Color = Color(0xFF15201F),
-    val onFillMark: Color = Color(0xFF574A91),
     val stop: Color = Color(0xFFFFA594),
     val stopGround: Color = Color(0xFF4A2426),
 ) {
@@ -178,8 +177,7 @@ object Ink {
     /** A panel on the water: darker than a tile, so its words stay readable. */
     val focusGlass = Color(0xB30C2A35)
 
-    /** How strong the band of hours on a timeline and the dot of a day without minutes are. */
-    const val BAND = .28f
+    /** How strong the dot of a day without minutes is. */
     const val FAINT = .5f
 }
 

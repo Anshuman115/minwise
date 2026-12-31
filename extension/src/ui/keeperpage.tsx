@@ -17,6 +17,7 @@ function Ai() {
   const [model, setModel] = useState(keeper.ai.model);
   const [key, setKey] = useState('');
   const [state, setState] = useState<{ busy?: boolean; ok?: string; bad?: string }>({});
+  const [editing, setEditing] = useState(!keeper.ai.url);
   useEffect(() => void readKey().then(setKey), []);
   const connect = async (e: Event) => {
     e.preventDefault();
@@ -45,7 +46,8 @@ function Ai() {
         {keeper.ai.url && <Switch label="Let an AI decide" on={keeper.aiOn} set={aiOn => edit({ aiOn })} />}
       </div>
       <p>{usesAi(keeper) ? `${keeper.name} asks what you need. Only its answer opens a feed.` : 'Off. You set the minutes and hold a button to open a feed.'}</p>
-      <p class="muted small">Connect any service with an OpenAI style address, or a model on this computer. Each time you ask, Minwise sends what you write, the site's name, the time, your passes today, your goals, what it remembers and a random ID for the chat to that service. Nothing else leaves this computer.</p>
+      {!editing && <div class="row"><strong class="grow">{keeper.ai.model}</strong><button class="btn plain" onClick={() => setEditing(true)}>Change</button></div>}
+      {editing && <><p class="muted small">Connect any service with an OpenAI style address, or a model on this computer. Each time you ask, Minwise sends what you write, the site's name, the time, your passes today, your goals, what it remembers and a random ID for the chat to that service. Nothing else leaves this computer.</p>
       <form class="stack" onSubmit={connect}>
         <label class="field"><span>Address</span><input type="url" required value={url} placeholder="https://api.example.com/v1" onInput={e => setUrl(e.currentTarget.value)} /></label>
         <label class="field"><span>Model</span><input type="text" required value={model} placeholder="deepseek-v4.1-flash" onInput={e => setModel(e.currentTarget.value)} /></label>
@@ -55,7 +57,7 @@ function Ai() {
           {state.ok && <div class="notice row" ref={intoView}><Icon name="check" /><p><strong>Connected.</strong> It answered: “{state.ok}”</p></div>}
           {state.bad && <div class="notice bad row" ref={intoView}><Icon name="close" /><p><strong>Not connected.</strong> {state.bad}</p></div>}
         </div>
-      </form>
+      </form></>}
     </section>
   );
 }
@@ -82,12 +84,14 @@ export function KeeperPage() {
       <Head title="Gatekeeper" />
       <div class="split">
         <div class="stack">
-          <Sample level={level} />
+          <Ai />
+          {/* The sample stays below the slider: its height changes with the level, and would move the slider away under a finger. */}
           <section class="stack loose">
             <div class="row"><h2 class="grow">Strictness</h2><strong>{level.name}</strong></div>
             <Levels value={level.level} set={l => edit({ level: l })} />
             <p class="muted small">How good a reason the AI wants, and how it talks. You can argue with a no. {limits.noes} noes within {limits.noesWithinMin} min pause the chat for {span(level.pauseMin)}.</p>
           </section>
+          <Sample level={level} />
         </div>
         <div class="stack">
           <section class="box">
@@ -105,7 +109,6 @@ export function KeeperPage() {
               ))}</ul>
             </section>
           )}
-          <Ai />
         </div>
       </div>
     </div>

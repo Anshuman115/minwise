@@ -1,5 +1,6 @@
 package app.minwise.data
 
+import app.minwise.engine.Ai
 import app.minwise.engine.Ask
 import app.minwise.engine.Keeper
 import app.minwise.engine.KeeperConfig
@@ -38,12 +39,17 @@ object AiClient {
      */
     suspend fun answer(keeper: KeeperConfig, chat: String, turns: List<Turn>, ask: Ask): Reply {
         val gatekeeper = Gatekeeper.keeper
-        gatekeeper.refusal(keeper.ai.url)?.let { throw Refused(it) }
         val conversation = listOf("system" to gatekeeper.systemPrompt(keeper, ask)) +
             turns.map { (if (it.mine) "user" else "assistant") to it.sent }
         suspend fun complete(messages: List<Pair<String, String>>): String {
-            val body = request(keeper.ai.model.trim(), messages)
-            return contentOf(runInterruptible(Dispatchers.IO) { post(keeper, chat, body) })
+            val body = question(keeper.ai.model.trim(), messages)
+            return contentOf(request(keeper.ai, "chat/completions") {
+                requestMethod = "POST"
+                doOutput = true
+                setRequestProperty("content-type", "application/json")
+                setRequestProperty("x-session-id", chat)
+                outputStream.use { it.write(body.encodeToByteArray()) }
+            })
         }
         val first = complete(conversation)
         return try {
@@ -54,7 +60,11 @@ object AiClient {
         }
     }
 
-    private fun request(model: String, messages: List<Pair<String, String>>) = buildJsonObject {
+    /** The models the service offers. Throws like [answer]. */
+    suspend fun models(ai: Ai): List<String> =
+        Keeper.modelsIn(request(ai, "models", notFound = messages.noModels)).ifEmpty { throw Refused(messages.noModels) }
+
+    private fun question(model: String, messages: List<Pair<String, String>>) = buildJsonObject {
         put("model", model)
         putJsonArray("messages") {
             messages.forEach { (role, content) ->
@@ -74,24 +84,29 @@ object AiClient {
         else -> messages.unreadable
     }
 
-    private fun post(keeper: KeeperConfig, chat: String, body: String): String {
-        val connection = URL("${keeper.ai.url.trim().trimEnd('/')}/chat/completions").openConnection() as HttpURLConnection
-        try {
-            connection.requestMethod = "POST"
-            connection.connectTimeout = TIMEOUT_MS.toInt()
-            connection.readTimeout = TIMEOUT_MS.toInt()
-            connection.doOutput = true
-            // A redirect could carry the key to another server.
-            connection.instanceFollowRedirects = false
-            connection.setRequestProperty("content-type", "application/json")
-            connection.setRequestProperty("x-session-id", chat)
-            if (keeper.ai.key.isNotBlank()) connection.setRequestProperty("authorization", "Bearer ${keeper.ai.key.trim()}")
-            connection.outputStream.use { it.write(body.encodeToByteArray()) }
-            val code = connection.responseCode
-            if (code !in 200..299) throw Refused(Keeper.filled(messages.status, code))
-            return connection.inputStream.use { it.readBytes().decodeToString() }
-        } finally {
-            connection.disconnect()
+    /** What the service says to a request, which [send] completes. [notFound] is why there is nothing at that address. */
+    private suspend fun request(
+        ai: Ai, path: String, notFound: String = Keeper.filled(messages.status, HttpURLConnection.HTTP_NOT_FOUND), send: HttpURLConnection.() -> Unit = {},
+    ): String {
+        Gatekeeper.keeper.refusal(ai.url)?.let { throw Refused(it) }
+        return runInterruptible(Dispatchers.IO) {
+            val connection = URL("${ai.url.trim().trimEnd('/')}/$path").openConnection() as HttpURLConnection
+            try {
+                connection.connectTimeout = TIMEOUT_MS.toInt()
+                connection.readTimeout = TIMEOUT_MS.toInt()
+                // A redirect could carry the key to another server.
+                connection.instanceFollowRedirects = false
+                if (ai.key.isNotBlank()) connection.setRequestProperty("authorization", "Bearer ${ai.key.trim()}")
+                connection.send()
+                when (val code = connection.responseCode) {
+                    in 200..299 -> connection.inputStream.use { it.readBytes().decodeToString() }
+                    HttpURLConnection.HTTP_UNAUTHORIZED -> throw Refused(messages.badKey)
+                    HttpURLConnection.HTTP_NOT_FOUND -> throw Refused(notFound)
+                    else -> throw Refused(Keeper.filled(messages.status, code))
+                }
+            } finally {
+                connection.disconnect()
+            }
         }
     }
 

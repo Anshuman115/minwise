@@ -2,7 +2,7 @@ import { signal } from '@preact/signals';
 import { h, render, type ComponentChild, type ComponentChildren } from 'preact';
 import { useEffect } from 'preact/hooks';
 import {
-  ArrowUp, Check, ChevronLeft, ChevronRight, CircleDot, Crosshair, Gauge, Globe, Lock, MessageSquare, Plus, Settings, Trash2, X, type IconNode,
+  ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, CircleDot, Crosshair, Gauge, Globe, Lock, MessageSquare, Plus, Settings, Trash2, X, type IconNode,
 } from 'lucide';
 import { logged, within, type Job } from '../action';
 import { clockAt, opensAt, verdict } from '../engine';
@@ -13,7 +13,7 @@ import { moment, span } from '../words';
 import { toast, useAction, useSaved, type HookOptions, type Toast } from './action';
 
 const icons = {
-  up: ArrowUp, check: Check, back: ChevronLeft, next: ChevronRight, focus: CircleDot, pick: Crosshair, today: Gauge, sites: Globe, rules: Lock,
+  up: ArrowUp, check: Check, down: ChevronDown, back: ChevronLeft, next: ChevronRight, focus: CircleDot, pick: Crosshair, today: Gauge, sites: Globe, rules: Lock,
   keeper: MessageSquare, add: Plus, settings: Settings, bin: Trash2, close: X,
 } satisfies Record<string, IconNode>;
 

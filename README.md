@@ -66,7 +66,7 @@ To report a security problem, use [private vulnerability reporting](https://gith
 
 ## Connect an AI
 
-In Gatekeeper, enter an OpenAI style address, a model and a key if the service needs one, then test it. Any service with that kind of address works, for example a [Bifrost](https://github.com/maximhq/bifrost) gateway with its virtual key as the key. So does a model on your own computer, for example Ollama at `http://localhost:11434/v1`. Ollama has to allow the extension first: start it with `OLLAMA_ORIGINS="chrome-extension://*"`.
+In Gatekeeper, enter an OpenAI style address, and a key if the service needs one. Then choose a model from its list. Minwise tests it at once. Any service with that kind of address works, for example a [Bifrost](https://github.com/maximhq/bifrost) gateway with its virtual key as the key. So does a model on your own computer, for example Ollama at `http://localhost:11434/v1`. Ollama has to allow the extension first: start it with `OLLAMA_ORIGINS="chrome-extension://*"`.
 
 While the AI is on, only its answer opens something. If it cannot be reached, nothing opens and you can try again. Three times no within 10 minutes pauses the chat for 1 to 5 minutes, depending on the strictness you set. Switch the AI off to go back to holding the button.
 
@@ -98,8 +98,8 @@ Without `android/key.properties` the release build is signed with your debug key
 To publish a release, raise `versionName` and `versionCode` in `android/app/build.gradle.kts` and `version` in `extension/package.json`, say what changed in `CHANGELOG.md`, commit to `main`, then push a tag with the same version:
 
 ```sh
-git tag v1.5.3
-git push origin v1.5.3
+git tag v1.6.0
+git push origin v1.6.0
 ```
 
 GitHub Actions tests and builds both, signs the APK with the key in the repository secrets, and publishes them.

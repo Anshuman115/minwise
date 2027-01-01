@@ -171,6 +171,14 @@
     { "name": "a line break inside a sentence is a space", "content": "{\"say\":\"Not now.\nWhat for?\",\"action\":\"ask\"}", "reply": { "action": "ask", "minutes": 0, "say": "Not now. What for?" } },
     { "name": "capitals in the action do not matter", "content": "{\"say\":\"ok\",\"action\":\"PASS\",\"minutes\":5}", "reply": { "action": "pass", "minutes": 5, "say": "ok" } }
   ],
+  "models": [
+    { "name": "the ids, in order of the alphabet", "content": "{\"object\":\"list\",\"data\":[{\"id\":\"openai/gpt-6\"},{\"id\":\"Anthropic/opus\"},{\"id\":\"deepseek/flash\",\"name\":\"Flash\"}]}", "models": ["Anthropic/opus", "deepseek/flash", "openai/gpt-6"] },
+    { "name": "a bare list", "content": "[{\"id\":\"b\"},{\"id\":\"a\"}]", "models": ["a", "b"] },
+    { "name": "each one once, and only those with a name", "content": "{\"data\":[{\"id\":\"a\"},{\"id\":\"a\"},{\"id\":\" \"},{\"id\":7},{\"name\":\"x\"},null,\"y\"]}", "models": ["a"] },
+    { "name": "no list", "content": "{\"data\":null}", "models": [] },
+    { "name": "a web page", "content": "<!doctype html><title>Hello</title>", "models": [] },
+    { "name": "nothing", "content": "", "models": [] }
+  ],
   "turns": [
     { "name": "your words as they are", "turn": { "from": "you", "text": "Say \"hi\"" }, "sent": "Say \"hi\"" },
     { "name": "its own reply as JSON", "turn": { "from": "keeper", "text": "Who \"exactly\"?", "action": "hold", "minutes": 0 }, "sent": "{\"say\":\"Who \\\"exactly\\\"?\",\"action\":\"hold\",\"minutes\":0}" }

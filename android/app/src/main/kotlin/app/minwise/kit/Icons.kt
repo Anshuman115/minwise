@@ -56,6 +56,9 @@ object Icons {
     val Next by icon(
         "m9 18 6-6-6-6",
     )
+    val Down by icon(
+        "m6 9 6 6 6-6",
+    )
     val Back by icon(
         "m12 19-7-7 7-7",
         "M19 12H5",

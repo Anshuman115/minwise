@@ -6,7 +6,7 @@ import {
 } from '../src/engine';
 import { pauses } from '../src/actions';
 import { fromBackup, toBackup } from '../src/backup';
-import { answerOnline, holdSeconds, holdTimes, parseReply, refusal, sent, type Turn } from '../src/keeper';
+import { answerOnline, failure, holdSeconds, holdTimes, matching, modelsIn, modelsOnline, parseReply, refusal, sent, usesAi, type Turn } from '../src/keeper';
 import { everythingUnder, onlyPath } from '../src/picked';
 import { defaults, type LogEntry } from '../src/store';
 
@@ -43,9 +43,43 @@ describe('shared vectors', () => {
     else expect(read).toThrow();
   });
   for (const v of vectors.turns) test(`goes back to the model: ${v.name}`, () => expect(sent(v.turn as Turn)).toBe(v.sent));
+  for (const v of vectors.models) test(`models: ${v.name}`, () => expect(modelsIn(v.content)).toEqual(v.models));
   for (const v of vectors.noes) test(`one more no: ${v.name}`, () => {
     const log = v.log.map(e => ({ kind: e.kind as LogEntry['kind'], target: e.target, minutes: e.minutes, at: -e.agoMin * MIN }));
     expect(pauses(log, 'x', 0)).toBe(v.pauses);
+  });
+});
+
+describe('the list of models', () => {
+  const from = async (answer: Response) => {
+    const asked: string[] = [];
+    const server = Bun.serve({
+      port: 0,
+      fetch: request => {
+        asked.push(`${request.method} ${new URL(request.url).pathname} ${request.headers.get('authorization')}`);
+        return answer;
+      },
+    });
+    const got = await modelsOnline(` http://localhost:${server.port}/v1/ `, 'k', AbortSignal.timeout(5000)).catch(failure).finally(() => server.stop(true));
+    return { got, asked };
+  };
+  test('is asked for with the key', async () => {
+    expect(await from(Response.json({ data: [{ id: 'm' }] }))).toEqual({ got: ['m'], asked: ['GET /v1/models Bearer k'] });
+  });
+  test('says what is wrong', async () => {
+    expect((await from(new Response('', { status: 401 }))).got).toContain('key');
+    expect((await from(new Response('', { status: 404 }))).got).toContain('/v1');
+    expect((await from(Response.json({ data: [] }))).got).toContain('/v1');
+    expect((await from(new Response('', { status: 500 }))).got).toContain('500');
+  });
+  test('is searched by parts of a name', () => {
+    expect(matching(['openai/gpt-6-luna', 'openai/gpt-6', 'x/luna'], ' GPT luna')).toEqual(['openai/gpt-6-luna']);
+    expect(matching(['a', 'b'], ' ')).toEqual(['a', 'b']);
+  });
+  test('comes before the AI decides', () => {
+    const keeper = { ...defaults().keeper, aiOn: true };
+    expect(usesAi({ ...keeper, ai: { url: 'https://ai.example/v1', model: '' } })).toBe(false);
+    expect(usesAi({ ...keeper, ai: { url: 'https://ai.example/v1', model: 'm' } })).toBe(true);
   });
 });
 

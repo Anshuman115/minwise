@@ -44,7 +44,7 @@ Minwise is dark in both system themes. The photographs and glows are made for th
 | Focus | The water stays behind everything. The dial from 5 to 120 minutes, rounds, breaks, what stays closed, presets. |
 | Session | The countdown, when the break is, one bar with a part for every round and break, "Hold to end". |
 | Rules | A tile for each rule with its hours or its limit, in one line of words. A rule that is off has no glow. |
-| Gatekeeper | First whether an AI decides, with its form until it is set up. A slider with five named stops for the strictness, each with its own voice. Under it a sample chat on the card of the Gate that answers as that strictness would. |
+| Gatekeeper | First whether an AI decides, with its form until it is set up: the address, the key, then a model from the list of that service. What is sent stands behind "How this works". A slider with five named stops for the strictness, each with its own voice. Under it a sample chat on the card of the Gate that answers as that strictness would. |
 | Settings, sites, setup, editor, popup | The ground of their place, tiles, the same controls. |
 | Feed note and cover | The ground and glow of the Gate: what is closed, until when, what still works, a line to think about, the button. |
 | Widget | The mountains with the minute arc. While a pass runs: the minutes left of it. |

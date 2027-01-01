@@ -297,6 +297,16 @@ html.gate { background: transparent; overscroll-behavior: none; }
 .options { display: grid; gap: var(--space-sm); }
 .pick { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); width: 100%; min-height: var(--size-control); padding: var(--space-sm) var(--space-lg); border: 0; border-radius: var(--radius-control); background: var(--glass); cursor: pointer; text-align: left; }
 .pick:hover { background: var(--press); }
+.pick.well { background: var(--well); border: var(--border); overflow-wrap: anywhere; }
+.more summary { display: inline-flex; align-items: center; gap: var(--space-xs); min-height: var(--size-tap); color: var(--muted); font: var(--type-label); cursor: pointer; list-style: none; }
+.more summary:hover { color: var(--text); }
+.more[open] summary svg { rotate: .5turn; }
+.models { display: grid; gap: var(--space-sm); }
+.models ul { max-height: var(--size-talk); overflow-y: auto; overscroll-behavior: contain; padding: var(--space-xs); border-radius: var(--radius-control); background: var(--well); }
+.models li button { width: 100%; min-height: var(--size-tap); padding: var(--space-sm) var(--space-md); border: 0; border-radius: var(--radius-inner); background: none; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.models li button:hover { background: var(--press); }
+.models li button[aria-pressed=true] { background: var(--fill); color: var(--on-fill); }
+.models li button:focus-visible { outline-offset: calc(-1 * var(--space-xxs)); }
 .ask { display: flex; align-items: center; height: var(--size-control); padding: 0 var(--space-xs) 0 var(--space-lg); border-radius: var(--radius-control); background: var(--well); }
 .ask input[type=text] { flex: 1; min-height: 0; height: 100%; padding: 0; border: 0; border-radius: 0; background: none; }
 /* Inside, so that it never reaches the button above or below. */

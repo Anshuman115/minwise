@@ -8,6 +8,7 @@ import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -44,7 +45,8 @@ val KeeperConfig.holdMore: Int get() = holdMoreSeconds ?: Limits.HOLD_MORE_SECON
 fun KeeperConfig.withNote(note: String): KeeperConfig =
     copy(memory = (memory.filterNot { it.equals(note, ignoreCase = true) } + note).takeLast(Limits.KEEP_NOTES))
 
-val KeeperConfig.usesAi: Boolean get() = aiOn && ai.url.isNotBlank()
+/** Only once it is set up. Until then an app opens by holding, or nothing could open it. */
+val KeeperConfig.usesAi: Boolean get() = aiOn && ai.url.isNotBlank() && ai.model.isNotBlank()
 
 /** What [KeeperConfig.level] may be. */
 val LEVELS = 1..5
@@ -77,6 +79,8 @@ data class Messages(
     val unreachable: String,
     val timeout: String,
     val status: String,
+    val badKey: String,
+    val noModels: String,
     val unreadable: String,
 )
 
@@ -217,6 +221,23 @@ class Keeper(json: String) {
 
         /** What the two times of the hold come to. */
         fun holdSays(first: Int, more: Int): String = "$first s for 1 min, ${holdSeconds(5, first, more)} s for 5 min."
+
+        /** The names in a service's list of models. Empty when it is not such a list. */
+        fun modelsIn(body: String): List<String> {
+            val root = try {
+                Json.parseToJsonElement(body)
+            } catch (_: SerializationException) {
+                return emptyList()
+            }
+            val list = root as? JsonArray ?: (root as? JsonObject)?.get("data") as? JsonArray ?: return emptyList()
+            return list.mapNotNull { (it as? JsonObject)?.string("id")?.ifBlank { null } }.distinct().sortedBy { it.lowercase() }
+        }
+
+        /** The [models] whose name has every word of [query] in it. */
+        fun matching(models: List<String>, query: String): List<String> {
+            val words = query.trim().split(Regex("\\s+"))
+            return models.filter { model -> words.all { model.contains(it, ignoreCase = true) } }
+        }
 
         /** [text] with the number in it. */
         fun filled(text: String, n: Int): String = fill(text, mapOf("n" to n))

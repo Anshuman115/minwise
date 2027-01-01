@@ -3,6 +3,7 @@ package app.minwise.keeper
 import app.minwise.data.AiClient
 import app.minwise.data.Gatekeeper
 import app.minwise.data.Store
+import app.minwise.engine.Ai
 import app.minwise.engine.Ask
 import app.minwise.engine.KeeperConfig
 import app.minwise.engine.Limits
@@ -32,6 +33,9 @@ object KeeperEdits {
 fun KeeperConfig.canTest(): Boolean = ai.url.isNotBlank() && ai.model.isNotBlank()
 
 fun KeeperConfig.isUnencrypted(): Boolean = ai.url.trim().startsWith("http://", ignoreCase = true)
+
+/** The models of a service, asked for with its address and key. */
+val getModels = UserAction<Ai, List<String>>("There is no list of models.", AiClient.TIMEOUT_MS, AiClient::failure) { AiClient.models(it) }
 
 /** One real question to the connected model, so a good result means the Gate will work. */
 val testAi = UserAction<KeeperConfig, String>("There is no answer.", AiClient.TIMEOUT_MS, AiClient::failure) { keeper ->

@@ -79,10 +79,12 @@ class UserActionTest {
 
     @Test
     fun `does not wait for work that cannot be cancelled`() = runTest {
+        val started = CountDownLatch(1)
         val stuck = CountDownLatch(1)
         val ended = CountDownLatch(1)
         val a = action<Unit, Unit> {
             runInterruptible(Dispatchers.IO) {
+                started.countDown()
                 while (stuck.count > 0) try {
                     stuck.await()
                 } catch (_: InterruptedException) {
@@ -92,6 +94,9 @@ class UserActionTest {
             }
         }
         a.run(Unit)
+        runCurrent()
+        // The thread is real and the clock is not: work cancelled before it starts would never end.
+        started.await()
         pass(1000)
         assertTrue("${a.state}", a.state is ActionState.Failed)
         stuck.countDown()

@@ -40,7 +40,8 @@ export const holdSeconds = (minutes: number, { first, more }: HoldTimes): number
 /** What the two times of the hold come to. */
 export const holdSays = (times: HoldTimes): string => `${times.first} s for 1 min, ${holdSeconds(5, times)} s for 5 min.`;
 
-export const usesAi = (keeper: KeeperConfig): boolean => keeper.aiOn && !!keeper.ai.url.trim();
+/** Only once it is set up. Until then a feed opens by holding, or nothing could open it. */
+export const usesAi = ({ aiOn, ai }: KeeperConfig): boolean => aiOn && !!ai.url.trim() && !!ai.model.trim();
 
 export const fill = (text: string, values: Record<string, string | number>) =>
   text.replace(/\{(\w+)\}/g, (all, key: string) => (key in values ? String(values[key]) : all));
@@ -101,13 +102,53 @@ export function refusal(address: string): string | null {
   return null;
 }
 
+/** What the service says to a request. `notFound` is why there is nothing at that address. */
+async function request(address: string, key: string, path: string, init: RequestInit, notFound = fill(data.messages.status, { n: 404 })): Promise<Response> {
+  const refused = refusal(address);
+  if (refused) throw new Error(refused);
+  const response = await fetch(`${address.trim().replace(/\/+$/, '')}/${path}`, {
+    ...init,
+    // A redirect could carry the key and the conversation to another server.
+    redirect: 'error',
+    headers: { ...init.headers, ...(key && { authorization: `Bearer ${key}` }) },
+  });
+  if (response.ok) return response;
+  const { status } = response;
+  throw new Error(status === 401 ? data.messages.badKey : status === 404 ? notFound : fill(data.messages.status, { n: status }));
+}
+
+/** The names in a service's list of models. Empty when it is not such a list. */
+export function modelsIn(body: string): string[] {
+  let json: unknown;
+  try {
+    json = JSON.parse(body);
+  } catch {
+    return [];
+  }
+  const list = Array.isArray(json) ? json : (json as { data?: unknown } | null)?.data;
+  if (!Array.isArray(list)) return [];
+  const names = (list as ({ id?: unknown } | null)[]).map(m => m?.id).filter((id): id is string => typeof id === 'string' && !!id.trim());
+  return [...new Set(names)].map(name => ({ name, by: name.toLowerCase() })).sort((a, b) => (a.by < b.by ? -1 : a.by > b.by ? 1 : 0)).map(m => m.name);
+}
+
+/** The models the service offers. */
+export async function modelsOnline(address: string, key: string, signal: AbortSignal): Promise<string[]> {
+  const models = modelsIn(await (await request(address, key, 'models', { signal }, data.messages.noModels)).text());
+  if (!models.length) throw new Error(data.messages.noModels);
+  return models;
+}
+
+/** The models whose name has every word of `query` in it. */
+export function matching(models: string[], query: string): string[] {
+  const words = query.toLowerCase().split(/\s+/);
+  return models.filter(model => words.every(word => model.toLowerCase().includes(word)));
+}
+
 /**
  * One answer from the model. `chat` is a random ID, the same for every message of one conversation. Some services refuse a
  * request without it. An answer that cannot be read is asked for once more, within the same time limit.
  */
 export async function answerOnline(keeper: KeeperConfig, key: string, chat: string, turns: Turn[], ask: Ask, signal: AbortSignal): Promise<Reply> {
-  const refused = refusal(keeper.ai.url);
-  if (refused) throw new Error(refused);
   const level = levelOf(keeper.level);
   const system = fill(data.system, {
     name: keeper.name, app: ask.app, because: ask.because, voice: level.voice,
@@ -120,15 +161,12 @@ export async function answerOnline(keeper: KeeperConfig, key: string, chat: stri
     ...turns.map(t => ({ role: t.from === 'you' ? 'user' : 'assistant', content: sent(t) })),
   ];
   const complete = async (): Promise<string> => {
-    const response = await fetch(`${keeper.ai.url.trim().replace(/\/+$/, '')}/chat/completions`, {
+    const response = await request(keeper.ai.url, key, 'chat/completions', {
       method: 'POST',
-      // A redirect could carry the conversation to another server.
-      redirect: 'error',
-      headers: { 'content-type': 'application/json', 'x-session-id': chat, ...(key && { authorization: `Bearer ${key}` }) },
+      headers: { 'content-type': 'application/json', 'x-session-id': chat },
       body: JSON.stringify({ model: keeper.ai.model, messages }),
       signal,
     });
-    if (!response.ok) throw new Error(fill(data.messages.status, { n: response.status }));
     const body = (await response.json()) as { choices?: { message?: { content?: string | null } }[] };
     return body.choices?.[0]?.message?.content ?? '';
   };

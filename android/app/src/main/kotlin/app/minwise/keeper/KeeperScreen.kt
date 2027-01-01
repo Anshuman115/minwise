@@ -1,5 +1,6 @@
 package app.minwise.keeper
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -8,10 +9,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -25,7 +31,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -45,11 +53,14 @@ import app.minwise.data.Gatekeeper
 import app.minwise.data.span
 import app.minwise.data.targets
 import app.minwise.engine.Ai
+import app.minwise.engine.Keeper
 import app.minwise.engine.KeeperConfig
 import app.minwise.engine.Level
 import app.minwise.engine.Limits
+import app.minwise.engine.usesAi
 import app.minwise.gate.Bubble
 import app.minwise.kit.ActionState
+import app.minwise.kit.Dim
 import app.minwise.kit.Divide
 import app.minwise.kit.Field
 import app.minwise.kit.GlassButton
@@ -57,10 +68,13 @@ import app.minwise.kit.Heading
 import app.minwise.kit.IconSize
 import app.minwise.kit.Icons
 import app.minwise.kit.LineSlider
+import app.minwise.kit.More
 import app.minwise.kit.Mw
+import app.minwise.kit.MwDialog
 import app.minwise.kit.Note
 import app.minwise.kit.Page
 import app.minwise.kit.Panel
+import app.minwise.kit.PickField
 import app.minwise.kit.QuietButton
 import app.minwise.kit.Slide
 import app.minwise.kit.Space
@@ -84,11 +98,7 @@ fun KeeperScreen(data: AppData, onSettings: () -> Unit) {
             Text(level.name, Modifier.clearAndSetSemantics {}, style = Type.row, color = c.text)
         }
         Strictness(level.level, gatekeeper.levels)
-        Note(
-            "How good a reason the AI wants, and how it talks. You can argue with a no. " +
-                "${Limits.NOES} noes within ${Limits.NOES_WITHIN_MIN} min pause the chat for ${span(level.pauseMin)}.",
-            Modifier.padding(vertical = Space.md), color = c.text,
-        )
+        Note("${Limits.NOES} noes within ${Limits.NOES_WITHIN_MIN} min pause the chat for ${span(level.pauseMin)}.", Modifier.padding(vertical = Space.md))
         Sample(level, data.targets.firstOrNull())
         Spacer(Modifier.height(Space.xl))
         StoredField(k.name, "Name", keyboard = KeyboardOptions(KeyboardCapitalization.Words, imeAction = ImeAction.Done)) {
@@ -217,7 +227,11 @@ private fun AiSection(k: KeeperConfig) = Column(Modifier.padding(bottom = Space.
     Panel {
         SwitchRow(
             "Let an AI decide", k.aiOn, { on -> KeeperEdits.change { it.copy(aiOn = on) } },
-            about = if (k.aiOn) "It asks what you need, and only its answer opens something that is closed." else "Off. You hold a button to open an app. Nothing is sent.",
+            about = when {
+                k.usesAi -> "It asks what you need, and only its answer opens something that is closed."
+                k.aiOn -> "Choose a model to start. Until then you hold a button to open an app."
+                else -> "Off. You hold a button to open an app. Nothing is sent."
+            },
         )
         if (k.aiOn && !editing) {
             Divide(Space.lg)
@@ -232,56 +246,133 @@ private fun AiSection(k: KeeperConfig) = Column(Modifier.padding(bottom = Space.
 
 @Composable
 private fun AiForm(k: KeeperConfig) {
-    val c = Mw.colors
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    /** For a service that does not list its models. */
+    var typing by rememberSaveable { mutableStateOf(false) }
     fun set(ai: Ai) {
         testAi.reset()
         KeeperEdits.change { it.copy(ai = ai) }
     }
-
-    Note(
-        "Each time you ask, Minwise sends what you write, the app's name, the time, your passes today, your goals, your notes and a random ID for the chat to the address below. " +
-            "Nothing else leaves the phone. Without an answer, nothing opens.",
-        Modifier.padding(vertical = Space.lg), color = c.text,
-    )
-    Column(verticalArrangement = Arrangement.spacedBy(Space.lg)) {
-        StoredField(k.ai.url, "Address", "https://api.example.com/v1", keyboard = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false, imeAction = ImeAction.Next)) {
-            set(k.ai.copy(url = it))
-        }
-        if (k.isUnencrypted()) {
-            Note("This address is not encrypted. Use it only for a computer on your own network.", color = c.text)
-        }
-        StoredField(k.ai.model, "Model", keyboard = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Next)) { set(k.ai.copy(model = it)) }
-        StoredField(k.ai.key, "Key", keyboard = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false), secret = true) {
-            set(k.ai.copy(key = it))
-        }
+    /** Another address or key has other models. */
+    fun setSource(ai: Ai) {
+        getModels.reset()
+        choosing = false
+        set(ai)
     }
     testAi.EndsWithScreen()
+    getModels.EndsWithScreen()
+    val source = k.ai.copy(model = "")
+    val list = getModels.state
+    // An import can have changed the address since.
+    val models = (list as? ActionState.Success)?.value?.takeIf { getModels.input == source }
+
+    Column(Modifier.padding(top = Space.lg), Arrangement.spacedBy(Space.lg)) {
+        StoredField(k.ai.url, "Address", "https://api.example.com/v1", keyboard = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false, imeAction = ImeAction.Next)) {
+            setSource(Ai(it, key = k.ai.key))
+        }
+        if (k.isUnencrypted()) {
+            Note("This address is not encrypted. Use it only for a computer on your own network.", color = Mw.colors.text)
+        }
+        StoredField(k.ai.key, "Key", "Leave empty if not needed", keyboard = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false, imeAction = ImeAction.Done), secret = true) {
+            setSource(k.ai.copy(key = it))
+        }
+        if (typing) {
+            StoredField(k.ai.model, "Model", keyboard = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Done)) { set(k.ai.copy(model = it)) }
+        } else {
+            val slow = list is ActionState.Pending && list.slow
+            PickField("Model", if (slow) "" else k.ai.model, if (slow) "Getting the models" else "Choose a model", {
+                choosing = true
+                if (models == null) getModels.run(source)
+            }, enabled = k.ai.url.isNotBlank(), busy = slow)
+        }
+    }
+    if (choosing && models != null) {
+        ModelDialog(models, k.ai.model, { choosing = false }) { model ->
+            choosing = false
+            val ai = k.ai.copy(model = model)
+            set(ai)
+            testAi.run(k.copy(ai = ai))
+        }
+    }
+    if (list is ActionState.Failed && !typing) Outcome(ok = false, list.why) {
+        // In line with the words above it.
+        QuietButton("Type a model name", { typing = true }, Modifier.padding(start = IconSize.md + Space.md), color = Mw.colors.text)
+    }
+
     val state = testAi.state
     val slow = state is ActionState.Pending && state.slow
-    GlassButton(if (slow) "Asking the model" else "Test connection", { testAi.run(k) }, Modifier.padding(top = Space.lg), enabled = k.canTest(), busy = slow)
-    // An import can have changed the address since.
-    val said = when (state) {
-        is ActionState.Success -> "It answered: \"${state.value}\"".takeIf { testAi.input?.ai == k.ai }
-        is ActionState.Failed -> state.why
-        else -> null
+    if (k.canTest()) {
+        GlassButton(if (slow) "Asking the model" else "Test connection", { testAi.run(k) }, Modifier.padding(top = Space.lg), busy = slow)
     }
-    if (said != null) {
-        val ok = state is ActionState.Success
-        val ink = if (ok) c.text else c.stop
-        // It can appear below the screen's edge.
-        val view = remember { BringIntoViewRequester() }
-        LaunchedEffect(said) { view.bringIntoView() }
-        Panel(
-            Modifier.bringIntoViewRequester(view).padding(top = Space.md).semantics { liveRegion = LiveRegionMode.Polite },
-            color = if (ok) c.tile else c.stopGround,
-        ) {
-            Row(Modifier.padding(Space.lg), Arrangement.spacedBy(Space.md)) {
-                Icon(if (ok) Icons.Check else Icons.Close, null, Modifier.size(IconSize.md), tint = ink)
-                Column(Modifier.weight(1f)) {
-                    Text(if (ok) "Connected" else "Not connected", style = Type.row, color = ink)
-                    Text(said, style = Type.body, color = c.text)
-                }
+    when (state) {
+        is ActionState.Success -> if (testAi.input?.ai == k.ai) Outcome(ok = true, "It answered: \"${state.value}\"")
+        is ActionState.Failed -> Outcome(ok = false, state.why)
+        else -> {}
+    }
+    More(
+        "How this works",
+        "Any service with an OpenAI style address works. Each time you ask, Minwise sends what you write, the app's name, the time, your passes today, your goals, " +
+            "your notes and a random ID for the chat to that address. Nothing else leaves the phone. Without an answer, nothing opens.",
+        Modifier.padding(top = Space.md),
+    )
+}
+
+/** How a connection went, and what can be done about it. */
+@Composable
+private fun Outcome(ok: Boolean, said: String, more: @Composable () -> Unit = {}) {
+    val c = Mw.colors
+    val ink = if (ok) c.text else c.stop
+    // It can appear below the screen's edge.
+    val view = remember { BringIntoViewRequester() }
+    LaunchedEffect(said) { view.bringIntoView() }
+    Panel(
+        Modifier.bringIntoViewRequester(view).padding(top = Space.md).semantics { liveRegion = LiveRegionMode.Polite },
+        color = if (ok) c.tile else c.stopGround,
+    ) {
+        Row(Modifier.padding(Space.lg), Arrangement.spacedBy(Space.md)) {
+            Icon(if (ok) Icons.Check else Icons.Close, null, Modifier.size(IconSize.md), tint = ink)
+            Column(Modifier.weight(1f)) {
+                Text(if (ok) "Connected" else "Not connected", style = Type.row, color = ink)
+                Text(said, style = Type.body, color = c.text)
             }
         }
+        more()
+    }
+}
+
+/** A list longer than this can be searched. */
+private const val SHORT_LIST = 8
+
+@Composable
+private fun ModelDialog(models: List<String>, chosen: String, onDismiss: () -> Unit, onPick: (String) -> Unit) {
+    var query by rememberSaveable { mutableStateOf("") }
+    val shown = remember(models, query) { Keeper.matching(models, query) }
+    val long = models.size > SHORT_LIST
+    MwDialog("Choose a model", onDismiss, buttons = { QuietButton("Cancel", onDismiss) }) {
+        if (long) Field(query, { query = it }, "Search models", Modifier.padding(bottom = Space.sm),
+            keyboard = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Search), inlineLabel = true)
+        LazyColumn(
+            Modifier.fillMaxWidth().then(if (long) Modifier.height(Dim.chat) else Modifier.heightIn(max = Dim.chat)),
+            rememberLazyListState(models.indexOf(chosen).coerceAtLeast(0)),
+        ) {
+            if (shown.isEmpty()) item { Note("No model is called \"${query.trim()}\".", Modifier.padding(vertical = Space.lg)) }
+            items(shown, { it }) { model -> ModelRow(model, model == chosen) { onPick(model) } }
+        }
+    }
+}
+
+/** A name such as "openai/gpt-6" stands on two lines, or the longer ones break in the middle of a word. */
+@Composable
+private fun ModelRow(model: String, chosen: Boolean, onPick: () -> Unit) {
+    val c = Mw.colors
+    val maker = model.substringBeforeLast('/', "")
+    Column(
+        Modifier.fillMaxWidth().clip(Mw.inner).background(if (chosen) c.fill else Color.Transparent)
+            .selectable(chosen, role = Role.RadioButton, onClick = onPick)
+            .heightIn(min = Dim.main).padding(horizontal = Space.md, vertical = Space.sm),
+        Arrangement.Center,
+    ) {
+        Text(model.substringAfterLast('/'), style = Type.body, color = if (chosen) c.onFill else c.text)
+        if (maker.isNotEmpty()) Text(maker, style = Type.small, color = if (chosen) c.onFill else c.muted)
     }
 }

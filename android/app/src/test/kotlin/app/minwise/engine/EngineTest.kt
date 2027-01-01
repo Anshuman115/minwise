@@ -24,9 +24,13 @@ class EngineTest {
         val addresses: List<AddressCase>,
         val holds: List<HoldCase>,
         val replies: List<ReplyCase>,
+        val models: List<ModelsCase>,
         val turns: List<TurnCase>,
         val noes: List<NoCase>,
     )
+
+    @Serializable
+    private data class ModelsCase(val name: String, val content: String, val models: List<String>)
 
     @Serializable
     private data class TurnCase(val name: String, val turn: Said, val sent: String)
@@ -152,6 +156,25 @@ class EngineTest {
             if (v.reply == null) assertThrows(v.name, IllegalArgumentException::class.java) { read() }
             else assertEquals(v.name, v.reply, read().let { Read(it.action.name.lowercase(), it.minutes, it.say) })
         }
+    }
+
+    @Test
+    fun models() {
+        assertTrue(vectors.models.isNotEmpty())
+        for ((name, content, models) in vectors.models) assertEquals(name, models, Keeper.modelsIn(content))
+    }
+
+    @Test
+    fun `models are searched by parts of a name`() {
+        assertEquals(listOf("openai/gpt-6-luna"), Keeper.matching(listOf("openai/gpt-6-luna", "openai/gpt-6", "x/luna"), " GPT luna"))
+        assertEquals(listOf("a", "b"), Keeper.matching(listOf("a", "b"), " "))
+    }
+
+    @Test
+    fun `the AI decides only once a model is chosen`() {
+        val keeper = KeeperConfig(aiOn = true, ai = Ai("https://ai.example/v1"))
+        assertEquals(false, keeper.usesAi)
+        assertEquals(true, keeper.copy(ai = keeper.ai.copy(model = "m")).usesAi)
     }
 
     @Test

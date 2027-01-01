@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.6.0
+
+You no longer type the name of an AI model. Minwise gets the list from your service and you choose.
+
+**Changed**
+
+- In Gatekeeper, enter the address and the key, then tap "Model". You can search a long list, and the model you choose is tested at once.
+- What is sent to the AI now stands behind "How this works", and the other texts on the page are shorter.
+- A wrong key and an incomplete address each say so.
+
+**Fixed**
+
+- With the AI on but no model chosen, nothing could be opened. Until you choose one, you now hold a button.
+
 ## 1.5.3
 
 **Changed**

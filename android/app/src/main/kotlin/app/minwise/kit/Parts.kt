@@ -64,11 +64,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -88,11 +90,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
@@ -529,6 +533,46 @@ fun Field(
                 }
             },
         )
+    }
+}
+
+/** Looks like a [Field] and opens a list to choose from. While [busy] it turns a spinner and takes no taps. */
+@Composable
+fun PickField(label: String, value: String, hint: String, onClick: () -> Unit, enabled: Boolean = true, busy: Boolean = false) {
+    val c = Mw.colors
+    var focused by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth()) {
+        Text(label, Modifier.padding(bottom = Space.sm).clearAndSetSemantics {}, style = Type.label, color = c.text)
+        Row(
+            Modifier.fillMaxWidth().alpha(if (enabled) 1f else Mw.OFF).heightIn(min = Dim.control).clip(Mw.control).background(c.well)
+                .then(if (focused) Modifier.border(Dim.line, c.text, Mw.control) else Modifier)
+                .onFocusChanged { focused = it.isFocused }
+                .clickable(enabled = enabled && !busy, role = Role.DropdownList, onClick = onClick)
+                .semantics { contentDescription = label }
+                .padding(horizontal = Space.lg, vertical = Space.md),
+            Arrangement.spacedBy(Space.md), Alignment.CenterVertically,
+        ) {
+            Text(value.ifEmpty { hint }, Modifier.weight(1f), style = Type.body, color = if (value.isEmpty()) c.muted else c.text)
+            if (busy) Spinner(c.text) else Icon(Icons.Down, null, Modifier.size(IconSize.md), tint = c.muted)
+        }
+    }
+}
+
+/** An explanation that stays out of the way until someone asks for it. */
+@Composable
+fun More(title: String, text: String, modifier: Modifier = Modifier) {
+    val c = Mw.colors
+    var open by rememberSaveable { mutableStateOf(false) }
+    Column(modifier.fillMaxWidth()) {
+        Row(
+            Modifier.clip(Mw.inner).clickable(role = Role.Button) { open = !open }
+                .semantics { stateDescription = if (open) "Open" else "Closed" }.heightIn(min = Dim.tap),
+            Arrangement.spacedBy(Space.xs), Alignment.CenterVertically,
+        ) {
+            Text(title, style = Type.label, color = c.muted)
+            Icon(Icons.Down, null, Modifier.size(IconSize.sm).rotate(if (open) 180f else 0f), tint = c.muted)
+        }
+        if (open) Note(text)
     }
 }
 

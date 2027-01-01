@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.5.1
 
 Without an AI, you set the minutes on the dial again, and the button says how long to hold.
 

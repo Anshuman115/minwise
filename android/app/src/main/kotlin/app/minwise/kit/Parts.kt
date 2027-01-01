@@ -316,7 +316,7 @@ private fun Control(
 }
 
 /**
- * Acts after it was held for [ms]. It fills and hums faintly while held, says [holding], and empties when it is let go
+ * Acts after it was held for [ms]. It fills and ticks softly while held, says [holding], and empties when it is let go
  * early. A screen reader acts at once, because it asks for a deliberate double tap anyway.
  */
 @Composable

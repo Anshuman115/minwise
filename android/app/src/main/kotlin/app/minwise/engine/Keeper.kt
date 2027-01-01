@@ -212,22 +212,11 @@ class Keeper(json: String) {
         string("action")?.trim()?.lowercase()?.let { word -> Action.entries.find { it.name.lowercase() == word } }
 
     companion object {
-        /** Without an AI, a pass is earned by holding a button: the longer the hold, the more minutes. */
-        fun heldMinutes(heldSeconds: Double, first: Int, more: Int): Int =
-            if (heldSeconds < first) 0 else (1 + floor((heldSeconds - first) / more).toInt()).coerceAtMost(Limits.MAX_PASS)
-
-        /** The share of the way to the next minute, and 1 when there is none. */
-        fun holdProgress(heldSeconds: Double, first: Int, more: Int): Double {
-            val minutes = heldMinutes(heldSeconds, first, more)
-            return when {
-                minutes == 0 -> heldSeconds / first
-                minutes < Limits.MAX_PASS -> (heldSeconds - first) % more / more
-                else -> 1.0
-            }
-        }
+        /** Without an AI, a pass opens after holding a button: the more minutes, the longer the hold. */
+        fun holdSeconds(minutes: Int, first: Int, more: Int): Int = first + more * (minutes - 1)
 
         /** What the two times of the hold come to. */
-        fun holdSays(first: Int, more: Int): String = "$first s gives 1 min, ${first + 4 * more} s gives 5 min."
+        fun holdSays(first: Int, more: Int): String = "$first s for 1 min, ${holdSeconds(5, first, more)} s for 5 min."
 
         /** [text] with the number in it. */
         fun filled(text: String, n: Int): String = fill(text, mapOf("n" to n))

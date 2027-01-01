@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.5.1
+
+Without an AI, you set the minutes on the dial again, and the button says how long to hold.
+
+**Changed**
+
+- Choose the minutes on the dial first. The button then says, for example, "Hold for 30 seconds", and opens when the time is up.
+- The two times in Settings under "Hold to open" stay: 10 seconds for the first minute and 5 more for each further one, unless you change them.
+
+**Added**
+
+- On Android, a button you hold gives a very light vibration. It follows the touch vibration setting of your phone, and stays off on phones that cannot vibrate lightly.
+
 ## 1.5.0
 
 Without an AI, the hold now decides the minutes. Every button answers at once, and nothing fails without telling you.

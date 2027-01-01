@@ -84,6 +84,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
@@ -315,12 +316,13 @@ private fun Control(
 }
 
 /**
- * Acts after it was held for [ms]. It fills while held, says [holding], and empties when it is let go early. A screen
- * reader acts at once, because it asks for a deliberate double tap anyway.
+ * Acts after it was held for [ms]. It fills and hums faintly while held, says [holding], and empties when it is let go
+ * early. A screen reader acts at once, because it asks for a deliberate double tap anyway.
  */
 @Composable
 fun HoldButton(text: String, holding: String, ms: Int, color: Color, modifier: Modifier = Modifier, onDone: () -> Unit) {
     val c = Mw.colors
+    val context = LocalContext.current
     val done by rememberUpdatedState(onDone)
     val filled = remember { Animatable(0f) }
     var held by remember { mutableStateOf(false) }
@@ -331,8 +333,10 @@ fun HoldButton(text: String, holding: String, ms: Int, color: Color, modifier: M
             return@LaunchedEffect
         }
         launch { filled.animateTo(1f, tween(ms, easing = LinearEasing)) }
+        val hum = launch { context.hum() }
         // The action has its own clock: turning animations off must not turn a tap into a hold.
         delay(ms.toLong())
+        hum.cancel()
         held = false
         done()
     }

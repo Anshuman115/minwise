@@ -15,7 +15,7 @@ A post someone sent you, a search you typed and a direct message stay open. The 
 
 - **Rules.** Close only the feeds or the whole thing: always, during set hours, or except during set hours. Add a daily limit that several apps or sites share.
 - **Ask an AI.** Say what you need. The AI you connect asks back, says no, or gives a pass of 1 minute to 1 hour. You can argue with a no or give a better reason. Filler such as "hmm" gets nothing. Five levels of strictness, each with its own voice.
-- **Or hold a button.** Without an AI, hold the button and the minutes grow: 10 seconds for 1 minute, 5 seconds more for each further minute, up to 1 hour. Let go to open for what you earned. You can change both times in Settings.
+- **Or hold a button.** Without an AI, set the minutes on a dial and hold the button: 10 seconds for 1 minute, 5 seconds more for each further minute, up to 1 hour. You can change both times in Settings.
 - **Focus.** One round or many, with breaks. A pass does not open what a session closes.
 
 | Asking for a pass | Rules |
@@ -98,8 +98,8 @@ Without `android/key.properties` the release build is signed with your debug key
 To publish a release, raise `versionName` and `versionCode` in `android/app/build.gradle.kts` and `version` in `extension/package.json`, say what changed in `CHANGELOG.md`, commit to `main`, then push a tag with the same version:
 
 ```sh
-git tag v1.5.0
-git push origin v1.5.0
+git tag v1.5.1
+git push origin v1.5.1
 ```
 
 GitHub Actions tests and builds both, signs the APK with the key in the repository secrets, and publishes them.

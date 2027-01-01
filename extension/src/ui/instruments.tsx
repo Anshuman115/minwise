@@ -1,7 +1,5 @@
 /** The drawn parts. Plain SVG that takes numbers and takes its colours from the CSS variables around it. */
-import type { ComponentChildren, RefObject } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
-import limits from '../../../shared/limits.json';
 import { DAY_MIN as DAY, type Stretch } from '../engine';
 import { space } from '../tokens';
 import { timeText } from '../words';
@@ -65,6 +63,14 @@ export function Dial({ value, unit, min = 1, max = 60, scale = 60, step = 1, lab
     ArrowRight: value + step, ArrowUp: value + step, ArrowLeft: value - step, ArrowDown: value - step,
     PageUp: value + 10, PageDown: value - 10, Home: min, End: max,
   };
+  let lit = '', offered = '', rest = '';
+  for (let i = 0; i < 60; i++) {
+    const path = spoke(122, 122, 98, 110, i / 60 * TAU);
+    const stands = i / 60 * scale;
+    if (i && stands <= value) lit += path;
+    else if (stands <= max) offered += path;
+    else rest += path;
+  }
   const [x, y] = at(122, 122, 88, value / scale * TAU);
   const slider = {
     role: 'slider' as const, tabindex: 0, 'aria-label': label, 'aria-valuemin': min, 'aria-valuemax': max, 'aria-valuenow': value, 'aria-valuetext': valueText,
@@ -94,54 +100,20 @@ export function Dial({ value, unit, min = 1, max = 60, scale = 60, step = 1, lab
   };
   return (
     <svg ref={ref} class="dial" viewBox="0 0 244 244" width="244" height="244" {...slider}>
-      <Face value={value} unit={unit} max={max} scale={scale}>
-        <Turned pathLength={scale} stroke-dasharray={`${value} ${scale}`} />
-        <circle class="knob dot" cx={x} cy={y} r="9" />
-      </Face>
-      {/* Only the outer half turns, so a swipe over the number still scrolls the page. */}
-      <circle class="ring" cx="122" cy="122" r="91.5" fill="none" stroke="transparent" stroke-width="61" onPointerDown={grab} />
-    </svg>
-  );
-}
-
-/** The plate, ticks and number of a dial, with [children] between the ticks and the number. */
-function Face({ value, unit, max, scale, children }: { value: number; unit: string; max: number; scale: number; children: ComponentChildren }) {
-  let lit = '', offered = '', rest = '';
-  for (let i = 0; i < 60; i++) {
-    const path = spoke(122, 122, 98, 110, i / 60 * TAU);
-    const stands = i / 60 * scale;
-    if (i && stands <= value) lit += path;
-    else if (stands <= max) offered += path;
-    else rest += path;
-  }
-  return (
-    <>
       <circle class="plate" cx="122" cy="122" r="78" />
       <g stroke-width="2.4" fill="none">
         <path class="lit" d={lit} />
         <path class="soft" d={offered} />
         <path class="unlit" d={rest} />
       </g>
-      {children}
+      <circle class="turned" cx="122" cy="122" r="88" fill="none" stroke-width="6" pathLength={scale} stroke-dasharray={`${value} ${scale}`} transform="rotate(-90 122 122)" />
+      <circle class="knob dot" cx={x} cy={y} r="9" />
       <g aria-hidden="true">
         <text class="number" x="122" y="138">{value}</text>
         <text x="122" y="164">{unit}</text>
       </g>
-    </>
-  );
-}
-
-const Turned = ({ arc, ...rest }: { pathLength: number; 'stroke-dasharray': string; arc?: RefObject<SVGCircleElement | null> }) => (
-  <circle ref={arc} class="turned" cx="122" cy="122" r="88" fill="none" stroke-width="6" transform="rotate(-90 122 122)" {...rest} />
-);
-
-/** The dial with nothing to turn: the minutes earned by a hold. Its ring is filled towards the next one through [arc]. */
-export function CountDial({ minutes, unit, arc }: { minutes: number; unit: string; arc: RefObject<SVGCircleElement | null> | null }) {
-  return (
-    <svg class="dial" viewBox="0 0 244 244" width="244" height="244" aria-hidden="true">
-      <Face value={minutes} unit={unit} max={limits.maxPass} scale={limits.maxPass}>
-        {arc && <Turned arc={arc} pathLength={1} stroke-dasharray="0 1" />}
-      </Face>
+      {/* Only the outer half turns, so a swipe over the number still scrolls the page. */}
+      <circle class="ring" cx="122" cy="122" r="91.5" fill="none" stroke="transparent" stroke-width="61" onPointerDown={grab} />
     </svg>
   );
 }

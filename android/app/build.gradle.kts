@@ -24,8 +24,8 @@ android {
         applicationId = "app.minwise"
         minSdk = 28
         targetSdk = 36
-        versionCode = 12
-        versionName = "1.5.0"
+        versionCode = 13
+        versionName = "1.5.1"
     }
 
     signingConfigs {
@@ -161,4 +161,5 @@ dependencies {
     implementation(libs.profileinstaller)
 
     testImplementation(libs.junit)
+    testImplementation(libs.coroutines.test)
 }

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.2
+
+**Changed**
+
+- On Android, the vibration while you hold is much softer. It was one steady buzz and is now a row of tiny ticks.
+
 ## 1.5.1
 
 Without an AI, you set the minutes on the dial again, and the button says how long to hold.

@@ -62,7 +62,7 @@ Minwise is dark in both system themes. The photographs and glows are made for th
 - **Bars.** The last seven days with the goal as a dotted line. Today is white.
 - **Your day.** Both apps keep today's seconds in 96 quarters of an hour. The line is the sum of a bell of 42 minutes for every quarter, `minutes × e^(−((t − middle) / 42)²)`, drawn from midnight to now and scaled to its highest point or 16, whichever is more.
 
-**Holding.** Without an AI, you set the minutes on the dial and the button says how long to hold: 10 seconds for the first minute and 5 more for each further one. Both times are settings, in steps of 5 seconds. The button fills while it is held and then opens. Letting go early empties it. On Android it hums faintly under the finger, at 30 of 255 (`kit/Hum.kt`), and stays still on a phone that knows only one strength. A screen reader opens it at once.
+**Holding.** Without an AI, you set the minutes on the dial and the button says how long to hold: 10 seconds for the first minute and 5 more for each further one. Both times are settings, in steps of 5 seconds. The button fills while it is held and then opens. Letting go early empties it. On Android it ticks softly under the finger, about seven times a second (`kit/Hum.kt`), and stays still on a phone that knows only one strength. The motor rests between ticks: one that keeps running feels strong at any strength. A screen reader opens it at once.
 
 **Waiting.** Everything a press sets off that has to wait is in one of four states, the same in both apps (`extension/src/action.ts`, `kit/UserAction.kt`):
 

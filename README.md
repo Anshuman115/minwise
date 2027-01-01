@@ -98,8 +98,8 @@ Without `android/key.properties` the release build is signed with your debug key
 To publish a release, raise `versionName` and `versionCode` in `android/app/build.gradle.kts` and `version` in `extension/package.json`, say what changed in `CHANGELOG.md`, commit to `main`, then push a tag with the same version:
 
 ```sh
-git tag v1.5.1
-git push origin v1.5.1
+git tag v1.5.2
+git push origin v1.5.2
 ```
 
 GitHub Actions tests and builds both, signs the APK with the key in the repository secrets, and publishes them.

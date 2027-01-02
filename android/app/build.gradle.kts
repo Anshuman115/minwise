@@ -24,8 +24,8 @@ android {
         applicationId = "app.minwise"
         minSdk = 28
         targetSdk = 36
-        versionCode = 16
-        versionName = "1.6.0"
+        versionCode = 17
+        versionName = "1.6.1"
     }
 
     signingConfigs {

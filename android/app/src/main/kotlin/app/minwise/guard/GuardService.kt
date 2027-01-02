@@ -294,6 +294,8 @@ class GuardService : AccessibilityService() {
         val now = SystemClock.uptimeMillis()
         if (gateAskedAt != 0L && now - gateAskedAt < GATE_MS) return
         gateAskedAt = now
+        // The Gate reads what is saved, and would show an app as open whose limit ran out since the last save.
+        count()
         if (closed(app)) covers.dropCurtain()
         startActivity(GateActivity.over(this, app))
         main.removeCallbacks(gateLate)

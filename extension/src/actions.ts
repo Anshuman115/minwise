@@ -9,7 +9,7 @@ type State = Pick<Data, 'live' | 'log'>;
 
 const act = (step: (state: State, now: number) => State): Promise<void> => update(['live', 'log'], state => step(state, Date.now()));
 
-/** Nothing looks back further than the start of today. */
+/** Nothing looks back further than a day. */
 const next = ({ live, log }: State, now: number, patch: Partial<Live>, happening: Omit<LogEntry, 'at'>): State => ({
   live: { ...live, ...patch },
   log: [...log.filter(e => e.at > now - DAY_MS), { ...happening, at: now }],

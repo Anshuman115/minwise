@@ -60,7 +60,7 @@ export function FocusPage() {
             {sitesOn().length ? <SitePick from={sitesOn()} value={targets} set={setPicked} /> : <p class="muted">No sites yet. <a href="#sites">Add one first.</a></p>}</section>
           <section class="box"><h2>Presets</h2>
             <div class="chips">
-              {standard.map(([title, p]) => <button key={title} class="btn" aria-pressed={p.focusMin === plan.focusMin && p.rounds === plan.rounds} onClick={() => setPlan(p)}>{title}</button>)}
+              {standard.map(([title, p]) => <button key={title} class="btn" aria-pressed={p.focusMin === plan.focusMin && p.breakMin === plan.breakMin && p.rounds === plan.rounds} onClick={() => setPlan(p)}>{title}</button>)}
               {presets.map(p => (
                 <span class="preset" key={p.id}>
                   <button class="btn" onClick={() => { setPlan({ focusMin: p.focusMin, breakMin: p.breakMin, rounds: p.rounds }); setPicked(p.targets); }}>{p.name}</button>

@@ -59,3 +59,19 @@ export function useSaved<T>(stored: T, save: (value: T) => void | Promise<void>,
   const own = phase.is === 'pending' || phase.is === 'success' || (phase.is === 'error' && typed);
   return [own ? phase.input[0] : stored, run];
 }
+
+type Field = { currentTarget: { value: string } };
+
+/** For a text that is saved when its field is left. Anything stored meanwhile draws the page again, so what is being typed is kept here. */
+export function useTyped(stored: string, save: (text: string) => void | Promise<void>) {
+  const [saved, run] = useSaved(stored, save, true);
+  const [draft, type] = useState<string | null>(null);
+  return {
+    value: draft ?? saved,
+    onInput: (e: Field) => type(e.currentTarget.value),
+    onChange: (e: Field) => {
+      type(null);
+      run(e.currentTarget.value);
+    },
+  };
+}

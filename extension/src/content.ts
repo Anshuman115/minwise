@@ -135,17 +135,14 @@ let caption = '';
 
 function place() {
   const region = regions.find(r => !r.quiet && r.hide.length);
-  if (!region) {
-    note?.host.remove();
+  if (note && note.region.id !== region?.id) {
+    note.host.remove();
     note = null;
-    return;
   }
+  if (!region) return;
   const anchor = [...document.querySelectorAll(region.hide.join(', '))].find(e => !e.closest('[hidden]'));
   if (!anchor) return;
-  if (note?.region.id !== region.id) {
-    note?.host.remove();
-    note = buildNote(region);
-  }
+  note ??= buildNote(region);
   if (note.host.nextElementSibling !== anchor) anchor.before(note.host);
   if (note.text.textContent !== caption) note.text.textContent = caption;
 }

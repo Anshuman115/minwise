@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.6.1
+
+Text you type in the Chrome extension no longer vanishes, and the guides are new.
+
+**Fixed**
+
+- In Chrome, the Gatekeeper's name, your goals or the lines on closed feeds could vanish while you typed them.
+- In Chrome, the card of one closed feed could stay on the page after you went to another.
+- In Chrome, the popup no longer offers "Open for a while" during a focus round, when no pass can open the site.
+- On Android, a widget added during a pass did not count down its minutes.
+
 ## 1.6.0
 
 You no longer type the name of an AI model. Minwise gets the list from your service and you choose.
@@ -152,7 +163,7 @@ Your time left is now drawn as light on a horizon.
 
 **Fixed**
 
-- AI providers that need a session ID, such as Command Code, refused every question, so nothing opened. Minwise now sends a random ID with each chat. The privacy notes mention it.
+- AI services that need a session ID refused every question, so nothing opened. Minwise now sends a random ID with each chat. The privacy notes mention it.
 
 ## 1.2.0
 

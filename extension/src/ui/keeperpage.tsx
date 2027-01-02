@@ -5,7 +5,7 @@ import { answerOnline, failure, fill, greeting, levelOf, matching, modelsOnline,
 import { readKey, writeKey } from '../secret';
 import { change, defaults } from '../store';
 import { span } from '../words';
-import { complain, say, useAction, useSaved } from './action';
+import { complain, say, useAction, useSaved, useTyped } from './action';
 import { Act, ActionButton, data, Head, Icon, sitesOn, Spinner, Switch } from './kit';
 import { Levels } from './levels';
 
@@ -144,8 +144,8 @@ function Sample({ level }: { level: Level }) {
 export function KeeperPage() {
   const { keeper } = data.value;
   const [chosen, choose] = useSaved(keeper.level, level => edit({ level }));
-  const [name, setName] = useSaved(keeper.name, name => edit({ name }), true);
-  const [goals, setGoals] = useSaved(keeper.goals, goals => edit({ goals }), true);
+  const name = useTyped(keeper.name, name => edit({ name: name.trim() || defaults().keeper.name }));
+  const goals = useTyped(keeper.goals, goals => edit({ goals: goals.trim() }));
   const level = levelOf(chosen);
   return (
     <div class="page">
@@ -163,9 +163,9 @@ export function KeeperPage() {
         </div>
         <div class="stack">
           <section class="box">
-            <label class="field"><span>Its name</span><input type="text" maxLength={24} value={name} onChange={e => setName(e.currentTarget.value.trim() || defaults().keeper.name)} /></label>
+            <label class="field"><span>Its name</span><input type="text" maxLength={24} {...name} /></label>
             <label class="field"><span>What are you trying to do?</span><small>The AI reads this when it decides.</small>
-              <textarea maxLength={400} value={goals} placeholder="Finish the thesis draft before March" onChange={e => setGoals(e.currentTarget.value.trim())} /></label>
+              <textarea maxLength={400} {...goals} placeholder="Finish the thesis draft before March" /></label>
           </section>
           {keeper.memory.length > 0 && (
             <section class="box"><h2>What it remembers</h2>

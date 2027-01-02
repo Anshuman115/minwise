@@ -97,7 +97,7 @@ import app.minwise.kit.gateCard
 import app.minwise.kit.rememberNow
 import kotlinx.coroutines.delay
 
-/** A card in the middle, with the closed app behind it. [blurred] is whether that app is out of focus. */
+/** A card in the middle, with the closed app behind it. [blurred] is whether this phone can blur that app. */
 @Composable
 fun GateScreen(model: GateModel, blurred: Boolean, onOpen: () -> Unit, onNotNow: () -> Unit, onFocus: () -> Unit) {
     val data by Store.data.collectAsStateWithLifecycle()

@@ -5,7 +5,7 @@ import { fromBackup, toBackup } from '../backup';
 import { holdSays, holdTimes, type KeeperConfig } from '../keeper';
 import { originsOf, sitesOn } from '../sites';
 import { change, save, type Data } from '../store';
-import { say, useAction, useSaved } from './action';
+import { say, useAction, useSaved, useTyped } from './action';
 import { Act, data, Head, Range, Switch } from './kit';
 
 const seconds = (n: number) => `${n} s`;
@@ -36,7 +36,7 @@ export function SettingsPage() {
   const origins = (sites: Data['sites']) => ({ origins: sitesOn(sites).flatMap(originsOf) });
   const setPrefs = (patch: Partial<typeof prefs>) => change('prefs', p => ({ ...p, ...patch }));
   const [goal, setGoal] = useSaved(prefs.goalMin, goalMin => setPrefs({ goalMin }));
-  const [lines, setLines] = useSaved(prefs.lines, lines => setPrefs({ lines }), true);
+  const lines = useTyped(prefs.lines.join('\n'), text => setPrefs({ lines: text.split('\n').map(l => l.trim()).filter(Boolean).slice(0, 50) }));
 
   const download = () => {
     const at = new Date();
@@ -78,7 +78,7 @@ export function SettingsPage() {
           <div class="row"><h2 class="grow">Lines on closed feeds</h2>
             <Switch label="Lines on closed feeds" on={prefs.showLines} set={showLines => setPrefs({ showLines })} /></div>
           <p class="muted">One shows where the feed was. One per row.</p>
-          {prefs.showLines && <textarea rows={6} aria-label="Lines" value={lines.join('\n')} onChange={e => setLines(e.currentTarget.value.split('\n').map(l => l.trim()).filter(Boolean).slice(0, 50))} />}
+          {prefs.showLines && <textarea rows={6} aria-label="Lines" {...lines} />}
         </section>
         <section class="box wide">
           <h2>Backup</h2>

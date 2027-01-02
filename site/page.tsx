@@ -162,7 +162,7 @@ function Focus() {
   );
 }
 
-const quarters = { 26: 200, 34: 320, 38: 260, 44: 780, 46: 420, 52: 220, 56: 120 };
+const quarters = { 26: 200, 34: 320, 38: 260, 44: 780, 46: 420, 52: 220, 55: 120 };
 const week = Object.entries({ Thu: 52, Fri: 71, Sat: 104, Sun: 63, Mon: 80, Tue: 48, Wed: 37 }).map(([name, minutes]) => ({ name, minutes }));
 
 function Today() {

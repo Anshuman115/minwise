@@ -59,7 +59,7 @@ function Here({ url, tabId }: { url: URL; tabId: number }) {
           : v.why === 'pass' ? `Open for ${countdown(pass - now.value)} more.`
           : ruled ? 'Open right now.' : 'No rule closes this site yet.'}
       </p>
-      {v.close !== 'none' && <Act class="btn main" once failed="This page did not answer. Reload it, then try again." work={() => tellPage(tabId, { type: 'gate' })} done={shut}>Open for a while</Act>}
+      {v.close !== 'none' && v.why !== 'session' && <Act class="btn main" once failed="This page did not answer. Reload it, then try again." work={() => tellPage(tabId, { type: 'gate' })} done={shut}>Open for a while</Act>}
       {v.why === 'pass' && <Act class="btn main" failed="It could not be closed." work={() => endPass(known.id)}>Close it now</Act>}
       {!ruled && <Act class={`btn${v.close === 'none' && v.why !== 'pass' ? ' main' : ''}`} once failed="Minwise could not open." work={show('app.html#rules/new')} done={shut}>Make a rule</Act>}
       <Act once failed="Minwise cannot reach this page. Reload it, then try again." work={() => chrome.scripting.executeScript({ target: { tabId }, files: ['picker.js'] })} done={shut}><Icon name="pick" />Pick a part to close</Act>

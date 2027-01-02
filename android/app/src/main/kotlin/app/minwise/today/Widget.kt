@@ -82,12 +82,13 @@ object Widgets {
         }
     }
 
-    /** Draws every widget there is. True while what they show changes with the clock. */
+    /** Draws every widget there is. True while what they show changes with the clock, also for one added later. */
     fun draw(context: Context, data: AppData): Boolean {
         val manager = AppWidgetManager.getInstance(context) ?: return false
         val ids = manager.getAppWidgetIds(ComponentName(context, TodayWidget::class.java))
-        if (ids.isEmpty()) return false
         val now = System.currentTimeMillis()
+        val counting = data.live.passes.any { it.value > now }
+        if (ids.isEmpty()) return counting
         val reading = data.reading(context, now)
         val open = PendingIntent.getActivity(
             context, 0, MainActivity.atToday(context).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
@@ -106,7 +107,7 @@ object Widgets {
             views.setOnClickPendingIntent(android.R.id.background, open)
             manager.updateAppWidget(id, views)
         }
-        return data.live.passes.any { it.value > now }
+        return counting
     }
 
     private fun picture(context: Context, reading: Reading, wide: Int, tall: Int): Bitmap {
